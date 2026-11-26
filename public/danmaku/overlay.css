@@ -35,6 +35,8 @@ body.transparent { background: transparent; }
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 60px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 60px);
 }
+/* 没开「允许往上翻看」：滚轮、拖动都滚不动，永远显示最新一条。 */
+.chat.locked { overflow-y: hidden; }
 .chat::-webkit-scrollbar { display: none; }
 /* 消息少时贴在底部；多了可以用鼠标滚轮往上翻 */
 .chat > :first-child { margin-top: auto; }

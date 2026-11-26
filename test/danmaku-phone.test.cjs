@@ -18,6 +18,9 @@ test('弹幕姬手机样式设置：默认 iPhone、群名空着、身份标签�
   assert.equal(settingsOf({ group: '群'.repeat(40) }).group.length, 30);
   assert.equal(settingsOf({ badges: false }).badges, false);
   assert.equal(settingsOf({ badges: 'no' }).badges, true);
+  assert.equal(d.scroll, false);
+  assert.equal(settingsOf({ scroll: true }).scroll, true);
+  assert.equal(settingsOf({ scroll: 'yes' }).scroll, false);
 });
 
 test('B站弹幕带上荣耀等级（消费等级）和会员；礼物带上粉丝牌和消费等级；画面拿到直播间标题', async t => {

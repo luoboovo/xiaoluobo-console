@@ -7,7 +7,7 @@
   const hd = Math.min(4, Math.max(1, Number(params.get('hd')) || 1));
   if (hd > 1) { document.documentElement.style.setProperty('--hd', String(hd)); document.documentElement.classList.add('hd'); }
   const chat = document.getElementById('chat'), backdrop = document.getElementById('backdrop'), more = document.getElementById('more'), off = document.getElementById('off');
-  let config = { theme: 'wechat', bg: true, size: 15, max: 40, fade: 0, big: 50, enter: false, social: true, like: false, device: 'iphone', group: '', badges: true };
+  let config = { theme: 'wechat', bg: true, size: 15, max: 40, fade: 0, big: 50, enter: false, social: true, like: false, device: 'iphone', group: '', badges: true, scroll: false };
   let bubbles = new Map(), enabled = true, liveTitle = '';
 
   // 微信群名：控制台填了就用填的，没填用直播间标题。
@@ -23,6 +23,7 @@
     applyGroupName();
     if (badgesChanged) rerender();
     document.body.classList.toggle('transparent', !config.bg);
+    applyScroll();
     document.documentElement.style.setProperty('--font-size', config.size + 'px');
     for (const skin of chat.querySelectorAll('.skin[data-bubble]')) { const bubble = bubbles.get(skin.dataset.bubble); if (bubble) styleSkin(skin, bubble); }
     trim();
@@ -213,11 +214,17 @@
 
   const seen = new Set();
   let lastGift = null, unread = 0;
-  // 鼠标往上滚看旧消息时，不再自动跳到最底下；新消息攒着，点「新消息」回到底部。
+  // 默认始终停在最新一条，鼠标滚不动。控制台打开「允许往上翻看」后才能往上滚看旧消息：
+  // 这时不再自动跳到最底下，新消息攒着，点「新消息」回到底部。
   const atBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
   let follow = true;
-  chat.addEventListener('scroll', () => { follow = atBottom(); if (follow) { unread = 0; more.hidden = true; } });
+  chat.addEventListener('scroll', () => { follow = !config.scroll || atBottom(); if (follow) { unread = 0; more.hidden = true; } });
   more.addEventListener('click', () => { follow = true; unread = 0; more.hidden = true; chat.scrollTop = chat.scrollHeight; });
+  function applyScroll() {
+    chat.classList.toggle('locked', !config.scroll);
+    if (!config.scroll) { follow = true; unread = 0; more.hidden = true; chat.scrollTop = chat.scrollHeight; }
+  }
+  applyScroll();
   function stick(added) {
     if (follow) { chat.scrollTop = chat.scrollHeight; return; }
     if (added) { unread++; more.hidden = false; more.textContent = `↓ ${unread} 条新消息`; }
