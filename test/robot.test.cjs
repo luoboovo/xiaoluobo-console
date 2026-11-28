@@ -1055,6 +1055,24 @@ test('盲盒感谢带上盈亏：这次赚了/亏了多少、今天累计、一�
   } finally { await robot.close(); await remove(dir); }
 });
 
+test('机器人账号自己送礼物、开盲盒：和观众一样感谢，盲盒也报盈亏', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: new Date('2026-11-13T12:00:00').getTime() });
+  const dir = await tempDir('luobo-self-gift-');
+  const services = fakeServices();
+  const robot = await new LiveRobot(dir, { services, random: () => 0 }).init();
+  const run = async () => { for (let i = 0; i < 4; i++) { t.mock.timers.tick(1000); await flush(); } };
+  const words = () => services.sent.filter(s => !s.emoticon).map(s => s.text);
+  try {
+    await robot.action({ action: 'configure', config: { enabled: true, interval_seconds: 1, max_length: 100, gift: { merge_seconds: 0 } } });
+    robot.receive({ type: 'gift', user: '萝卜机器人', uid: 1, giftId: 10, giftName: '小花花', count: 2, transactionId: 'self-1' }); await run();
+    assert.equal(words().at(-1), '谢谢萝卜机器人送的小花花×2');
+    robot.receive({ type: 'gift', user: '萝卜机器人', uid: 1, giftId: 12, giftName: '大鸡腿', count: 1, blindGiftName: '心动盲盒', blindGiftPrice: 15000, giftPrice: 20000, transactionId: 'self-2' }); await run();
+    assert.equal(words().at(-1), '谢谢萝卜机器人的心动盲盒×1，开出了大鸡腿×1，赚了5元');
+    assert.equal(robot.snapshot().blindbox?.list?.find?.(r => r.name === '萝卜机器人')?.count ?? 1, 1, '盲盒照常记账');
+    assert.ok(services.sent.every(s => !s.replyMid), '感谢不回复、不 @ 自己');
+  } finally { await robot.close(); await remove(dir); }
+});
+
 test('欢迎时记得观众多久没来：超过设定天数说好久不见，重启后也记得；没到天数或第一次来用普通欢迎', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: new Date('2026-11-13T20:00:00').getTime() });
   const dir = await tempDir('luobo-welcome-back-');
