@@ -1,0 +1,75 @@
+/* ===== 自由布局：每块按相对默认位置偏移（--dx/--dy 由 game.js 写入） ===== */
+#bomb-stage{user-select:none;-webkit-user-select:none}
+#bomb-stage>.players,#bomb-stage>.bomb-panel{position:relative;left:var(--dx,0px);top:var(--dy,0px);z-index:1}
+#scene-deco{position:absolute;inset:0;z-index:0;pointer-events:none}
+#scene-deco svg{width:100%;height:100%;display:block}
+.editable [data-part]{transition:outline-color .15s}
+.editable [data-part]:hover{outline:2px dashed rgba(76,175,80,.6);outline-offset:4px;cursor:move}
+.editable [data-part] .number-cell.clickable{cursor:pointer}
+[data-part].dragging{outline:2px solid #4caf50!important;outline-offset:4px;z-index:5!important;opacity:.92}
+.dragging-layout,.dragging-layout *{cursor:grabbing!important}
+
+/* ===== 剩余范围提示 ===== */
+#range-hint{position:absolute;z-index:4;left:calc(640px + var(--dx,0px));top:calc(4px + var(--dy,0px));transform:translateX(-50%);display:flex;align-items:baseline;gap:8px;padding:7px 20px;border-radius:999px;background:#4caf50;color:#fff;white-space:nowrap;box-shadow:0 4px 14px rgba(40,100,52,.25);font-variant-numeric:tabular-nums}
+#range-hint .range-icon{font-size:20px;align-self:center}
+#range-hint .range-label{font-size:15px;opacity:.9}
+#range-text{font-size:26px;line-height:1;font-weight:700;letter-spacing:.5px}
+#range-count{font-size:12px;opacity:.8}
+
+/* ===== 主题场景通用：数字格变成「物件」 ===== */
+body:not(.scene-classic) .number-cell{background:transparent!important;box-shadow:none!important;color:#fff;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.55)}
+body:not(.scene-classic) .number-cell::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,rgba(255,255,255,.4),rgba(255,255,255,0) 38%,rgba(0,0,0,.25)),var(--shape,#888);-webkit-mask:var(--mask) center/contain no-repeat;mask:var(--mask) center/contain no-repeat;transition:opacity .25s,transform .2s,filter .2s}
+body:not(.scene-classic) .number-cell>*{position:relative;z-index:1}
+body:not(.scene-classic) .number-cell.outside{color:rgba(255,255,255,.35);text-shadow:none}
+body:not(.scene-classic) .number-cell.outside::before{opacity:.16;transform:scale(.82)}
+body:not(.scene-classic) .number-cell.guessed{font-size:12px}
+body:not(.scene-classic) .number-cell.guessed .avatar{width:24px;height:24px;font-size:11px}
+body:not(.scene-classic) .number-cell.clickable:hover{transform:translateY(-2px)}
+body:not(.scene-classic) .number-cell.clickable:hover::before{filter:brightness(1.2)}
+body:not(.scene-classic) .number-cell.latest::before{filter:drop-shadow(0 0 0 #fff) brightness(1.15)}
+body:not(.scene-classic) .number-cell.hit{--shape:#e53935!important;animation:shake .5s ease-out}
+body:not(.scene-classic) .number-cell.hit::after{content:"💥";position:absolute;z-index:2;top:-12px;right:-6px;font-size:24px}
+@keyframes shake{0%,40%{transform:rotate(-8deg)}20%,60%{transform:rotate(8deg)}100%{transform:rotate(0)}}
+
+/* ===== 酒馆：木墙、吊灯，数字是酒架上的酒瓶 ===== */
+body.scene-tavern{background:radial-gradient(ellipse at 50% -20%,rgba(255,196,110,.3),transparent 62%),repeating-linear-gradient(90deg,#4b2c19 0 116px,#3a2112 116px 120px);color:#f6e3bd}
+.scene-tavern .bomb-panel{background:repeating-linear-gradient(180deg,transparent 0 53px,#a06a3c 53px 57px,#2b170b 57px 62px) 0 20px/100% 100% no-repeat,#3b2213;border:6px solid #7a4a24;box-shadow:inset 0 0 40px rgba(0,0,0,.55),0 10px 30px rgba(0,0,0,.4)}
+.scene-tavern .number-cell{--mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60'%3E%3Cpath d='M16 1h8v5h-1v8c0 3 9 6 9 14v27a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V28c0-8 9-11 9-14V6h-1z'/%3E%3C/svg%3E");padding-top:14px;font-size:15px}
+.scene-tavern .number-cell>span{background:#f3e3c0;color:#4a2c1a;text-shadow:none;border-radius:3px;padding:0 3px;line-height:1.25}
+.scene-tavern .number-cell.outside>span{background:transparent;color:rgba(243,227,192,.35)}
+.scene-tavern .number-cell.guessed{padding-top:4px}
+.scene-tavern [data-tone="0"]{--shape:#2f8f4e}.scene-tavern [data-tone="1"]{--shape:#b7701e}.scene-tavern [data-tone="2"]{--shape:#7a3f1a}.scene-tavern [data-tone="3"]{--shape:#2e6e8e}.scene-tavern [data-tone="4"]{--shape:#8b2340}.scene-tavern [data-tone="5"]{--shape:#5f8a55}
+.scene-tavern .player-name{color:#f3d9a8}
+.scene-tavern .speech{background:#f6e7c8;color:#4a2c1a}
+.scene-tavern .avatar{box-shadow:0 0 0 1px #2b170b}
+.scene-tavern #range-hint{background:#6b4226;border:3px solid #c89a5b;color:#fbe7bf;box-shadow:0 6px 16px rgba(0,0,0,.45);border-radius:12px}
+.scene-tavern #explosion{background:rgba(43,23,11,.92);color:#fbe7bf}
+.scene-tavern #grid-pages button{color:#f3d9a8}
+
+/* ===== 游乐场：蓝天、摩天轮、彩旗，数字是气球 ===== */
+body.scene-carnival{background:linear-gradient(180deg,#7cc8ff 0%,#bfe6ff 55%,#fff3d6 100%)}
+.scene-carnival .bomb-panel{background:linear-gradient(#fffdf6,#fffdf6) padding-box,repeating-linear-gradient(45deg,#ff6b81 0 14px,#fff 14px 28px) border-box;border:8px solid transparent;box-shadow:0 10px 30px rgba(60,100,160,.25)}
+.scene-carnival .number-cell{--mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60'%3E%3Cellipse cx='20' cy='21' rx='15' ry='19'/%3E%3Cpath d='M16 42l4-4 4 4z'/%3E%3Cpath d='M20 42q-5 6 0 11t0 7' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");padding-bottom:12px;font-size:17px}
+.scene-carnival .number-cell.guessed{padding-bottom:10px}
+.scene-carnival [data-tone="0"]{--shape:#ff5c7a}.scene-carnival [data-tone="1"]{--shape:#ffb300}.scene-carnival [data-tone="2"]{--shape:#29b6f6}.scene-carnival [data-tone="3"]{--shape:#66bb6a}.scene-carnival [data-tone="4"]{--shape:#ab47bc}.scene-carnival [data-tone="5"]{--shape:#ff7043}
+.scene-carnival .number-cell.outside{color:rgba(120,120,140,.4)}
+.scene-carnival .player-name{color:#2f4f78}
+.scene-carnival #range-hint{background:#ffd23f;color:#c2185b;border:3px dashed #c2185b;box-shadow:0 6px 16px rgba(194,24,91,.25)}
+.scene-carnival #explosion{background:rgba(255,253,246,.95)}
+
+/* ===== 海底：深蓝、光束、水草、气泡，数字是水雷 ===== */
+body.scene-ocean{background:linear-gradient(180deg,#0e4a72 0%,#0a3354 55%,#06213a 100%);color:#d8f6ff}
+.scene-ocean .bomb-panel{background:rgba(160,220,255,.08);border:2px solid rgba(160,220,255,.35);box-shadow:inset 0 0 50px rgba(0,0,0,.25);backdrop-filter:blur(2px)}
+.scene-ocean .number-cell{--mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='31' r='18'/%3E%3Cg%3E%3Crect x='27' y='3' width='6' height='12' rx='2'/%3E%3Crect x='27' y='47' width='6' height='12' rx='2'/%3E%3Crect x='2' y='28' width='12' height='6' rx='2'/%3E%3Crect x='46' y='28' width='12' height='6' rx='2'/%3E%3Crect x='27' y='3' width='6' height='12' rx='2' transform='rotate(45 30 31)'/%3E%3Crect x='27' y='3' width='6' height='12' rx='2' transform='rotate(-45 30 31)'/%3E%3Crect x='27' y='3' width='6' height='12' rx='2' transform='rotate(135 30 31)'/%3E%3Crect x='27' y='3' width='6' height='12' rx='2' transform='rotate(-135 30 31)'/%3E%3C/g%3E%3C/svg%3E");font-size:16px}
+.scene-ocean [data-tone="0"],.scene-ocean [data-tone="3"]{--shape:#7d9cb0}.scene-ocean [data-tone="1"],.scene-ocean [data-tone="4"]{--shape:#5fa3a0}.scene-ocean [data-tone="2"],.scene-ocean [data-tone="5"]{--shape:#8a8fb0}
+.scene-ocean .number-cell.outside::before{opacity:.12}
+.scene-ocean .player-name{color:#bfefff}
+.scene-ocean .avatar{box-shadow:0 0 0 2px rgba(191,239,255,.5)}
+.scene-ocean #range-hint{background:rgba(6,33,58,.85);border:2px solid #4dd0e1;color:#bff3ff;box-shadow:0 0 18px rgba(77,208,225,.35)}
+.scene-ocean #explosion{background:rgba(6,33,58,.93);color:#d8f6ff}
+.scene-ocean #grid-pages button{color:#bfefff}
+.scene-ocean .bubbles circle{animation:bubble 6s linear infinite;transform-box:fill-box}
+@keyframes bubble{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-260px);opacity:0}}
+
+/* 深色场景里经典配色的格子状态 */
+.scene-tavern .players,.scene-ocean .players{scrollbar-color:rgba(255,255,255,.25) transparent}

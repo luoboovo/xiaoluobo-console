@@ -26,6 +26,8 @@ function render(next){
   if(hs!==historyStamp){
     historyStamp=hs;$('#bomb-history').innerHTML=s.round?.guesses.length?s.round.guesses.map(g=>`<li><span class="bomb-guess-value ${g.kind}">${g.value}</span><div><strong>${escapeHtml(g.name)}</strong><span>${{low:'小了 ↑',high:'大了 ↓',hit:'💥 踩中炸弹'}[g.kind]}</span></div><span class="bomb-guess-range">${g.kind==='hit'?'本轮结束':`${g.min} — ${g.max}`}</span></li>`).join(''):'<li class="lottery-empty">暂无记录</li>';
   }
+  for(const button of document.querySelectorAll('[data-bomb-scene]')){const on=button.dataset.bombScene===(s.config.scene||'classic');button.setAttribute('aria-checked',on);button.classList.toggle('active',on);button.disabled=pending;}
+  $('#bomb-layout-reset').disabled=pending||!Object.keys(s.config.layout||{}).length;
   connectionNote();
   renderOrder();
 }
@@ -78,6 +80,8 @@ $('#bomb-restart').onclick=run(()=>game.phase==='exploded'?action({action:'resta
 $('#bomb-confirm-restart').onclick=run(async()=>{await action({action:'restart'});$('#bomb-restart-dialog').close();});
 $('#bomb-reset').onclick=()=>$('#bomb-reset-dialog').showModal();
 $('#bomb-confirm-reset').onclick=run(async()=>{await action({action:'reset'});dirty=false;stamp='';render();$('#bomb-reset-dialog').close();});
+$('#bomb-scenes').onclick=run(async event=>{const button=event.target.closest('[data-bomb-scene]');if(!button||button.disabled||button.classList.contains('active'))return;await action({action:'scene',scene:button.dataset.bombScene});toast('已切换到「'+button.lastChild.textContent.trim()+'」场景');});
+$('#bomb-layout-reset').onclick=run(async()=>{await action({action:'layout',layout:{}});toast('画面布局已恢复默认');});
 $('#bomb-open').onclick=()=>window.open('/number-bomb/','_blank');
 $('#bomb-copy').onclick=run(async()=>{await navigator.clipboard.writeText(location.origin+'/number-bomb/');toast('数字炸弹画面地址已复制，直播软件使用 1280 × 720');});
 addEventListener('number-bomb-state',event=>render(event.detail));

@@ -14,7 +14,7 @@ async function fixture(t,random=()=>41){
 async function removeDir(dir){assert.ok(path.resolve(dir).startsWith(path.join(path.resolve(os.tmpdir()),'luobo-bomb-')));await fs.rm(dir,{recursive:true,force:true});}
 const chat=(game,uid,text,user='观众',face='')=>game.receiveChat({uid,text,user,face});
 test('范围、口令和操作验证，空名单不能开始',async t=>{
-  assert.deepEqual(normalizeConfig(),{keyword:'参与数字炸弹',min:1,max:100,user_cooldown_seconds:3,guess_mode:'free'});
+  assert.deepEqual(normalizeConfig(),{keyword:'参与数字炸弹',min:1,max:100,user_cooldown_seconds:3,guess_mode:'free',scene:'classic',layout:{}});
   for(const input of [{keyword:''},{keyword:'x'.repeat(41)},{min:-1},{min:100},{max:1},{max:1000000},{max:1.5},{min:'1'},{user_cooldown_seconds:-1},{user_cooldown_seconds:61},{user_cooldown_seconds:'3'},{guess_mode:'unknown'},{guess_mode:true},null])assert.throws(()=>normalizeConfig(input));
   const {game}=await fixture(t);
   await assert.rejects(game.action({action:'start'}),/至少需要/);
@@ -234,4 +234,17 @@ test('主播点数字走本地接口，平台切换后拒绝',async t=>{
   assert.equal((await post({action:'guess',value:50},'douyin')).status,409);
   assert.equal((await post({action:'guess',value:5})).status,400);
   const kicked=await (await post({action:'kick',id:'uid:a'})).json();assert.equal(kicked.state.phase,'enrolling');
+});
+test('场景和布局随时可改、会存档，配置时不会被覆盖',async t=>{
+  const {game,dir}=await fixture(t);
+  for(const input of [{scene:'disco'},{layout:{left:{x:'1',y:0}}},{layout:[]}])assert.throws(()=>normalizeConfig(input));
+  assert.deepEqual(normalizeConfig({layout:{left:{x:9999,y:-12.4},right:{x:0,y:0},other:{x:1,y:1}}}).layout,{left:{x:1280,y:-12}});
+  await chat(game,'a','参与数字炸弹');await game.action({action:'start'});
+  await game.action({action:'scene',scene:'tavern'});
+  await game.action({action:'layout',layout:{board:{x:30,y:-10},range:{x:0,y:600}}});
+  await assert.rejects(game.action({action:'scene',scene:'nope'}),/场景无效/);
+  assert.equal(game.snapshot().config.scene,'tavern');assert.deepEqual(game.snapshot().config.layout,{board:{x:30,y:-10},range:{x:0,y:600}});
+  await game.action({action:'reset'});await game.action({action:'configure',config:{min:5,scene:'ocean',layout:{}}});
+  const restored=await new NumberBomb(dir).init();
+  assert.equal(restored.state.config.min,5);assert.equal(restored.state.config.scene,'tavern');assert.deepEqual(restored.state.config.layout,{board:{x:30,y:-10},range:{x:0,y:600}});
 });
