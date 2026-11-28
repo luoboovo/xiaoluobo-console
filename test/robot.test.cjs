@@ -113,7 +113,7 @@ test('机器人：欢迎合并、礼物连击合并、自己的弹幕不触发',
     robot.receive({ type: 'gift', user: '丙', uid: 4, giftId: 10, giftName: '小花花', count: 1, transactionId: 'a' });
     robot.receive({ type: 'gift', user: '丙', uid: 4, giftId: 10, giftName: '小花花', count: 2, transactionId: 'b' });
     robot.receive({ type: 'gift', user: '丙', uid: 4, giftId: 10, giftName: '小花花', count: 2, transactionId: 'b' });
-    robot.receive({ type: 'chat', user: '机器人自己', uid: 1, text: '@萝卜机器人 查询盲盒记录' });
+    robot.receive({ type: 'chat', user: '机器人自己', uid: 1, text: '@萝卜机器人 在吗' });
     t.mock.timers.tick(2000); await flush();
     t.mock.timers.tick(1000); await flush();
     assert.deepEqual(services.sent.map(s => s.text), ['谢谢丙送的小花花×3', '欢迎甲、乙来到直播间~']);
@@ -152,6 +152,27 @@ test('机器人：盲盒记账，@机器人查询自己的记录并回复对方'
     assert.equal(saved.platforms.bilibili['uid:2'].count, 2);
     const reloaded = await new LiveRobot(dir, { services }).init();
     assert.equal(reloaded.snapshot().blindbox[0].cost, 30000);
+  } finally { await robot.close(); await remove(dir); }
+});
+
+test('机器人：用机器人自己的账号发口令，查自己账号的盲盒记录；机器人回显的原话不再触发', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: new Date('2026-11-10T12:00:00').getTime() });
+  const dir = await tempDir('luobo-blind-self-');
+  const services = fakeServices();
+  const robot = await new LiveRobot(dir, { services }).init();
+  try {
+    robot.receive({ type: 'gift', user: '萝卜机器人', uid: 1, giftId: 10, giftName: '小花花', count: 1, blindGiftName: '心动盲盒', blindGiftPrice: 15000, giftPrice: 100, transactionId: 's1' });
+    await robot.action({ action: 'configure', config: { enabled: true, interval_seconds: 1, max_length: 100, blindbox: { enabled: true, template: '{user}开了{count}个盲盒，{profit}，查询盲盒记录' } } });
+    robot.receive({ type: 'chat', user: '萝卜机器人', uid: 1, text: '查询盲盒记录' });
+    t.mock.timers.tick(2000); await flush();
+    assert.equal(services.sent.length, 1, '自己的账号不用 @ 自己');
+    assert.equal(services.sent[0].replyMid || 0, 0, '不回复、不 @ 自己');
+    assert.match(services.sent[0].text, /^萝卜机器人开了1个盲盒，亏了/);
+    // 话术里带口令：机器人发出去的原话回到直播间，不再触发。
+    t.mock.timers.tick(6000);
+    robot.receive({ type: 'chat', user: '萝卜机器人', uid: 1, text: services.sent[0].text });
+    t.mock.timers.tick(2000); await flush();
+    assert.equal(services.sent.length, 1);
   } finally { await robot.close(); await remove(dir); }
 });
 
