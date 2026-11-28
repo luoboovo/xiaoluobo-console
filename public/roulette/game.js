@@ -30,13 +30,15 @@ try{if(parent!==window)parent.addEventListener('pointerdown',()=>window.Roulette
 
 // ---- 弹巢：N 个膛室绕一圈，第 0 格在正上方（击锤下面）----
 function buildCylinder(n){
-  cylinderSize=n;const step=360/n,ring=n>8?92:86,hole=n>8?24:n>6?30:34;
+  // 格子大小按相邻两格的间距算（外圈 = 膛室半径 + 5 的边框），留 3 点缝，格子多时也不会叠在一起
+  cylinderSize=n;const step=360/n,ring=n<=6?86:n<=8?90:96,hole=Math.min(34,ring*Math.sin(Math.PI/n)-8);
   const chambers=Array.from({length:n},(_,i)=>{const a=(i*step-90)*Math.PI/180;return `<g class="chamber-slot" data-index="${i}" transform="translate(${(ring*Math.cos(a)).toFixed(1)} ${(ring*Math.sin(a)).toFixed(1)})"><circle r="${hole+5}" fill="#1b1714" stroke="#8d8378" stroke-width="2"/><circle class="chamber" r="${hole}" fill="#050403"/><circle class="primer" r="${hole*.42}" fill="none"/></g>`;}).join('');
   const flutes=Array.from({length:n},(_,i)=>{const a=((i+.5)*step-90)*Math.PI/180;return `<ellipse cx="${(138*Math.cos(a)).toFixed(1)}" cy="${(138*Math.sin(a)).toFixed(1)}" rx="9" ry="20" transform="rotate(${(i+.5)*step} ${(138*Math.cos(a)).toFixed(1)} ${(138*Math.sin(a)).toFixed(1)})" fill="#23201d"/>`;}).join('');
   $('#cylinder').innerHTML=`<defs><radialGradient id="steel" cx="35%" cy="30%"><stop offset="0" stop-color="#d9d4cc"/><stop offset=".45" stop-color="#8b847b"/><stop offset="1" stop-color="#3c3733"/></radialGradient><radialGradient id="brass" cx="35%" cy="35%"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#d4a137"/><stop offset="1" stop-color="#7a5514"/></radialGradient></defs><g class="wheel"><circle r="150" fill="url(#steel)" stroke="#2a2520" stroke-width="4"/>${flutes}<circle r="128" fill="none" stroke="#00000044" stroke-width="2"/>${chambers}<circle r="26" fill="#2e2a26" stroke="#9c958b" stroke-width="3"/><circle r="9" fill="#11100e"/></g>`;
 }
 function paintCylinder(view){
-  const r=game.round,n=game.config.chambers;
+  // 按这一局真正装的弹巢画（打到一半改了设置，下一局才变）
+  const r=game.round,n=r?.cylinder?.length||game.config.chambers;
   if(cylinderSize!==n)buildCylinder(n);
   const wheel=$('#cylinder .wheel'),shot=view.shot,step=360/n,animating=view.mode!=='idle'&&!!shot;
   // 这次开枪打出去的几格，以及动画演到了第几格（转弹巢时一格都还没揭晓）
@@ -105,6 +107,7 @@ function fireKey(){const k=escapeHtml(game.config.fire_keyword);return `弹幕�
 function render(){
   if(!game)return;
   const view=currentView(),r=game.round,c=game.config,phase=game.phase;
+  const rules=phase!=='enrolling'&&r?.rules?r.rules:c;
   // 每一下的特效只放一次：转弹巢、连开的每一下咔嗒、最后揭晓 砰/咔嗒
   const key=view.shot?`${view.shot.number}:${view.mode}:${view.pull}`:'';
   // 枪声按音频时钟一次排好：转弹巢声马上响，连开的每一下、最后的砰/咔嗒都精确排在对应时刻。
@@ -160,16 +163,14 @@ function render(){
     setPoster(p,{note:'轮到你了',sub:r.shots.length?roundLabel:`${roundLabel} · 第一个开枪`});
     setStatus(`轮到 ${p?.name||'下一位'}`,(r.shots.length?'':'顺序已重新洗牌 · ')+fireKey());
   }
-  // 倒计时条：进行中 = 超时自动开枪；一局结束 = 自动开下一局
-  const auto=c.auto_fire_seconds,showFuse=phase==='running'&&view.mode==='idle'&&auto>0;
+  // 倒计时条：一局结束后自动开下一局
   const nextFuse=phase==='finished'&&view.mode==='idle'&&r?.next_round_at;
-  $('#fuse').hidden=!showFuse&&!nextFuse;$('#fuse').classList.toggle('next',!!nextFuse);
-  if(showFuse){const left=Math.max(0,r.turn_started_at+auto*1000-serverNow());$('#fuse-bar').style.transform=`scaleX(${Math.min(1,left/(auto*1000))})`;}
+  $('#fuse').hidden=!nextFuse;$('#fuse').classList.toggle('next',!!nextFuse);
   if(nextFuse){const total=c.auto_next_seconds*1000||1,left=Math.max(0,r.next_round_at-serverNow());$('#fuse-bar').style.transform=`scaleX(${Math.min(1,left/total)})`;}
   $('#paused').hidden=phase!=='paused';
   const alive=game.players.filter(p=>p.status==='alive').length,playing=game.players.filter(p=>p.status!=='waiting').length;
   $('#meta').hidden=phase==='finished'&&view.mode==='idle'&&game.leaderboard?.length;
-  $('#meta').innerHTML=(r?.number?`<span>第<b>${r.number}</b>局</span>`:'')+`<span>弹巢<b>${c.chambers}</b></span><span>实弹<b>${c.bullets}</b></span><span>已开<b>${pulled}</b>枪</span>`+(c.mode==='elimination'&&phase!=='enrolling'?`<span>存活<b>${alive}</b>/${playing}</span>`:'')+(c.mode==='elimination'?'<span>淘汰赛</span>':'');
+  $('#meta').innerHTML=(r?.number?`<span>第<b>${r.number}</b>局</span>`:'')+`<span>弹巢<b>${rules.chambers}</b></span><span>实弹<b>${rules.bullets}</b></span><span>已开<b>${pulled}</b>枪</span>`+(rules.mode==='elimination'&&phase!=='enrolling'?`<span>存活<b>${alive}</b>/${playing}</span>`:'')+(rules.mode==='elimination'?'<span>淘汰赛</span>':'');
   renderOdds(view);
   renderBoard(view);
   paintCylinder(view);
@@ -226,7 +227,7 @@ function renderQueue(view){
   // 正在转弹巢/连开的人，揭晓前不标中弹
   const deadIds=new Set(players.filter(p=>p.status==='dead'&&!((view.mode==='spin'||view.mode==='pull')&&p.id===view.shot?.id)).map(p=>p.id));
   // 单人模式：中弹的那位在揭晓后也标成中弹
-  if(game.config.mode==='single'&&game.phase==='finished'&&view.mode==='idle')for(const id of r.loser_ids)deadIds.add(id);
+  if((r?.rules||game.config).mode==='single'&&game.phase==='finished'&&view.mode==='idle')for(const id of r.loser_ids)deadIds.add(id);
   const MAX=9,turnIndex=Math.max(0,players.findIndex(p=>p.id===turnId));
   let start=0;if(players.length>MAX)start=Math.min(Math.max(0,turnIndex-3),players.length-MAX+1);
   const shown=players.slice(start,start+(players.length>MAX?MAX-1:MAX));

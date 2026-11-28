@@ -37,13 +37,13 @@ function render(next){
   $('#roulette-hint').hidden=s.phase!=='running';
   $('#roulette-host-join').hidden=s.players.some(p=>p.id===s.host_id);$('#roulette-host-join').disabled=pending;
   $('#roulette-reset').disabled=pending;
-  // 报名阶段和两局之间都能改设置，下一局生效
-  const editable=enrolling||s.phase==='finished';
-  for(const el of form.elements)el.disabled=pending||!editable;
-  $('#roulette-form-note').textContent=editable?(s.phase==='finished'?'改完点保存，下一局生效':''):'这局打完（或暂停后点「重新报名」）才能改设置';
+  // 设置随时能改：口令马上生效；弹巢、子弹、玩法从下一局开始（想马上用就点「重开本轮」）
+  const playing=['running','paused'].includes(s.phase);
+  for(const el of form.elements)el.disabled=pending;
+  $('#roulette-form-note').textContent=playing?'游戏中也能改：口令保存后马上生效；弹巢、子弹、玩法从下一局开始，想马上用就点「重开本轮」':s.phase==='finished'?'改完点保存，下一局生效':'';
   $('#roulette-count').textContent=s.players.length;
   const configStamp=JSON.stringify(s.config);
-  if(!dirty&&stamp!==configStamp){stamp=configStamp;for(const key of ['keyword','fire_keyword','chambers','bullets','auto_fire_seconds','auto_next_seconds','mode'])form.elements[key].value=s.config[key];}
+  if(!dirty&&stamp!==configStamp){stamp=configStamp;for(const key of ['keyword','fire_keyword','chambers','bullets','auto_next_seconds','mode'])form.elements[key].value=s.config[key];}
   form.elements.bullets.max=Math.max(1,Number(form.elements.chambers.value)-1);
   const shots=r?.shots||[],hs=JSON.stringify([r?.number,shots.map(x=>x.number)]);
   if(hs!==historyStamp){
@@ -96,7 +96,7 @@ const run=work=>async event=>{event?.preventDefault();try{await work(event);}cat
 form.addEventListener('input',()=>{dirty=true;render();});
 async function saveSettings(){
   const f=form.elements;
-  await action({action:'configure',config:{mode:f.mode.value,keyword:f.keyword.value,fire_keyword:f.fire_keyword.value,chambers:Number(f.chambers.value),bullets:Number(f.bullets.value),auto_fire_seconds:Number(f.auto_fire_seconds.value),auto_next_seconds:Number(f.auto_next_seconds.value)}});
+  await action({action:'configure',config:{mode:f.mode.value,keyword:f.keyword.value,fire_keyword:f.fire_keyword.value,chambers:Number(f.chambers.value),bullets:Number(f.bullets.value),auto_next_seconds:Number(f.auto_next_seconds.value)}});
   dirty=false;stamp='';render();
 }
 form.addEventListener('submit',run(async()=>{await saveSettings();toast('西部轮盘设置已保存');}));
