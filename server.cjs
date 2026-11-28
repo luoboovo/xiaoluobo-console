@@ -11,6 +11,7 @@ const { servePublic } = require('./lib/static-files.cjs');
 const {createImageRenderer,imageEdge}=require('./lib/render-images.cjs');
 const { TemplateLibrary, MAX_PACKAGE_BYTES } = require('./lib/templates.cjs');
 const { ObsIntegration } = require('./lib/obs.cjs');
+const { GiftSnapshot } = require('./lib/gift-snapshot.cjs');
 const { HimeIntegration } = require('./lib/hime.cjs');
 const { uploadMedia, serveMedia } = require('./lib/overtime-media.cjs');
 const { createPlatformGames } = require('./lib/platform-games.cjs');
@@ -80,6 +81,17 @@ async function startServer(options = {}) {
   const robotRooms=await new RobotRooms({services,dataDir:services.dataDir,main:robot,robotOptions:{diagnostics,keyStore,fetchImpl:options.robotFetch||globalThis.fetch},...(options.robotLink?{createLink:options.robotLink}:{})}).init();
   // 各玩法的总开关（默认全关）：关着的玩法不接直播间的礼物和弹幕。
   const publicView=await new PublicView(services.dataDir).init();
+  // 送礼截图：后台直播画面由桌面客户端提供（options.snapshotTools），网页版只能设置。暂时只支持B站。
+  const snapshotTools=options.snapshotTools||null,liveCapture=snapshotTools?.liveCapture||null;
+  const giftSnapshot=await new GiftSnapshot(services.dataDir,{capture:liveCapture?()=>liveCapture.capture():null,viewer:()=>liveCapture?liveCapture.status():null,...(snapshotTools?.defaultFolder?{defaultFolder:snapshotTools.defaultFolder}:{}),platform:()=>services.platform,gifts:()=>services.gifts}).init();
+  // 开了送礼截图、连着B站直播间时，后台一直开着这个直播间的画面；否则关掉（省流量）。
+  const syncLiveView=()=>{
+    if(!liveCapture)return;
+    const live=services.state.live||{},want=giftSnapshot.config.enabled&&services.platform==='bilibili'&&['connected','connecting','reconnecting'].includes(live.status)&&live.roomId;
+    liveCapture.sync(want?{room:String(live.roomId),cookie:services.secretData?.cookie||''}:null).catch(error=>diagnostics?.log('warn','live_capture.sync_failed',{error}));
+  };
+  liveCapture?.onStatus(()=>{try{broadcast('gift-snapshot',giftSnapshot.snapshot());}catch{}});
+  services.on('state',syncLiveView);giftSnapshot.on('state',syncLiveView);
   const features=await new FeatureSwitches(services.dataDir,{defaultOn:options.featuresOn}).init();
   // 主直播间连上就记住，下次打开自动连回去；只有手动点「断开」才不再自动连。
   const liveMemory=await new LiveMemory(services,{diagnostics,...options.liveMemory}).init();
@@ -206,6 +218,8 @@ async function startServer(options = {}) {
     const on=features.isOn('danmaku');if(on&&!danmakuWasOn)broadcast('danmaku-history',danmakuFeed());danmakuWasOn=on;
   });
   services.on('event', event => robot.receive(event));
+  services.on('event', event => { Promise.resolve(giftSnapshot.receive(event)).catch(error=>diagnostics?.log('warn','gift_snapshot.failed',{error})); });
+  giftSnapshot.on('state', state => broadcast('gift-snapshot', state));
   services.on('event', event => {
     if(event.type==='system')diagnostics?.log('warn','system.message',{message:event.text,platform:services.platform});
     if (event.uid && event.face) noodle.rememberFace(event);
@@ -324,7 +338,7 @@ async function startServer(options = {}) {
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
     sendNoodle(client,noodleFrames(noodle.snapshot()));
-    if(!scene){send(client,'features',features.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
+    if(!scene){send(client,'gift-snapshot',giftSnapshot.snapshot());send(client,'features',features.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
     if(!client.consoleOnly)send(client,'noodle-motion',noodle.motionSnapshot());
   };
   const download=(res,filename,data)=>{res.setHeader('Content-Disposition',`attachment; filename=${filename}`);return data;};
@@ -416,6 +430,21 @@ async function startServer(options = {}) {
     }))}),
     '/api/hime/import': async input => ({ok:true,...await hime.run(input)}),
     '/api/obs/import': async input => ({ok:true,...await obs.run(input)}),
+    '/api/gift-snapshot/config': async input => ({ok:true,state:await giftSnapshot.configure(input.config)}),
+    '/api/gift-snapshot/test': async () => ({ok:true,record:await giftSnapshot.test(),state:giftSnapshot.snapshot()}),
+    // 只能打开截图文件夹或记录里的截图，不接受任意路径。
+    '/api/gift-snapshot/open': async input => {
+      if(!snapshotTools?.openPath)throw new Error('打开文件夹需要用桌面版');
+      const record=Number.isInteger(input.index)?giftSnapshot.records[input.index]:null;
+      if(Number.isInteger(input.index)&&!record?.file)throw new Error('这条记录没有截图文件');
+      if(!record)await require('node:fs/promises').mkdir(giftSnapshot.folder(),{recursive:true});
+      await snapshotTools.openPath(record?record.file:giftSnapshot.folder());return {ok:true};
+    },
+    '/api/gift-snapshot/folder': async () => {
+      if(!snapshotTools?.chooseFolder)throw new Error('选择文件夹需要用桌面版');
+      const folder=await snapshotTools.chooseFolder(giftSnapshot.folder());if(!folder)return {ok:true,state:giftSnapshot.snapshot()};
+      return {ok:true,state:await giftSnapshot.configure({folder})};
+    },
     '/api/obs/virtual-camera': async input => ({ok:true,...await obs.run(input,true)}),
     '/api/live/connect': async input => { liveMemory.stop(); await services.connectLive(input.room); await liveMemory.remember(true); return {ok:true}; },
     '/api/live/disconnect': async () => { services.disconnectLive(); await liveMemory.remember(false); return {ok:true}; },
@@ -462,6 +491,7 @@ async function startServer(options = {}) {
     },
     '/api/templates': () => templates.list(),
     '/api/obs/status': () => obs.status(),
+    '/api/gift-snapshot/state': () => giftSnapshot.snapshot(),
     '/api/hime/status': () => hime.status(),
     '/api/gifts': () => services.gifts,
     '/api/config/export': res => download(res,'xiaoluobo-config.json',{ app: 'xiaoluobo-console', version: 1, ...services.state.config }),
@@ -715,7 +745,7 @@ async function startServer(options = {}) {
     closed=true;clearTimeout(autoSyncTimer);
     for (const timer of [mowerWatchdog, battleWatchdog, lotteryTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
     await stopPublic();
-    clearTimeout(pruneTimer); liveMemory.close(); services.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
+    clearTimeout(pruneTimer); liveMemory.close(); services.close(); await giftSnapshot.close(); liveCapture?.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
     for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
     await services.flush();
     mediaListeners.clear();clearTimeout(broadcastTimer);clearTimeout(peopleTimer); pendingStates.clear(); pendingMessages.length = 0; avatars.clear();

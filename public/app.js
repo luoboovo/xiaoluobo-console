@@ -265,6 +265,7 @@ else syncPreviewFrames('console');
     source.addEventListener('mower', event => window.dispatchEvent(new CustomEvent('mower-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('battle', event => window.dispatchEvent(new CustomEvent('battle-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('danmaku', event => window.dispatchEvent(new CustomEvent('danmaku-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('gift-snapshot', event => window.dispatchEvent(new CustomEvent('gift-snapshot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('robot', event => window.dispatchEvent(new CustomEvent('robot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('features', event => renderFeatureBars(JSON.parse(event.data)));
     source.addEventListener('robot-rooms', event => window.dispatchEvent(new CustomEvent('robot-rooms', {detail:JSON.parse(event.data)})));

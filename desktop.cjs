@@ -8,6 +8,19 @@ let runtime, window, overtimeWindow, mediaWindow, overtimeSize, mediaSize, drag,
 // showErrorBox blocks the main process (server, live connections, overlays), so it is only used when quitting anyway.
 function showError(title,error,{blocking=false}={}){diagnostics?.log('error','desktop.error',{title,error});const message=error.message||String(error);if(blocking)dialog.showErrorBox(title,message);else dialog.showMessageBox({type:'error',title,message:title,detail:message}).catch(()=>{});}
 const panelWindows = new Map();
+// 送礼截图：后台静音窗口看B站直播间（lib/live-capture.cjs），加上选文件夹、打开文件。
+function createSnapshotTools() {
+  return {
+    liveCapture: require('./lib/live-capture.cjs').createLiveCapture({ BrowserWindow, session, log: (...args) => diagnostics?.log(...args) }),
+    defaultFolder: path.join(app.getPath('pictures'), '小萝卜送礼截图'),
+    async chooseFolder(current) {
+      const owner = window && !window.isDestroyed() ? window : undefined;
+      const result = await dialog.showOpenDialog(owner, { title: '选择送礼截图保存位置', defaultPath: current, properties: ['openDirectory', 'createDirectory'] });
+      return result.canceled ? '' : result.filePaths[0] || '';
+    },
+    async openPath(target) { const error = await shell.openPath(target); if (error) throw new Error(error); }
+  };
+}
 function createUpdater() {
   const { Updater } = require('./lib/updater.cjs'), { UPDATE_PUBLIC_KEY } = require('./lib/update-key.cjs'), { launchInstaller } = require('./lib/update-install.cjs');
   return new Updater({
@@ -58,7 +71,8 @@ else {
     app.on('before-quit',()=>douyin.close());
     // 推送更新：只有装好的正式版才检查（开发时 electron . 跑的不检查）。
     const updater = app.isPackaged ? createUpdater() : null;
-    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, autoSyncGifts: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
+    const snapshotTools = createSnapshotTools();
+    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, snapshotTools, autoSyncGifts: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
     const boundsPath = path.join(dataDir, 'overtime-window.json');
     const loadBounds = async file => {
       const bounds = await fs.readFile(file,'utf8').then(JSON.parse).catch(() => ({}));
@@ -72,7 +86,8 @@ else {
     for (const panel of runtime.overtime.state.config.gift_panels) panelBounds.set(panel.id,await loadBounds(path.join(dataDir,`gift-panel-${panel.id}-window.json`)));
     const mediaBoundsPath = path.join(dataDir,'overtime-media-window.json');
     let mediaBounds = await loadBounds(mediaBoundsPath);
-    const quitIfOnlyMedia = () => { if (BrowserWindow.getAllWindows().every(win => win === mediaWindow)) app.quit(); };
+    // 后台看直播的隐藏窗口（送礼截图）不算：主窗口关了就退出。
+    const quitIfOnlyMedia = () => { if (BrowserWindow.getAllWindows().every(win => win === mediaWindow || snapshotTools.liveCapture.owns(win))) app.quit(); };
     // A hidden media window keeps its renderer and last image or video decoded; release it after a minute without media.
     let mediaIdleTimer;
     const showMedia = cue => {
