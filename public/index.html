@@ -100,8 +100,8 @@
           <p class="lottery-help" id="robot-pk-visit-note">连麦时每分钟拉一次连麦对象的在线榜和大航海名单，名单里的人、或戴着那边粉丝牌的人进来就说这句（藏了粉丝牌也认得出）；每次连麦每人一次，3 秒内同一家来的合成一句。{user} 观众，{rival} 对面主播。需要控制台登录 B站，没登录拿不到进场观众的 UID。</p>
           <p class="lottery-help">{name} 对面主播，{info} 勾上的几项；也能单独用 {guards} 舰长、{online} 在线、{followers} 粉丝、{fansClub} 粉丝团、{watched} 看过、{level} 等级、{liveTime} 开播时长、{area} 分区、{title} 标题、{ours}:{theirs} 比分（{theirs} 也就是对方票数）、{rankScore} 在线榜总贡献、{room} 房间号。太长会自动分几条发。</p>
         </div>
-              <div class="robot-pk-panel snap-panel" id="snap-panel">
-          <div class="robot-pk-head"><label class="robot-feature snap-switch"><input type="checkbox" id="snap-enabled"><i class="robot-switch" aria-hidden="true"></i><span><b>送礼截图</b><small>有人送礼达到金额，自动把直播间画面截下来存到电脑上（暂时只支持 B站）</small></span></label><span id="snap-status" role="status"></span></div>
+                    <div class="robot-pk-panel snap-panel" id="snap-panel">
+          <div class="robot-pk-head"><label class="robot-feature snap-switch"><input type="checkbox" id="snap-enabled"><i class="robot-switch" aria-hidden="true"></i><span><b>送礼截图</b><small>这个直播间有人送礼达到金额，自动把直播间画面截下来存到电脑上（暂时只支持 B站；每个直播间分开设）</small></span></label><span id="snap-status" role="status"></span></div>
           <div class="snap-grid">
             <label>送礼满<span class="snap-unit"><input id="snap-min" type="number" min="0.1" max="1000000" step="0.1" inputmode="decimal">元</span></label>
             <label>收到礼物后<select id="snap-delay"><option value="0">马上截</option><option value="500">0.5 秒后截</option><option value="1000">1 秒后截</option><option value="1500">1.5 秒后截</option><option value="2000">2 秒后截</option><option value="3000">3 秒后截</option><option value="5000">5 秒后截</option><option value="8000">8 秒后截</option><option value="10000">10 秒后截</option></select></label>

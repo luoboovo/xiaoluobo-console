@@ -561,6 +561,8 @@ function enterRoom(id){
   configStamp=logStamp=blindStamp=slotStamp=scenesStamp=providerStamp=sceneOptionStamp=recentStamp='';
   emoticons=[];renderGrid();$('#robot-emo-load').textContent='读取直播间表情';$('#robot-test-result').hidden=true;
   renderRooms();load().catch(error=>toast(error.message,true));
+  // 送礼截图面板跟着换直播间
+  window.dispatchEvent(new CustomEvent('robot-room-changed',{detail:id}));
 }
 async function roomAction(input){const result=await api('/api/robot/rooms',input);rooms=result.rooms;renderRooms();return result;}
 $('#robot-rooms').addEventListener('click',event=>{const chip=event.target.closest('[data-room]');if(chip)switchRoom(chip.dataset.room);});

@@ -8,10 +8,12 @@ let runtime, window, overtimeWindow, mediaWindow, overtimeSize, mediaSize, drag,
 // showErrorBox blocks the main process (server, live connections, overlays), so it is only used when quitting anyway.
 function showError(title,error,{blocking=false}={}){diagnostics?.log('error','desktop.error',{title,error});const message=error.message||String(error);if(blocking)dialog.showErrorBox(title,message);else dialog.showMessageBox({type:'error',title,message:title,detail:message}).catch(()=>{});}
 const panelWindows = new Map();
-// 送礼截图：后台静音窗口看B站直播间（lib/live-capture.cjs），加上选文件夹、打开文件。
+// 送礼截图：每个直播间一个后台静音窗口看B站直播（lib/live-capture.cjs），加上选文件夹、打开文件。
 function createSnapshotTools() {
+  const captures = new Set();
   return {
-    liveCapture: require('./lib/live-capture.cjs').createLiveCapture({ BrowserWindow, session, log: (...args) => diagnostics?.log(...args) }),
+    newLiveCapture() { const capture = require('./lib/live-capture.cjs').createLiveCapture({ BrowserWindow, session, log: (...args) => diagnostics?.log(...args) }); captures.add(capture); const close = capture.close; capture.close = () => { captures.delete(capture); close(); }; return capture; },
+    owns: win => [...captures].some(capture => capture.owns(win)),
     defaultFolder: path.join(app.getPath('pictures'), '小萝卜送礼截图'),
     async chooseFolder(current) {
       const owner = window && !window.isDestroyed() ? window : undefined;
@@ -87,7 +89,7 @@ else {
     const mediaBoundsPath = path.join(dataDir,'overtime-media-window.json');
     let mediaBounds = await loadBounds(mediaBoundsPath);
     // 后台看直播的隐藏窗口（送礼截图）不算：主窗口关了就退出。
-    const quitIfOnlyMedia = () => { if (BrowserWindow.getAllWindows().every(win => win === mediaWindow || snapshotTools.liveCapture.owns(win))) app.quit(); };
+    const quitIfOnlyMedia = () => { if (BrowserWindow.getAllWindows().every(win => win === mediaWindow || snapshotTools.owns(win))) app.quit(); };
     // A hidden media window keeps its renderer and last image or video decoded; release it after a minute without media.
     let mediaIdleTimer;
     const showMedia = cue => {
