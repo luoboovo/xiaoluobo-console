@@ -1,10 +1,46 @@
-const { app, BrowserWindow, safeStorage, dialog, screen, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, safeStorage, dialog, screen, ipcMain, session, shell, Tray, Menu } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { startServer } = require('./server.cjs');
 
 app.setName('小萝卜游戏控制台');
 let runtime, window, overtimeWindow, mediaWindow, overtimeSize, mediaSize, drag, diagnostics, stopDiagnostics, closing = false;
+// 挂在后台：开机自启动时不弹窗口、点 × 只收到右下角托盘，托盘右键「退出」才真正关掉。
+let tray = null, background = false, trayHinted = false;
+function showConsole() { if (!window || window.isDestroyed()) return; if (window.isMinimized()) window.restore(); window.show(); window.focus(); }
+function syncTray() {
+  if (background && !tray) {
+    tray = new Tray(path.join(__dirname, 'public', 'app-icon.ico'));
+    tray.setToolTip('小萝卜游戏控制台（后台运行中）');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开控制台', click: showConsole }, { type: 'separator' }, { label: '退出小萝卜游戏控制台', click: () => app.quit() }]));
+    tray.on('click', showConsole); tray.on('double-click', showConsole);
+  } else if (!background && tray) { tray.destroy(); tray = null; }
+}
+// 开机自启动写在当前用户的「启动」项里（和任务管理器的「启动应用」是同一处），带 --autostart 好认出是开机启动的。
+const loginItem = () => ({ name: '小萝卜游戏控制台', path: process.execPath, args: ['--autostart'] });
+function createStartup(settingsPath) {
+  const get = () => {
+    const { name, path: exe, args } = loginItem();
+    const info = app.isPackaged ? app.getLoginItemSettings({ path: exe, args }) : {};
+    const item = info.launchItems?.find(entry => entry.name === name);
+    // blocked：启动项还在，但在任务管理器 / Windows 设置里被关掉了
+    return { desktop: true, autostart_available: app.isPackaged, autostart: !!(item || info.openAtLogin), blocked: item?.enabled === false, background };
+  };
+  return {
+    get,
+    async set({ autostart, background: next }) {
+      if (typeof autostart === 'boolean') {
+        if (!app.isPackaged) throw new Error('开发版不能设置开机自启动，装好的正式版才可以');
+        app.setLoginItemSettings({ ...loginItem(), openAtLogin: autostart, enabled: true });
+      }
+      if (typeof next === 'boolean' && next !== background) {
+        const temp = settingsPath + '.tmp'; await fs.writeFile(temp, JSON.stringify({ background: next })); await fs.rename(temp, settingsPath);
+        background = next; syncTray();
+      }
+      return get();
+    }
+  };
+}
 // showErrorBox blocks the main process (server, live connections, overlays), so it is only used when quitting anyway.
 function showError(title,error,{blocking=false}={}){diagnostics?.log('error','desktop.error',{title,error});const message=error.message||String(error);if(blocking)dialog.showErrorBox(title,message);else dialog.showMessageBox({type:'error',title,message:title,detail:message}).catch(()=>{});}
 const panelWindows = new Map();
@@ -53,7 +89,8 @@ const lock = app.requestSingleInstanceLock();
 if (!lock) app.quit();
 else {
   require('./lib/desktop-diagnostics.cjs').guardMainProcess(process,{log:(...args)=>diagnostics?.log(...args)},message=>runtime?.services.addEvent('system','',`后台出错已记录，程序继续运行：${message}`));
-  app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.focus(); } });
+  // 再双击图标：挂在后台时把藏起来的窗口叫出来
+  app.on('second-instance', showConsole);
   app.whenReady().then(async () => {
     const dataDir = app.getPath('userData'), secretPath = path.join(dataDir, 'credentials.bin');
     diagnostics=require('./lib/diagnostics.cjs').createDiagnostics(dataDir);
@@ -74,7 +111,11 @@ else {
     // 推送更新：只有装好的正式版才检查（开发时 electron . 跑的不检查）。
     const updater = app.isPackaged ? createUpdater() : null;
     const snapshotTools = createSnapshotTools();
-    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, snapshotTools, autoSyncGifts: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
+    const startupPath = path.join(dataDir, 'desktop-startup.json');
+    background = (await fs.readFile(startupPath, 'utf8').then(JSON.parse).catch(() => ({}))).background === true;
+    const startup = createStartup(startupPath);
+    syncTray();
+    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, snapshotTools, startup, autoSyncGifts: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
     const boundsPath = path.join(dataDir, 'overtime-window.json');
     const loadBounds = async file => {
       const bounds = await fs.readFile(file,'utf8').then(JSON.parse).catch(() => ({}));
@@ -136,6 +177,7 @@ else {
       if([runtime.url+'/mower/',runtime.url+'/mower/?play=1'].includes(url))return {action:'allow',overrideBrowserWindowOptions:{title:url.endsWith('?play=1')?'萝卜割草 · 操作窗口（WASD / 方向键）':'萝卜割草 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#7fb35c',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
       if(url===runtime.url+'/battle/')return {action:'allow',overrideBrowserWindowOptions:{title:'泽小酱闯关 · 直播画面',width:960,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#1d2a1a',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
       if(url===runtime.url+'/number-bomb/')return {action:'allow',overrideBrowserWindowOptions:{title:'数字炸弹 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#f6f1e7',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
+      if(url===runtime.url+'/roulette/')return {action:'allow',overrideBrowserWindowOptions:{title:'西部轮盘 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#1d120b',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
       if([runtime.url+'/lottery/',...['wheel','duel','scratch'].map(mode=>runtime.url+'/lottery/?game='+mode)].includes(url))return {action:'allow',overrideBrowserWindowOptions:{title:'抽奖工具 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#f7f3e8',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
       // AI 服务商「获取 Key」页面用系统浏览器打开；只放行内置的这几个地址。
       if (runtime.aiKeyPages?.has(url)) { shell.openExternal(url).catch(error => showError('打开网页失败', error)); return { action:'deny' }; }
@@ -165,12 +207,22 @@ else {
       const source = item.getURL();
       if (!source.startsWith(runtime.url + '/') && !source.startsWith('blob:' + runtime.url + '/')) { item.cancel(); return; }
     });
+    // 挂在后台：点 × 只把窗口藏起来（关机、注销、托盘「退出」、装更新时照常关）
+    window.on('close', event => {
+      if (!background || closing) return;
+      event.preventDefault(); window.hide();
+      if (!trayHinted && tray) { trayHinted = true; tray.displayBalloon({ iconType: 'info', title: '小萝卜游戏控制台还在后台运行', content: '点右下角托盘图标可以重新打开；右键图标选「退出」才会真正关掉。' }); }
+    });
+    window.on('query-session-end', () => { closing = true; });
+    window.on('session-end', () => { closing = true; });
     await window.loadURL(runtime.url);
     window.on('closed',quitIfOnlyMedia);
-    window.show();
+    // 开机自启动 + 挂在后台：不弹窗口，只在托盘里
+    if (!(background && process.argv.includes('--autostart'))) window.show();
+    else diagnostics?.log('info', 'desktop.started_hidden', {});
     // 每次打开控制台都检查一次更新（3 秒后，等界面先出来），之后每 6 小时再查一次；有新版本控制台会弹窗。
     if (updater) { setTimeout(() => updater.check(), 3000); setInterval(() => updater.check(), 6 * 3600 * 1000); }
-  }).catch(async error => {showError('控制台启动失败',error,{blocking:true});stopDiagnostics?.();await diagnostics?.close().catch(()=>{});app.quit();});
+  }).catch(async error => {closing=true;showError('控制台启动失败',error,{blocking:true});stopDiagnostics?.();await diagnostics?.close().catch(()=>{});app.quit();});
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', event => {
     if (!runtime || closing) return;

@@ -37,3 +37,5 @@ body.dark .feature-switch{background:#4a5560}
 .public-view-port{width:6em;padding:4px 6px;border:1px solid #d0d5dd;border-radius:8px;font:inherit}
 #public-view-links code{word-break:break-all;user-select:all}
 @media(max-width:420px){.nav-group-toggle>svg:first-child,.nav>.nav-item>svg{display:none}}
+/* 开机启动 */
+.startup-options{display:grid;gap:8px;margin:8px 0;text-align:left}.startup-options label{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5}.startup-options input{width:auto;margin-top:4px;flex:none}

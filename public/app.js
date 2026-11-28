@@ -82,7 +82,7 @@ document.addEventListener('click',event=>{if(!event.target.closest('.nav-group')
 document.addEventListener('keydown',event=>{const open=navGroups.find(group=>group.open);if(event.key==='Escape'&&open){open.open=false;open.querySelector('summary').focus();event.preventDefault();}});
 renderNavigation('console');
 function syncPreviewFrames(view) {
-  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
+  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['roulette-frame','roulette'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
     const frame=$('#'+id);
     if(view===target){if(frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
     else if(frame.hasAttribute('src'))frame.removeAttribute('src');
@@ -98,6 +98,7 @@ export function switchView(view) {
   $('#feeding-view').hidden = view !== 'feeding';
   $('#lottery-view').hidden = view !== 'lottery';
   $('#bomb-view').hidden = view !== 'number-bomb';
+  $('#roulette-view').hidden = view !== 'roulette';
   $('#mower-view').hidden = view !== 'mower';
   $('#battle-view').hidden = view !== 'battle';
   $('#robot-view').hidden = view !== 'robot';
@@ -218,6 +219,23 @@ $('#settings-button').addEventListener('click',async()=>{try{renderPublicView(aw
 $('#public-view-save').addEventListener('click',()=>savePublicView({enabled:$('#public-view-enabled').checked,port:Number($('#public-view-port').value)}));
 $('#public-view-reset').addEventListener('click',()=>{if(confirm('更换后旧地址立即失效，确定吗？'))savePublicView({resetToken:true});});
 $('#diagnostics-open').addEventListener('click', async () => {try{await api('/api/diagnostics/open',{});}catch(error){toast(error.message,true);}});
+// 开机启动：开机自动启动 + 挂在后台（托盘）。只有桌面版能设置，开机自启动要装好的正式版。
+const renderStartup=info=>{
+  $('#startup-autostart').checked=info.autostart&&!info.blocked;$('#startup-autostart').disabled=!info.autostart_available;
+  $('#startup-background').checked=info.background;$('#startup-background').disabled=!info.desktop;
+  $('#startup-status').textContent=!info.desktop?'用网页方式运行时不能设置，打开桌面版的小萝卜游戏控制台再设置'
+    :info.blocked?'开机自启动被 Windows 关掉了（任务管理器「启动应用」里是已禁用），勾上就能恢复'
+    :!info.autostart_available?'开发版只能设置挂在后台；开机自启动要装好的正式版'
+    :info.autostart?(info.background?'已开启：开机后自动在后台运行，不弹窗口，点右下角托盘图标打开':'已开启：开机后自动打开控制台')
+    :info.background?'挂在后台已开启：点 × 会收到右下角托盘，右键托盘图标选「退出」才会关掉':'开机不自动启动，点 × 直接退出';
+};
+const saveStartup=async body=>{
+  try{const info=await api('/api/startup',body);renderStartup(info);toast(body.autostart===true&&!info.background?'已开启开机自启动；想开机不弹窗口，再勾「挂在后台运行」':'开机启动设置已保存');}
+  catch(error){toast(error.message,true);try{renderStartup(await api('/api/startup'));}catch{}}
+};
+$('#settings-button').addEventListener('click',async()=>{try{renderStartup(await api('/api/startup'));}catch(error){$('#startup-status').textContent='无法读取：'+error.message;}});
+$('#startup-autostart').addEventListener('change',event=>saveStartup({autostart:event.target.checked}));
+$('#startup-background').addEventListener('change',event=>saveStartup({background:event.target.checked}));
 $('#import-config').addEventListener('click', () => $('#import-file').click());
 $('#import-file').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
@@ -249,7 +267,7 @@ document.addEventListener('error', event => {
 }, true);
 try { document.body.classList.toggle('dark', localStorage.getItem('theme') === 'dark'); } catch {}
 $('#theme-button').addEventListener('click', () => { const dark = document.body.classList.toggle('dark'); try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {} });
-if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
+if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','roulette','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
 else syncPreviewFrames('console');
 (async () => {
   try {
@@ -261,6 +279,7 @@ else syncPreviewFrames('console');
     source.addEventListener('feeding', event => window.dispatchEvent(new CustomEvent('feeding-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('lottery', event => window.dispatchEvent(new CustomEvent('lottery-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('number-bomb', event => window.dispatchEvent(new CustomEvent('number-bomb-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('roulette', event => window.dispatchEvent(new CustomEvent('roulette-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('update', event => window.dispatchEvent(new CustomEvent('update-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('mower', event => window.dispatchEvent(new CustomEvent('mower-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('battle', event => window.dispatchEvent(new CustomEvent('battle-state', {detail:JSON.parse(event.data)})));
@@ -277,7 +296,7 @@ else syncPreviewFrames('console');
 })();
 
 // —— 玩法总开关：每个玩法页面最上面一个，默认关着；关着时这个玩法不接直播间的礼物和弹幕 ——
-const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view' };
+const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', roulette: 'roulette-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view' };
 const featureBusy = new Set();
 function featureBar(id) {
   let bar = document.querySelector(`[data-feature-bar="${id}"]`);

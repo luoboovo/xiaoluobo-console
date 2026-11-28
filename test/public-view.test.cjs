@@ -31,7 +31,7 @@ test('公网只读访问：默认关闭，开启后凭访问码只读，写操�
     const headers = { Cookie: cookie };
     assert.equal((await fetch(base + '/danmaku/', { headers })).status, 200);
     assert.equal((await fetch(base + '/api/gifts', { headers })).status, 200);
-    for (const blocked of ['/api/config/export', '/api/diagnostics/export', '/api/gifts/export', '/api/public-view', '/api/update/state'])
+    for (const blocked of ['/api/config/export', '/api/diagnostics/export', '/api/gifts/export', '/api/public-view', '/api/update/state', '/api/startup'])
       assert.equal((await fetch(base + blocked, { headers })).status, 403, blocked);
     const write = await fetch(base + '/api/live/disconnect', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' });
     assert.equal(write.status, 403);

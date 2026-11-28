@@ -1,0 +1,114 @@
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#140b06;color:#f3dfb5;font-family:"Microsoft YaHei","Segoe UI",sans-serif}[hidden]{display:none!important}
+#stage{position:absolute;width:1280px;height:720px;transform-origin:top left;overflow:hidden;--ink:#3a2313;--paper:#ead4a4;--gold:#f2c46b;--blood:#b3261e}
+/* ---- 酒馆背景：木板墙 + 两盏煤油灯 + 飘浮的灰尘 ---- */
+.saloon{position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 72% 40%,#6b3d1c66,transparent 70%),repeating-linear-gradient(90deg,#3a210f 0 86px,#2b170a 86px 90px,#43260f 90px 176px,#2b170a 176px 180px),#2b170a}
+.saloon::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 37px,#00000018 37px 39px),radial-gradient(ellipse at 50% 50%,transparent 45%,#000000c0 100%)}
+.saloon::after{content:"";position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(#0000,#120904 70%)}
+.lamp{position:absolute;top:-40px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,#ffcf7a55,#ffb34c22 40%,transparent 70%);animation:flicker 3.2s infinite ease-in-out}.lamp.l1{left:500px}.lamp.l2{left:960px;animation-delay:-1.4s}
+.dust{position:absolute;inset:0;background-image:radial-gradient(#ffe6b055 1px,transparent 1.5px),radial-gradient(#ffe6b033 1px,transparent 1.5px);background-size:140px 160px,90px 110px;background-position:0 0,40px 60px;animation:dust 26s linear infinite;opacity:.6}
+/* ---- 左边：通缉令海报（当前开枪的人） ---- */
+#poster{position:absolute;left:42px;top:34px;width:440px;height:652px;padding:18px 22px 20px;background:radial-gradient(ellipse at 30% 20%,#f6e6c0,transparent 60%),radial-gradient(ellipse at 80% 90%,#c9a46b88,transparent 55%),var(--paper);color:var(--ink);border-radius:6px;box-shadow:0 18px 40px #000a,inset 0 0 40px #8a5d2a66,inset 0 0 0 3px #b38a52;transform:rotate(-1.6deg);transition:transform .3s}
+#poster::before,#poster::after{content:"";position:absolute;top:10px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d9d0c0,#6c6052);box-shadow:0 2px 3px #0008}#poster::before{left:14px}#poster::after{right:14px}
+.poster-head{text-align:center;line-height:1}.poster-wanted{display:block;font:900 76px/1 Rockwell,"Rockwell Extra Bold",Georgia,"Times New Roman",serif;letter-spacing:6px;color:var(--ink);text-shadow:1px 1px 0 #f6e6c0}
+.poster-sub{display:block;margin:6px 0 12px;font:700 22px "STKaiti","KaiTi","Microsoft YaHei",serif;letter-spacing:6px;color:#6b4423}
+.poster-photo{position:relative;height:396px;border:5px solid var(--ink);background:#1d120b;overflow:hidden;box-shadow:inset 0 0 0 2px #c9a46b}
+.poster-photo img{width:100%;height:100%;object-fit:cover;filter:sepia(.25) contrast(1.05);transition:filter .5s}
+#poster.dead .poster-photo img{filter:grayscale(1) sepia(.35) brightness(.75) contrast(1.15)}
+.poster-foot{display:flex;align-items:center;gap:16px;margin-top:-46px;padding:0 6px;position:relative}
+.badge{position:relative;flex:0 0 112px;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:#d7b980;border:6px solid var(--ink);box-shadow:0 0 0 4px var(--paper),0 0 0 7px #8a5d2a,0 8px 18px #0008;overflow:hidden;font:700 44px "Microsoft YaHei";color:#6b4423}
+.badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#poster.dead .badge img{filter:grayscale(1)}
+.poster-name{min-width:0;flex:1;padding-top:52px}.poster-name strong{display:block;font:800 30px/1.15 "STKaiti","KaiTi","Microsoft YaHei",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.poster-name small{display:block;margin-top:6px;font:700 15px Rockwell,Georgia,serif;letter-spacing:3px;color:#7c5330}
+.stamp{position:absolute;right:14px;top:18px;padding:6px 18px;border:6px double currentColor;border-radius:8px;font:900 46px/1 "STKaiti","KaiTi","Microsoft YaHei",serif;letter-spacing:6px;color:var(--blood);background:#ead4a422;transform:rotate(12deg);text-shadow:0 0 1px currentColor;animation:stamp .35s cubic-bezier(.2,1.6,.4,1)}
+.stamp.safe{color:#2f6b3a}.stamp.win{color:#b8860b;left:14px;right:auto;transform:rotate(-10deg)}
+.bullet-hole{position:absolute;left:52%;top:30%;width:70px;height:70px;margin:-35px;border-radius:50%;background:radial-gradient(circle,#000 0 22%,#2a160a 30%,#5c3a1f88 42%,transparent 62%);animation:stamp .2s ease-out}
+.bullet-hole::before{content:"";position:absolute;inset:-60px;background:conic-gradient(from 10deg,transparent 0 8deg,#0009 8deg 9.5deg,transparent 9.5deg 52deg,#0008 52deg 53deg,transparent 53deg 118deg,#0009 118deg 119.5deg,transparent 119.5deg 196deg,#0008 196deg 197deg,transparent 197deg 262deg,#0009 262deg 263deg,transparent 263deg 320deg,#0007 320deg 321deg,transparent 321deg);-webkit-mask:radial-gradient(circle,transparent 18px,#000 20px,#000 60%,transparent 75%);mask:radial-gradient(circle,transparent 18px,#000 20px,#000 60%,transparent 75%)}
+/* ---- 右边：招牌、弹巢、状态、排队 ---- */
+#table{position:absolute;left:520px;top:0;width:720px;height:720px}
+.sign{position:absolute;left:50%;top:20px;transform:translateX(-50%);margin:0;padding:10px 46px 8px;text-align:center;background:linear-gradient(#7a4a24,#5a3218);border:3px solid #2a160b;border-radius:10px;box-shadow:0 10px 20px #0009,inset 0 2px 0 #a06a3a;line-height:1}
+.sign span{display:block;font:900 36px "STKaiti","KaiTi","Microsoft YaHei",serif;letter-spacing:10px;color:var(--gold);text-shadow:0 2px 0 #2a160b}.sign small{display:block;margin-top:4px;font:700 13px Rockwell,Georgia,serif;letter-spacing:6px;color:#e7c38a}
+.gun{position:absolute;left:50%;top:118px;width:300px;height:300px;margin-left:-150px}
+.hammer{position:absolute;left:50%;top:-24px;width:0;height:0;margin-left:-14px;border:14px solid transparent;border-top:22px solid var(--gold);filter:drop-shadow(0 2px 2px #000a);z-index:2}
+#cylinder{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 14px 24px #000c)}
+#cylinder .wheel{transition:transform 1.3s cubic-bezier(.15,.7,.25,1)}
+#cylinder .wheel.idle{animation:idle 14s linear infinite}
+#cylinder .chamber{transition:fill .3s}
+#bang{position:absolute;left:50%;top:50%;width:330px;height:330px;margin:-165px;display:grid;place-items:center;font:900 96px "STKaiti","KaiTi","Microsoft YaHei",serif;color:#fff6d0;text-shadow:0 0 6px #ff7b00,0 4px 0 #8b1a00;z-index:3;pointer-events:none}
+#bang::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,#fff3b0,#ffb300 35%,#e64a19 65%);clip-path:polygon(50% 0,61% 30%,95% 18%,72% 45%,100% 62%,66% 66%,72% 100%,50% 74%,26% 100%,32% 68%,0 60%,28% 45%,6% 16%,40% 30%)}
+#bang.miss{font-size:64px;color:#e8dcc0;text-shadow:0 3px 0 #2a160b}#bang.miss::before{background:radial-gradient(circle,#ffffff22,#ffffff08 60%,transparent 70%);clip-path:none;border-radius:50%}
+#bang.show{animation:bang .9s ease-out both}
+#status{position:absolute;left:0;right:0;top:438px;text-align:center}
+#status-main{display:block;font:900 40px/1.15 "STKaiti","KaiTi","Microsoft YaHei",serif;color:var(--gold);text-shadow:0 3px 0 #2a160b,0 0 18px #f2c46b55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 20px}
+#status-sub{display:block;margin-top:8px;font-size:19px;color:#ecd7ad}#status-sub b{color:#fff;background:#b3261e;padding:1px 10px;border-radius:6px;margin:0 3px;font-weight:700}
+.fuse{width:360px;height:8px;margin:12px auto 0;border-radius:4px;background:#00000066;overflow:hidden;box-shadow:inset 0 0 0 1px #f2c46b44}.fuse i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#e64a19,#ffb300);transform-origin:left;transition:transform .25s linear}
+#meta{position:absolute;right:28px;top:126px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#meta span{padding:5px 12px;border-radius:999px;background:#00000055;border:1px solid #f2c46b44;font-size:14px;color:#ecd7ad}#meta b{color:var(--gold);font-size:16px;margin-left:4px}
+#queue{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:10px;margin:0;padding:0;list-style:none;height:132px;align-items:flex-end}
+#queue li{position:relative;flex:0 0 76px;width:76px;height:112px;border-radius:6px;background:var(--paper);padding:4px;box-shadow:0 6px 12px #0009;transition:transform .3s,box-shadow .3s,opacity .3s;color:var(--ink)}
+#queue .q-photo{height:72px;border:2px solid var(--ink);overflow:hidden;background:#1d120b}#queue .q-photo img{width:100%;height:100%;object-fit:cover}
+#queue .q-face{position:absolute;left:50%;top:52px;width:36px;height:36px;margin-left:-18px;border-radius:50%;border:3px solid var(--ink);background:#d7b980;overflow:hidden;display:grid;place-items:center;font:700 15px "Microsoft YaHei"}
+#queue .q-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#queue .q-name{position:absolute;left:3px;right:3px;bottom:3px;font-size:11px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+#queue .q-no{position:absolute;left:-6px;top:-8px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#2a160b;color:var(--gold);font:700 12px/22px monospace;text-align:center;box-shadow:0 0 0 2px var(--gold)}
+#queue li.turn{transform:translateY(-14px) scale(1.12);box-shadow:0 0 0 3px var(--gold),0 0 24px #f2c46baa,0 10px 18px #000a;z-index:2}
+#queue li.dead{opacity:.75}#queue li.dead img{filter:grayscale(1)}
+#queue li.dead::after{content:"中弹";position:absolute;left:50%;top:34px;transform:translateX(-50%) rotate(-14deg);padding:1px 6px;border:3px double var(--blood);color:var(--blood);font:900 18px "STKaiti","KaiTi",serif;background:#ead4a4cc;white-space:nowrap}
+#queue li.more{display:grid;place-items:center;background:#00000066;color:var(--gold);font-size:18px;box-shadow:inset 0 0 0 1px #f2c46b55}
+#queue .q-msg{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);max-width:150px;padding:4px 9px;border-radius:10px;background:#fff6e0;color:#3a2313;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 8px #0008;animation:pop .2s ease-out}
+#queue .q-msg.turn,#queue .q-msg.dead,#queue .q-msg.wait{background:#f3e0b8;color:#8a5a20}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}#flash.go{animation:flash .5s ease-out}
+#stage.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97)}
+#paused{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 40px;border-radius:12px;background:#000c;color:var(--gold);font:900 40px "STKaiti","KaiTi",serif;letter-spacing:10px;z-index:8}
+#connection{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);padding:7px 14px;border-radius:16px;background:#2a160bdd;color:#f3dfb5;font-size:12px}
+.editable #cylinder.clickable{cursor:pointer}
+@keyframes flicker{0%,100%{opacity:1}45%{opacity:.82}50%{opacity:.95}70%{opacity:.86}}
+@keyframes dust{to{background-position:140px -320px,-50px -160px}}
+@keyframes idle{to{transform:rotate(360deg)}}
+@keyframes bang{0%{transform:scale(.2);opacity:0}18%{transform:scale(1.15);opacity:1}35%{transform:scale(1)}80%{opacity:1}100%{transform:scale(1.05);opacity:0}}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+@keyframes shake{10%,90%{transform:translate(-3px,1px)}20%,80%{transform:translate(6px,-2px)}30%,50%,70%{transform:translate(-10px,3px)}40%,60%{transform:translate(10px,-3px)}}
+@keyframes stamp{from{transform:scale(2.2) rotate(12deg);opacity:0}to{opacity:1}}
+@keyframes ribbon{from{transform:translateY(30px) scale(.8);opacity:0}}
+@keyframes pop{from{transform:translateX(-50%) scale(.8);opacity:.3}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.look-gambler{object-position:50% 18%}.look-sheriff{object-position:50% 6%}.look-cowgirl{object-position:45% 16%}.look-gunslinger{object-position:50% 22%}
+/* ---- 紧张感：中弹概率表 + 四周泛红 ---- */
+.odds{position:absolute;left:22px;top:148px;width:178px;padding:14px 12px 12px;text-align:center;border-radius:14px;background:#0000006e;border:2px solid var(--odds);box-shadow:0 10px 22px #0009,0 0 18px color-mix(in srgb,var(--odds) 45%,transparent);color:#f3dfb5;--odds:#f2c46b;transition:border-color .4s,box-shadow .4s}
+.odds small{display:block;font-size:13px;letter-spacing:2px;color:#e7c38a}
+.odds strong{display:block;margin:4px 0 8px;font:900 56px/1 Rockwell,Georgia,"STKaiti","KaiTi",serif;color:var(--odds);text-shadow:0 3px 0 #2a160b,0 0 16px color-mix(in srgb,var(--odds) 60%,transparent);font-variant-numeric:tabular-nums}
+.odds-meter{height:10px;border-radius:5px;background:#00000080;overflow:hidden;box-shadow:inset 0 0 0 1px #f2c46b33}.odds-meter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#f2c46b,var(--odds));transform-origin:left;transition:transform .6s cubic-bezier(.2,1.4,.4,1)}
+.odds span{display:block;margin-top:8px;font-size:13px;color:#ecd7ad}
+.odds.mid{--odds:#ff9f43}.odds.high{--odds:#ff5a3c}.odds.max{--odds:#ff2d2d;animation:alarm .5s steps(2) infinite}
+.odds.beat strong{animation:beat .32s ease-out}.odds.spinning{animation:jitter .12s linear infinite}
+#danger{position:absolute;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 50%,#b0000099 100%);opacity:var(--danger,0);transition:opacity .8s}
+.fuse.next i{background:linear-gradient(90deg,#7cc26b,#f2c46b)}
+/* ---- 最强幸存者榜 ---- */
+#board{position:absolute;right:-26px;top:112px;width:218px;padding:12px 12px 10px;border-radius:8px;background:radial-gradient(ellipse at 30% 20%,#f6e6c0,transparent 60%),var(--paper);color:var(--ink);box-shadow:0 12px 26px #000a,inset 0 0 24px #8a5d2a55,inset 0 0 0 2px #b38a52;transform:rotate(1.5deg);animation:ribbon .5s cubic-bezier(.2,1.4,.4,1);z-index:3}
+#board h2{margin:0 0 8px;text-align:center;font:900 20px "STKaiti","KaiTi","Microsoft YaHei",serif;letter-spacing:2px}
+#board ol{list-style:none;margin:0;padding:0}#board li{display:flex;align-items:center;gap:7px;padding:5px 0;border-top:1px dashed #8a5d2a66;font-size:13px}#board li:first-child{border-top:0}
+.b-rank{width:22px;text-align:center;font-weight:700}.b-face{position:relative;flex:0 0 26px;width:26px;height:26px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#d7b980;border:2px solid var(--ink);font-size:12px;font-weight:700}.b-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.b-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.b-score{font-size:12px;color:#6b4423;white-space:nowrap}.b-score b{color:#b3261e;font-size:15px}
+/* ---- 下一局才上场的人 ---- */
+#queue li.waiting{opacity:.55;filter:saturate(.35)}#queue li.waiting::after{content:"下局";position:absolute;left:50%;top:38px;transform:translateX(-50%);padding:0 6px;border-radius:4px;background:#2a160bcc;color:var(--gold);font-size:12px;white-space:nowrap}
+@keyframes beat{0%{transform:scale(1)}30%{transform:scale(1.14)}60%{transform:scale(.98)}100%{transform:scale(1)}}
+@keyframes alarm{50%{box-shadow:0 10px 22px #0009,0 0 34px #ff2d2dcc}}
+@keyframes jitter{25%{transform:translate(-1px,1px)}50%{transform:translate(1px,-1px)}75%{transform:translate(-1px,-1px)}}
+/* ---- 连开几枪：风险小圆点、连开风险表、一下一下转的弹巢 ---- */
+#cylinder .wheel.stepping{transition:transform .28s cubic-bezier(.3,1.5,.5,1)}
+#bang.pull{font-size:52px}#bang.pull.show{animation:bang .6s ease-out both}
+.odds-pips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:10px}
+.odds-pips i{width:11px;height:11px;border-radius:50%;background:#00000080;box-shadow:inset 0 0 0 2px #f2c46b88;transition:background .2s,transform .2s}
+.odds-pips i.empty{background:#8d8378;box-shadow:inset 0 0 0 2px #5a524a}
+.odds-pips i.hit{background:#ff2d2d;box-shadow:0 0 10px #ff2d2d}
+.odds-pips i.skip{opacity:.25}
+.odds-pips i.now{transform:scale(1.4);box-shadow:0 0 0 2px var(--gold),0 0 8px var(--gold)}
+.odds-volley{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 9px;margin-top:9px;padding-top:8px;border-top:1px dashed #f2c46b44;color:#e7c38a}
+.odds .odds-volley small{width:100%;font-size:11px;letter-spacing:1px}
+.odds .odds-volley span{display:inline;margin:0;font-size:12px}.odds-volley b{color:#fff1c8}
+/* ---- 主播：名单卡片上戴皇冠 ---- */
+#queue li.host::before{content:"👑";position:absolute;right:-9px;top:-13px;font-size:19px;z-index:3;filter:drop-shadow(0 2px 2px #000a)}
+/* ---- 每局洗牌：卡片一张张发出来 ---- */
+#queue.dealt li{animation:deal .5s cubic-bezier(.2,1.3,.4,1) backwards}
+#queue.dealt li:nth-child(2){animation-delay:.07s}#queue.dealt li:nth-child(3){animation-delay:.14s}#queue.dealt li:nth-child(4){animation-delay:.21s}#queue.dealt li:nth-child(5){animation-delay:.28s}#queue.dealt li:nth-child(6){animation-delay:.35s}#queue.dealt li:nth-child(7){animation-delay:.42s}#queue.dealt li:nth-child(8){animation-delay:.49s}#queue.dealt li:nth-child(9){animation-delay:.56s}
+@keyframes deal{from{transform:translateY(-260px) rotate(-25deg) scale(.6);opacity:0}}

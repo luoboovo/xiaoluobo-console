@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>西部轮盘 · 小萝卜</title><link rel="stylesheet" href="/roulette/game.css"><script src="/events.js"></script><script src="/diagnostics.js"></script><script src="/roulette/sound.js" defer></script><script src="/roulette/game.js" defer></script></head>
+<body><main id="stage" aria-label="西部轮盘">
+  <div class="saloon" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="dust"></span></div>
+  <section id="poster" aria-live="polite">
+    <header class="poster-head"><span class="poster-wanted">WANTED</span><span class="poster-sub" id="poster-sub">西部轮盘</span></header>
+    <div class="poster-photo"><img id="poster-image" alt="" src="/roulette/assets/gambler.webp"><span class="bullet-hole" id="bullet-hole" hidden></span><span class="stamp" id="poster-stamp" hidden></span></div>
+    <footer class="poster-foot"><div class="badge" id="poster-avatar"></div><div class="poster-name"><strong id="poster-name">等待牛仔入场</strong><small id="poster-note">DEAD OR ALIVE</small></div></footer>
+  </section>
+  <section id="table">
+    <h1 class="sign"><span>西部轮盘</span><small>WESTERN ROULETTE</small></h1>
+    <div class="gun"><div class="hammer" aria-hidden="true"></div><svg id="cylinder" viewBox="-160 -160 320 320" role="img" aria-label="左轮弹巢"></svg><div id="bang" hidden></div></div>
+    <div id="status"><strong id="status-main">读取中…</strong><span id="status-sub"></span><div class="fuse" id="fuse" hidden><i id="fuse-bar"></i></div></div>
+    <div id="meta"></div>
+    <div id="odds" class="odds" hidden><small id="odds-label">这一枪中弹概率</small><strong id="odds-pct"></strong><div class="odds-meter"><i id="odds-bar"></i></div><span id="odds-detail"></span><div id="odds-pips" class="odds-pips" hidden></div><div id="odds-volley" class="odds-volley" hidden></div></div>
+    <div id="board" hidden><h2>🏆 最强幸存者</h2><ol id="board-list"></ol></div>
+    <ol id="queue" aria-label="开枪顺序"></ol>
+  </section>
+  <div id="danger" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="paused" hidden>暂停中</div>
+</main><div id="connection" role="status">连接中…</div></body></html>
