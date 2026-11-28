@@ -16,7 +16,11 @@ function render(next){
   $('#bomb-start').disabled=pending||dirty||!['enrolling','paused'].includes(s.phase)||!s.players.length;
   $('#bomb-pause').hidden=s.phase!=='running';$('#bomb-pause').disabled=pending;
   $('#bomb-restart').hidden=!['running','paused','exploded'].includes(s.phase);$('#bomb-restart').disabled=pending;
+  const me=s.players.find(p=>p.id===s.host_id);
   $('#bomb-host-hint').hidden=s.phase!=='running';
+  const who=me&&me.name!=='主播'?`主播（${me.name}）`:'主播';
+  $('#bomb-host-hint').textContent=me?(s.config.guess_mode==='queue'?`点数字 = ${who}猜，轮到主播才能点`:`点数字 = ${who}猜，和观众一样算 CD`):'点数字 = 主播亲自猜，随时介入（主播报名后按正常顺序猜）';
+  $('#bomb-host-join').hidden=!enrolling||!!me;$('#bomb-host-join').disabled=pending;
   $('#bomb-reset').disabled=pending;
   for(const el of form.elements)el.disabled=pending||!enrolling;
   $('#bomb-count').textContent=s.players.length;
@@ -37,11 +41,11 @@ function renderOrder(){
   if(draggedId)return;
   const current=!queued?null:game.phase==='enrolling'?game.players[0]?.id:['running','paused'].includes(game.phase)?game.round.turn_id:null;
   const loser=game.phase==='exploded'?game.round.loser_id:null;
-  const locked=pending||game.phase==='exploded',nextStamp=JSON.stringify([queued,game.players.map(p=>[p.id,p.name,p.face]),current,locked,loser,pending,kickArmed]);
+  const locked=pending||game.phase==='exploded',nextStamp=JSON.stringify([queued,game.players.map(p=>[p.id,p.name,p.face]),current,locked,loser,pending,kickArmed,game.host_id]);
   if(nextStamp===orderStamp)return;orderStamp=nextStamp;
   order.innerHTML=game.players.length?game.players.map((p,i)=>{
     const name=escapeHtml(p.name),armed=kickArmed===p.id,isLoser=p.id===loser;
-    return `<li data-player-id="${escapeHtml(p.id)}" draggable="${queued&&!locked}" class="${p.id===current?'current-turn':''}" ${p.id===current?'aria-current="step"':''}>${queued?'<span class="bomb-drag-handle" aria-hidden="true">⠿</span>':''}<span class="bomb-order-number">${i+1}</span><span class="bomb-order-avatar">${p.face?`<img src="/api/avatar?url=${encodeURIComponent(p.face)}" alt="" draggable="false" loading="lazy">`:escapeHtml(Array.from(p.name)[0])}</span><span class="bomb-order-name" title="${name}">${name}</span>${queued?`<span class="bomb-order-moves"><button data-move-bomb="-1" aria-label="上移${name}" ${locked||i===0?'disabled':''}>↑</button><button data-move-bomb="1" aria-label="下移${name}" ${locked||i===game.players.length-1?'disabled':''}>↓</button></span>`:''}<button class="bomb-kick${armed?' armed':''}" data-kick-bomb aria-label="${armed?'确认踢出':'踢出'}${name}" title="${isLoser?'踩中炸弹的观众要先重开或重新报名':'踢出名单'}" ${pending||isLoser?'disabled':''}>${armed?'确认':'踢出'}</button></li>`;
+    return `<li data-player-id="${escapeHtml(p.id)}" draggable="${queued&&!locked}" class="${p.id===current?'current-turn':''}" ${p.id===current?'aria-current="step"':''}>${queued?'<span class="bomb-drag-handle" aria-hidden="true">⠿</span>':''}<span class="bomb-order-number">${i+1}</span><span class="bomb-order-avatar">${p.face?`<img src="/api/avatar?url=${encodeURIComponent(p.face)}" alt="" draggable="false" loading="lazy">`:escapeHtml(Array.from(p.name)[0])}</span><span class="bomb-order-name" title="${name}">${name}</span>${queued?`<span class="bomb-order-moves"><button data-move-bomb="-1" aria-label="上移${name}" ${locked||i===0?'disabled':''}>↑</button><button data-move-bomb="1" aria-label="下移${name}" ${locked||i===game.players.length-1?'disabled':''}>↓</button></span>`:''}<button class="bomb-host-toggle${p.id===game.host_id?' active':''}" data-host-bomb aria-pressed="${p.id===game.host_id}" aria-label="${p.id===game.host_id?'取消主播标记':'把'+name+'设为主播'}" title="${p.id===game.host_id?'这是主播账号：点画面数字算它猜。再点取消':'设为主播：点画面数字算这个账号猜'}" ${pending?'disabled':''}>👑</button><button class="bomb-kick${armed?' armed':''}" data-kick-bomb aria-label="${armed?'确认踢出':'踢出'}${name}" title="${isLoser?'踩中炸弹的观众要先重开或重新报名':'踢出名单'}" ${pending||isLoser?'disabled':''}>${armed?'确认':'踢出'}</button></li>`;
   }).join(''):'<li class="lottery-empty">暂无玩家</li>';
 }
 function armKick(id){clearTimeout(kickTimer);kickArmed=id;kickTimer=setTimeout(()=>{kickArmed=null;render();},3000);render();}
@@ -65,6 +69,8 @@ async function movePlayer(id,to){
 order.onclick=run(async event=>{
   const kick=event.target.closest('[data-kick-bomb]');
   if(kick&&!kick.disabled){const id=kick.closest('[data-player-id]').dataset.playerId;if(kickArmed!==id)return armKick(id);clearTimeout(kickTimer);kickArmed=null;const name=game.players.find(p=>p.id===id)?.name;await action({action:'kick',id});toast(`已踢出 ${name}`);return;}
+  const crown=event.target.closest('[data-host-bomb]');
+  if(crown&&!crown.disabled){const id=crown.closest('[data-player-id]').dataset.playerId,on=game.host_id===id;await action({action:'set_host',id:on?null:id});toast(on?'已取消主播标记':`已把 ${game.players.find(p=>p.id===id)?.name} 设为主播，点画面数字就算它猜`);return;}
   const button=event.target.closest('[data-move-bomb]');if(button&&!button.disabled){const id=button.closest('[data-player-id]').dataset.playerId;return movePlayer(id,game.players.findIndex(p=>p.id===id)+Number(button.dataset.moveBomb));}});
 order.ondragstart=event=>{
   const row=event.target.closest('[data-player-id]');
@@ -78,6 +84,7 @@ $('#bomb-start').onclick=run(()=>action({action:game.phase==='paused'?'resume':'
 $('#bomb-pause').onclick=run(()=>action({action:'pause'}));
 $('#bomb-restart').onclick=run(()=>game.phase==='exploded'?action({action:'restart'}):$('#bomb-restart-dialog').showModal());
 $('#bomb-confirm-restart').onclick=run(async()=>{await action({action:'restart'});$('#bomb-restart-dialog').close();});
+$('#bomb-host-join').onclick=run(async()=>{await action({action:'host_join'});toast('主播已加入，点画面数字就是主播猜');});
 $('#bomb-reset').onclick=()=>$('#bomb-reset-dialog').showModal();
 $('#bomb-confirm-reset').onclick=run(async()=>{await action({action:'reset'});dirty=false;stamp='';render();$('#bomb-reset-dialog').close();});
 $('#bomb-scenes').onclick=run(async event=>{const button=event.target.closest('[data-bomb-scene]');if(!button||button.disabled||button.classList.contains('active'))return;await action({action:'scene',scene:button.dataset.bombScene});toast('已切换到「'+button.lastChild.textContent.trim()+'」场景');});

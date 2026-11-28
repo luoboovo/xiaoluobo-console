@@ -248,3 +248,37 @@ test('场景和布局随时可改、会存档，配置时不会被覆盖',async 
   const restored=await new NumberBomb(dir).init();
   assert.equal(restored.state.config.min,5);assert.equal(restored.state.config.scene,'tavern');assert.deepEqual(restored.state.config.layout,{board:{x:30,y:-10},range:{x:0,y:600}});
 });
+test('主播报名后点数字算主播账号：排队要等轮到、会推进顺序、算 CD',async t=>{
+  const {game,advance}=await fixture(t,()=>41);
+  await game.action({action:'configure',config:{guess_mode:'queue',user_cooldown_seconds:3}});
+  await chat(game,'a','参与数字炸弹','甲');
+  await game.action({action:'host_join',anchor_uid:777});
+  assert.equal(game.state.host_id,'uid:777');assert.deepEqual(game.state.players.map(p=>p.id),['uid:a','uid:777']);
+  await game.action({action:'host_join',anchor_uid:777});assert.equal(game.state.players.length,2);
+  await game.action({action:'start'});
+  await assert.rejects(game.action({action:'guess',value:10}),/还没轮到主播，现在轮到 甲/);
+  await chat(game,'a','20');assert.equal(game.state.round.turn_id,'uid:777');
+  await game.action({action:'guess',value:60});
+  const host=game.state.players.find(p=>p.id==='uid:777');
+  assert.equal(game.state.round.max,59);assert.equal(game.state.round.guessed_by[60],'uid:777');assert.equal(host.message.kind,'high');
+  assert.equal(game.state.round.turn_id,'uid:a');
+  // 主播打字也是同一个人
+  advance(5000);await chat(game,'a','30');await chat(game,'777','50','主播本人');assert.equal(game.state.round.max,49);assert.equal(game.state.round.turn_id,'uid:a');
+  // 自由模式算 CD
+  await game.action({action:'reset'});assert.equal(game.state.host_id,null);
+  await game.action({action:'configure',config:{guess_mode:'free'}});
+  await chat(game,'a','参与数字炸弹','甲');await game.action({action:'host_join',anchor_uid:0});assert.equal(game.state.host_id,'host:self');
+  await game.action({action:'start'});await game.action({action:'guess',value:10});
+  await assert.rejects(game.action({action:'guess',value:11}),/主播 CD 中/);
+  advance(3000);await game.action({action:'guess',value:11});assert.equal(game.state.round.min,12);
+  // 取消主播标记：回到随时介入
+  await game.action({action:'set_host',id:null});await game.action({action:'guess',value:12});assert.equal(game.state.round.guessed_by[12],'host');
+  await assert.rejects(game.action({action:'set_host',id:'uid:nobody'}));
+  await game.action({action:'set_host',id:'uid:a'});await game.action({action:'kick',id:'uid:a'});assert.equal(game.state.host_id,null);
+});
+test('B站主播用自己账号打口令报名，自动认出是主播',async t=>{
+  const {game,dir}=await fixture(t);
+  await game.receiveChat({uid:'9',text:'参与数字炸弹',user:'萝卜主播',face:'',anchor:true});
+  assert.equal(game.state.host_id,'uid:9');
+  const restored=await new NumberBomb(dir).init();assert.equal(restored.state.host_id,'uid:9');
+});

@@ -26,7 +26,7 @@ function renderPlayers(){
     }
     const parent=i%2?$('#players-right'):$('#players-left'),before=parent.children[Math.floor(i/2)];if(before!==row)parent.insertBefore(row,before||null);
     const queued=game.config.guess_mode==='queue',current=queued&&(['running','paused'].includes(game.phase)?game.round.turn_id:game.phase==='enrolling'?game.players[0]?.id:null)===p.id;
-    row.classList.toggle('current-turn',current);row.querySelector('.queue-position').hidden=!queued;row.querySelector('.queue-position').textContent=i+1;
+    row.classList.toggle('current-turn',current);row.classList.toggle('is-host',p.id===game.host_id);row.querySelector('.queue-position').hidden=!queued;row.querySelector('.queue-position').textContent=i+1;
     if(current)row.setAttribute('aria-current','step');else row.removeAttribute('aria-current');
     if(row.face!==p.face){row.querySelector('.avatar').replaceWith(avatar(p));row.face=p.face;}
     const m=p.message,speech=row.querySelector('.speech'),fresh=m&&game.phase!=='paused'&&Date.now()+clockOffset-m.time<8000;
@@ -38,6 +38,12 @@ function renderPlayers(){
     }
   });
   for(const message of latest)if(message){const row=message.row,parent=row.parentElement,top=row.offsetTop-parent.offsetTop;if(top<parent.scrollTop||top+row.offsetHeight>parent.scrollTop+parent.clientHeight)parent.scrollTop=Math.max(0,top-parent.clientHeight/2+row.offsetHeight/2);}
+}
+// 主播已报名：只有轮到主播（排队模式）才能点；没报名：随时可以点数字介入
+function hostCanClick(){
+  if(game.phase!=='running')return false;
+  const me=game.players.find(p=>p.id===game.host_id);
+  return !me||game.config.guess_mode!=='queue'||game.round.turn_id===me.id;
 }
 function renderGrid(){
   const {config:c,round:r,players}=game,stamp=JSON.stringify([game.platform,c.min,c.max,page]),grid=$('#number-grid');
@@ -52,7 +58,7 @@ function renderGrid(){
   const byId=new Map([...players,game.host].filter(Boolean).map(p=>[p.id,p])),last=r?.guesses[0],guessedBy=r?.guessed_by||Object.fromEntries((r?.guesses||[]).map(g=>[g.value,g.id]));
   for(const cell of grid.children){
     const value=Number(cell.dataset.number),player=byId.get(guessedBy[value]);
-    cell.className='number-cell'+(r&&(value<r.min||value>r.max)?' outside':'')+(player?' guessed':'')+(last?.value===value?' latest':'')+(game.phase==='exploded'&&value===r.secret?' hit':'')+(value>9999?' wide':'')+(game.phase==='running'&&value>=r.min&&value<=r.max&&!player?' clickable':'')+(player&&player.id===game.host?.id?' by-host':'');
+    cell.className='number-cell'+(r&&(value<r.min||value>r.max)?' outside':'')+(player?' guessed':'')+(last?.value===value?' latest':'')+(game.phase==='exploded'&&value===r.secret?' hit':'')+(value>9999?' wide':'')+(hostCanClick()&&value>=r.min&&value<=r.max&&!player?' clickable':'')+(player&&(player.id===game.host?.id||player.id===game.host_id)?' by-host':'');
     if(player)showAvatar(cell.querySelector('.tile-avatar'),player);
     cell.setAttribute('aria-label',value+(player?'，'+player.name+'猜过':r&&(value<r.min||value>r.max)?'，已排除':'，可猜'));
   }
