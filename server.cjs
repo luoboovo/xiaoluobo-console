@@ -90,7 +90,7 @@ async function startServer(options = {}) {
     const source=main?services:entry.link,live=snapshotTools?.newLiveCapture?.()||null;
     const short=main?'':String(entry.room).match(/(\d+)\D*$/)?.[1]||id;
     const defaultFolder=snapshotTools?.defaultFolder?(main?snapshotTools.defaultFolder:require('node:path').join(snapshotTools.defaultFolder,`直播间${short}`)):null;
-    const snap=await new GiftSnapshot(main?services.dataDir:robotRooms.dirOf(id),{capture:live?()=>live.capture():null,viewer:()=>live?live.status():null,...(defaultFolder?{defaultFolder}:{}),platform:()=>main?services.platform:'bilibili',gifts:()=>main?services.gifts:source.gifts}).init();
+    const snap=await new GiftSnapshot(main?services.dataDir:robotRooms.dirOf(id),{capture:live?options=>live.capture(options):null,viewer:()=>live?live.status():null,...(defaultFolder?{defaultFolder}:{}),platform:()=>main?services.platform:'bilibili',gifts:()=>main?services.gifts:source.gifts}).init();
     // 开了截图、这个直播间连着B站时，后台一直开着它的直播画面；否则关掉（省流量）。
     const sync=()=>{
       if(!live)return;

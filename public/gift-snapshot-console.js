@@ -18,15 +18,16 @@ function render(next){
   $('#snap-enabled').checked=c.enabled;
   if(!minDirty&&document.activeElement!==$('#snap-min'))$('#snap-min').value=c.min_yuan;
   $('#snap-delay').value=String(c.delay_ms);if($('#snap-delay').value!==String(c.delay_ms))$('#snap-delay').value='1000';
+  $('#snap-shots').value=String(c.shots||1);$('#snap-quality').value=c.quality||'medium';
   $('#snap-viewer').textContent=viewerText();$('#snap-viewer').dataset.status=snap.available&&snap.platform==='bilibili'?(snap.viewer?.status||'off'):'off';
   $('#snap-folder').textContent=snap.folder;$('#snap-folder').title=snap.folder;
-  for(const id of ['#snap-enabled','#snap-min','#snap-delay'])$(id).disabled=pending;
+  for(const id of ['#snap-enabled','#snap-min','#snap-delay','#snap-shots','#snap-quality'])$(id).disabled=pending;
   for(const id of ['#snap-choose','#snap-open'])$(id).disabled=pending||off;
   $('#snap-test').disabled=pending||off||snap.viewer?.status!=='ready';$('#snap-test').title=snap.viewer?.status==='ready'?'现在截一张直播间画面':'直播间画面就绪后才能截';
-  $('#snap-status').textContent=off?'截图需要用桌面版控制台':snap.platform!=='bilibili'?'抖音暂不支持':snap.busy?'📸 正在截图…':c.enabled?`已开启 · 满 ${c.min_yuan} 元截图`:'已关闭';
+  $('#snap-status').textContent=off?'截图需要用桌面版控制台':snap.platform!=='bilibili'?'抖音暂不支持':snap.busy?'📸 正在截图…':c.enabled?`已开启 · 满 ${c.min_yuan} 元截 ${c.shots} 张`:'已关闭';
   $('#snap-panel').classList.toggle('on',c.enabled);
   const records=snap.records;
-  $('#snap-records').innerHTML=records.length?records.slice(0,8).map((r,i)=>`<li class="${r.error?'failed':''}"><span class="snap-time">${when(r.time)}</span><span class="snap-what"><b>${escapeHtml(r.user)}</b> ${escapeHtml(r.gift)}×${r.count}${r.yuan?` · ${r.yuan} 元`:''}${r.more?`（另有 ${r.more} 份）`:''}</span>${r.error?`<span class="snap-error" title="${escapeHtml(r.error)}">没截到：${escapeHtml(r.error)}</span>`:`<button class="text-button" type="button" data-snap-open="${i}" ${off?'disabled':''}>看图</button>`}</li>`).join(''):'<li class="lottery-empty">还没有截图</li>';
+  $('#snap-records').innerHTML=records.length?records.slice(0,8).map((r,i)=>`<li class="${r.error?'failed':''}"><span class="snap-time">${when(r.time)}</span><span class="snap-what"><b>${escapeHtml(r.user)}</b> ${escapeHtml(r.gift)}×${r.count}${r.yuan?` · ${r.yuan} 元`:''}${r.more?`（另有 ${r.more} 份）`:''}${r.files?.length>1?` · ${r.files.length} 张`:''}${r.missed?`<small class="snap-missed">（${r.missed} 张没截到）</small>`:''}</span>${r.error?`<span class="snap-error" title="${escapeHtml(r.error)}">没截到：${escapeHtml(r.error)}</span>`:`<button class="text-button" type="button" data-snap-open="${i}" ${off?'disabled':''}>看图</button>`}</li>`).join(''):'<li class="lottery-empty">还没有截图</li>';
 }
 const save=config=>api('/api/gift-snapshot/config',{room,config}).then(result=>render(result.state));
 // 先记下用户选的值：run() 会先按旧设置刷新一次面板（禁用按钮），再去保存。
@@ -34,6 +35,8 @@ $('#snap-enabled').onchange=event=>{const on=event.target.checked;return run(asy
 $('#snap-min').oninput=()=>{minDirty=true;};
 $('#snap-min').onchange=event=>{const value=Number(event.target.value);return run(async()=>{try{await save({min_yuan:value});toast(`送礼满 ${value} 元会自动截图`);}finally{minDirty=false;}})();};
 $('#snap-delay').onchange=event=>{const delay=Number(event.target.value);return run(async()=>{await save({delay_ms:delay});toast(delay?`收到礼物 ${delay/1000} 秒后截图`:'收到礼物马上截图');})();};
+$('#snap-shots').onchange=event=>{const shots=Number(event.target.value);return run(async()=>{await save({shots});toast(shots>1?`每次连拍 ${shots} 张`:'每次截 1 张');})();};
+$('#snap-quality').onchange=event=>{const quality=event.target.value;return run(async()=>{await save({quality});toast('截图画质已更改');})();};
 $('#snap-choose').onclick=run(async()=>{render((await api('/api/gift-snapshot/folder',{room})).state);});
 $('#snap-open').onclick=run(()=>api('/api/gift-snapshot/open',{room}));
 $('#snap-test').onclick=run(async()=>{const result=await api('/api/gift-snapshot/test',{room});render(result.state);toast('已截一张直播间画面，点「看图」看看');});

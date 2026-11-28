@@ -105,6 +105,8 @@
           <div class="snap-grid">
             <label>送礼满<span class="snap-unit"><input id="snap-min" type="number" min="0.1" max="1000000" step="0.1" inputmode="decimal">元</span></label>
             <label>收到礼物后<select id="snap-delay"><option value="0">马上截</option><option value="500">0.5 秒后截</option><option value="1000">1 秒后截</option><option value="1500">1.5 秒后截</option><option value="2000">2 秒后截</option><option value="3000">3 秒后截</option><option value="5000">5 秒后截</option><option value="8000">8 秒后截</option><option value="10000">10 秒后截</option></select></label>
+            <label>每次截<select id="snap-shots"><option value="1">1 张</option><option value="2">2 张（连拍）</option><option value="3">3 张（连拍）</option><option value="4">4 张（连拍）</option><option value="5">5 张（连拍）</option></select></label>
+            <label>画质<select id="snap-quality"><option value="low">省空间（约 40KB）</option><option value="medium">标准（约 80KB）</option><option value="high">高清（约 400KB）</option></select></label>
             <div class="snap-viewer"><span>直播间画面</span><b id="snap-viewer" role="status"></b></div>
           </div>
           <div class="snap-folder"><span>保存到</span><code id="snap-folder"></code><button class="text-button" type="button" id="snap-choose">更改</button><button class="text-button" type="button" id="snap-open">打开文件夹</button><button class="button white-button" type="button" id="snap-test">截一张试试</button></div>
