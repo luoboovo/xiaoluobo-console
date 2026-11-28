@@ -47,6 +47,17 @@ async function startServer(options = {}) {
   games.bilibili=await createPlatformGames({...common,platform:'bilibili',catalog:services.biliGifts.length>=12?services.biliGifts:require('./data/gifts.json').list,legacyFiles:options.overtimeLegacyFiles||[]});
   games.douyin=await createPlatformGames({...common,platform:'douyin',catalog:services.dyGifts.length>=12?services.dyGifts:require('./data/douyin-gifts.json').list,source:games.bilibili.noodle});
   let {noodle,overtime,feeding,lottery,numberBomb,mower,battle,danmaku}=games[services.platform];
+  // 当前连接的直播间的主播账号：B站来自房间信息的 uid，抖音来自直播网页 roomInfo.anchor。
+  const liveAnchor=()=>{
+    const live=services.state.live||{};
+    if(services.platform==='bilibili'){const uid=Number(live.anchorUid);return uid>0?{uid:String(uid)}:null;}
+    return live.anchor?.uid||live.anchor?.secUid?live.anchor:null;
+  };
+  // 这条弹幕是不是主播本人发的（按账号比对，不看昵称）
+  const isAnchor=event=>{
+    const anchor=liveAnchor();if(!anchor)return false;
+    return !!(anchor.uid&&String(event.uid||'')===anchor.uid||anchor.secUid&&event.secUid===anchor.secUid);
+  };
   // 弹幕姬的微信群名默认用直播间标题。
   const danmakuState=()=>({...danmaku.snapshot(),enabled:features.isOn('danmaku'),liveTitle:String(services.state.live?.title||'').slice(0,60)});
   // 机器人设置跨平台共用；DeepSeek Key 和登录凭证一起加密保存。
@@ -224,7 +235,7 @@ async function startServer(options = {}) {
         for(const {event,face} of batch.events){
           if(event.face)for(const target of faceTargets)await target.rememberFace(event).catch(error=>services.addEvent('system','',`游戏头像：${error.message}`));
           if(event.type!=='chat')continue;
-          if(features.isOn('number_bomb'))await Promise.resolve().then(()=>batch.numberBomb.receiveChat({...event,face,anchor:services.platform==='bilibili'&&Number(event.uid)>0&&Number(event.uid)===Number(services.state.live?.anchorUid)})).catch(error=>services.addEvent('system','',`数字炸弹：${error.message}`));
+          if(features.isOn('number_bomb'))await Promise.resolve().then(()=>batch.numberBomb.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`数字炸弹：${error.message}`));
           if(features.isOn('lottery'))await Promise.resolve().then(async()=>{for(const target of batch.lotteries)await target.receiveChat({...event,face});}).catch(error=>services.addEvent('system','',`抽奖：${error.message}`));
           if(features.isOn('mower'))await Promise.resolve().then(()=>batch.mower.receiveChat({...event,face})).catch(error=>services.addEvent('system','',`萝卜割草：${error.message}`));
           if(features.isOn('battle'))await Promise.resolve().then(()=>batch.battle.receiveChat(event)).catch(error=>services.addEvent('system','',`泽小酱闯关：${error.message}`));
@@ -375,7 +386,7 @@ async function startServer(options = {}) {
       if(input.action==='install')return {ok:true,state:await updater.install()};
       throw new Error('未知更新操作');
     },
-    '/api/number-bomb/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>numberBomb.action(input?.action==='host_join'?{...input,anchor_uid:services.platform==='bilibili'?Number(services.state.live?.anchorUid)||0:0}:input)))}),
+    '/api/number-bomb/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>numberBomb.action(input?.action==='host_join'?{...input,anchor:liveAnchor()}:input)))}),
     '/api/danmaku/demo': input => {
       const DEMO_TYPES=['chat','gift','member','social','like'];
       const events=(Array.isArray(input?.events)?input.events:[]).slice(0,5).filter(event=>event&&typeof event==='object'&&DEMO_TYPES.includes(event.type));

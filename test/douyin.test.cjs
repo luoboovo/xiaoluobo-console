@@ -246,3 +246,10 @@ test('抖音发言：隐藏网页静音、不拉直播流，用评论框发送�
     await assert.rejects(verify,err=>err.code==='VERIFY');assert.equal(windows[2].destroyed,true);
   }finally{desktop.close();}
 });
+test('直播网页带出主播账号，用来认出主播本人的弹幕',()=>{
+  const flight=object=>'<script>self.__pace_f.push('+JSON.stringify([1,JSON.stringify(object)])+')</script>';
+  const html=flight({state:{roomStore:{roomInfo:{roomId:'123',room:{status:2,title:'开播'},anchor:{id_str:'98765',sec_uid:'MS4wLjABAAAAxyz_-123',nickname:'萝卜主播',avatar_thumb:{url_list:['https://p3.douyinpic.com/a.png']}}}}}});
+  assert.deepEqual(parseRoomHtml(html).anchor,{uid:'98765',secUid:'MS4wLjABAAAAxyz_-123',name:'萝卜主播',face:'https://p3.douyinpic.com/a.png'});
+  const bad=flight({state:{roomStore:{roomInfo:{roomId:'1',room:{status:2,owner:{id_str:'abc',sec_uid:'<x>'}}}}}});
+  assert.equal(parseRoomHtml(bad).anchor,undefined);
+});

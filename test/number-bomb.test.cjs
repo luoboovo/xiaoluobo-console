@@ -252,9 +252,9 @@ test('主播报名后点数字算主播账号：排队要等轮到、会推进�
   const {game,advance}=await fixture(t,()=>41);
   await game.action({action:'configure',config:{guess_mode:'queue',user_cooldown_seconds:3}});
   await chat(game,'a','参与数字炸弹','甲');
-  await game.action({action:'host_join',anchor_uid:777});
+  await game.action({action:'host_join',anchor:{uid:'777'}});
   assert.equal(game.state.host_id,'uid:777');assert.deepEqual(game.state.players.map(p=>p.id),['uid:a','uid:777']);
-  await game.action({action:'host_join',anchor_uid:777});assert.equal(game.state.players.length,2);
+  await game.action({action:'host_join',anchor:{uid:'777'}});assert.equal(game.state.players.length,2);
   await game.action({action:'start'});
   await assert.rejects(game.action({action:'guess',value:10}),/还没轮到主播，现在轮到 甲/);
   await chat(game,'a','20');assert.equal(game.state.round.turn_id,'uid:777');
@@ -267,7 +267,7 @@ test('主播报名后点数字算主播账号：排队要等轮到、会推进�
   // 自由模式算 CD
   await game.action({action:'reset'});assert.equal(game.state.host_id,null);
   await game.action({action:'configure',config:{guess_mode:'free'}});
-  await chat(game,'a','参与数字炸弹','甲');await game.action({action:'host_join',anchor_uid:0});assert.equal(game.state.host_id,'host:self');
+  await chat(game,'a','参与数字炸弹','甲');await game.action({action:'host_join'});assert.equal(game.state.host_id,'host:self');
   await game.action({action:'start'});await game.action({action:'guess',value:10});
   await assert.rejects(game.action({action:'guess',value:11}),/主播 CD 中/);
   advance(3000);await game.action({action:'guess',value:11});assert.equal(game.state.round.min,12);
@@ -281,4 +281,19 @@ test('B站主播用自己账号打口令报名，自动认出是主播',async t=
   await game.receiveChat({uid:'9',text:'参与数字炸弹',user:'萝卜主播',face:'',anchor:true});
   assert.equal(game.state.host_id,'uid:9');
   const restored=await new NumberBomb(dir).init();assert.equal(restored.state.host_id,'uid:9');
+});
+test('按直播间主播账号认主播：已报名的人发弹幕会被认出，抖音隐藏 uid 也能对回主播',async t=>{
+  const {game}=await fixture(t,()=>41);
+  await game.action({action:'configure',config:{guess_mode:'queue',user_cooldown_seconds:0}});
+  await chat(game,'5','参与数字炸弹','路人');await chat(game,'9','参与数字炸弹','主播小号');
+  assert.equal(game.state.host_id,null);
+  await game.receiveChat({uid:'9',text:'大家好',user:'主播小号',face:'',anchor:true});
+  assert.equal(game.state.host_id,'uid:9');
+  await game.action({action:'reset'});
+  await game.action({action:'host_join',anchor:{uid:'123',name:'萝卜主播',face:'https://evil.example/a.png'}});
+  assert.deepEqual(game.state.players,[{id:'uid:123',name:'萝卜主播',face:''}]);assert.equal(game.state.host_id,'uid:123');
+  await chat(game,'5','参与数字炸弹','路人');await game.action({action:'start'});
+  // 抖音没给真实 uid，但账号比对认出是主播：算主播那一位
+  await game.receiveChat({uid:'111111',text:'30',user:'萝卜主播',face:'',anchor:true});
+  assert.equal(game.state.round.guessed_by[30],'uid:123');assert.equal(game.state.players.length,2);assert.equal(game.state.round.turn_id,'uid:5');
 });
