@@ -28,14 +28,14 @@ const { roomId } = require('./lib/protocol.cjs');
 const { PublicView } = require('./lib/public-view.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
-const CHANNELS = { bomb:new Set(['number-bomb']), roulette:new Set(['roulette']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']) };
+const CHANNELS = { bomb:new Set(['number-bomb']), roulette:new Set(['roulette']), dice:new Set(['dice']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']) };
 const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics']);
 // High-frequency frames bypass the 100ms state coalescing.
 const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media']);
 const accepts = (client, type, data) => client.channel ? CHANNELS[client.channel].has(type)&&(type!=='lottery'||client.lotteryGame===data.game) : !(client.consoleOnly && MOTION.has(type));
 const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000 };
 const CLIENT_EVENTS = ['runtime_error','promise_error','page_stall','resource_error','operation_error'];
-const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/roulette/','/mower/','/danmaku/','/battle/'];
+const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/'];
 
 async function startServer(options = {}) {
   const diagnostics=options.diagnostics;
@@ -47,11 +47,11 @@ async function startServer(options = {}) {
   const common={dataDir:services.dataDir,seedDir:services.seedDir,templates,feedingLegacyFiles:options.feedingLegacyFiles||[]};
   games.bilibili=await createPlatformGames({...common,platform:'bilibili',catalog:services.biliGifts.length>=12?services.biliGifts:require('./data/gifts.json').list,legacyFiles:options.overtimeLegacyFiles||[]});
   games.douyin=await createPlatformGames({...common,platform:'douyin',catalog:services.dyGifts.length>=12?services.dyGifts:require('./data/douyin-gifts.json').list,source:games.bilibili.noodle});
-  let {noodle,overtime,feeding,lottery,numberBomb,roulette,mower,battle,danmaku}=games[services.platform];
+  let {noodle,overtime,feeding,lottery,numberBomb,roulette,dice,blackjack,mower,battle,danmaku}=games[services.platform];
   // 当前连接的直播间的主播账号：B站来自房间信息的 uid，抖音来自直播网页 roomInfo.anchor。
   const liveAnchor=()=>{
     const live=services.state.live||{};
-    if(services.platform==='bilibili'){const uid=Number(live.anchorUid);return uid>0?{uid:String(uid)}:null;}
+    if(services.platform==='bilibili'){const uid=Number(live.anchorUid);return uid>0?{uid:String(uid),...(live.anchorName?{name:live.anchorName}:{}),...(live.anchorFace?{face:live.anchorFace}:{})}:null;}
     return live.anchor?.uid||live.anchor?.secUid?live.anchor:null;
   };
   // 这条弹幕是不是主播本人发的（按账号比对，不看昵称）
@@ -215,6 +215,8 @@ async function startServer(options = {}) {
   let danmakuTitle='';
   services.on('state', state => {
     broadcast('state',state);robotRooms.changed();
+    // 21点的庄家就是主播：连上直播间后庄家位置换成主播的昵称和头像
+    blackjack.setDealer(liveAnchor()).catch(error=>services.addEvent('system','',`21点：${error.message}`));
     // 直播间标题变了（连上 / 换房间 / 断开），弹幕姬的默认群名跟着变。
     if((state.live?.title||'')!==danmakuTitle){danmakuTitle=state.live?.title||'';broadcast('danmaku',danmakuState());}
     if(diagnostics){
@@ -257,19 +259,21 @@ async function startServer(options = {}) {
     // Gifts, chat and avatar updates share one ordered batch. Queuing avatars and chat as separate steps
     // split a busy room's gifts into one batch (and one full save) per gift. Manual actions still close the batch.
     if (!giftBatch || giftBatch.tail !== actions || giftBatch.events.length >= 128) {
-      const batch = {events:[],gifts:0,noodle,overtime,feeding,numberBomb,roulette,mower,battle,lotteries:Object.values(lottery)};
+      const batch = {events:[],gifts:0,noodle,overtime,feeding,numberBomb,roulette,dice,blackjack,mower,battle,lotteries:Object.values(lottery)};
       const receive = actions.then(async () => {
         const started=performance.now();
         diagnostics?.context({operation:'gift.batch',batchSize:batch.gifts,pendingGifts});
         try {
         if (giftBatch === batch) giftBatch = null;
-        const faceTargets=[...batch.lotteries,batch.numberBomb,batch.roulette];
+        const faceTargets=[...batch.lotteries,batch.numberBomb,batch.roulette,batch.dice,batch.blackjack];
         // Number bomb and lottery never take gifts, so they replay avatars and chat in arrival order.
         for(const {event,face} of batch.events){
           if(event.face)for(const target of faceTargets)await target.rememberFace(event).catch(error=>services.addEvent('system','',`游戏头像：${error.message}`));
           if(event.type!=='chat')continue;
           if(features.isOn('number_bomb'))await Promise.resolve().then(()=>batch.numberBomb.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`数字炸弹：${error.message}`));
           if(features.isOn('roulette'))await Promise.resolve().then(()=>batch.roulette.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`西部轮盘：${error.message}`));
+          if(features.isOn('dice'))await Promise.resolve().then(()=>batch.dice.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`摇骰子：${error.message}`));
+          if(features.isOn('blackjack'))await Promise.resolve().then(()=>batch.blackjack.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`21点：${error.message}`));
           if(features.isOn('lottery'))await Promise.resolve().then(async()=>{for(const target of batch.lotteries)await target.receiveChat({...event,face});}).catch(error=>services.addEvent('system','',`抽奖：${error.message}`));
           if(features.isOn('mower'))await Promise.resolve().then(()=>batch.mower.receiveChat({...event,face})).catch(error=>services.addEvent('system','',`萝卜割草：${error.message}`));
           if(features.isOn('battle'))await Promise.resolve().then(()=>batch.battle.receiveChat(event)).catch(error=>services.addEvent('system','',`泽小酱闯关：${error.message}`));
@@ -318,6 +322,9 @@ async function startServer(options = {}) {
     game.numberBomb.on('state',current(state=>broadcast('number-bomb',state)));
     game.roulette.on('state',current(state=>broadcast('roulette',state)));
     game.roulette.on('error-message',current(message=>services.addEvent('system','',`西部轮盘：${message}`)));
+    game.dice.on('state',current(state=>broadcast('dice',state)));
+    game.dice.on('error-message',current(message=>services.addEvent('system','',`摇骰子：${message}`)));
+    game.blackjack.on('state',current(state=>broadcast('blackjack',state)));
     game.mower.on('state',current(state=>broadcast('mower',state)));
     game.battle.on('state',current(state=>broadcast('battle',state)));
     game.danmaku.on('state',current(()=>broadcast('danmaku',danmakuState())));
@@ -333,6 +340,8 @@ async function startServer(options = {}) {
     client.channel=Object.keys(CHANNELS).find(key=>url.searchParams.has(key));client.consoleOnly=url.searchParams.has('console');clients.add(client);
     if(client.channel==='bomb')return send(client,'number-bomb',numberBomb.snapshot());
     if(client.channel==='roulette')return send(client,'roulette',roulette.snapshot());
+    if(client.channel==='dice')return send(client,'dice',dice.snapshot());
+    if(client.channel==='blackjack')return send(client,'blackjack',blackjack.snapshot());
     if(client.channel==='mower'){
       client.mowerPlay=url.searchParams.has('play');client.mowerPreview=url.searchParams.has('preview');
       send(client,'mower',mower.snapshot());
@@ -361,7 +370,7 @@ async function startServer(options = {}) {
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
     sendNoodle(client,noodleFrames(noodle.snapshot()));
-    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'roulette',roulette.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
+    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
     if(!client.consoleOnly)send(client,'noodle-motion',noodle.motionSnapshot());
   };
   const download=(res,filename,data)=>{res.setHeader('Content-Disposition',`attachment; filename=${filename}`);return data;};
@@ -399,15 +408,19 @@ async function startServer(options = {}) {
         for(const target of Object.values(lottery))await target.deactivate();
         await numberBomb.deactivate();
         await roulette.deactivate();
+        await dice.deactivate();
+        await blackjack.deactivate();
         await mower.deactivate();
         await battle.deactivate();
         await services.selectPlatform(input.platform);
-        ({noodle,overtime,feeding,lottery,numberBomb,roulette,mower,battle,danmaku}=games[input.platform]);
+        ({noodle,overtime,feeding,lottery,numberBomb,roulette,dice,blackjack,mower,battle,danmaku}=games[input.platform]);
         pendingStates.clear();pendingMessages.length=0;avatars.clear();peopleSent=null;
         broadcast('state',services.state);broadcast('noodle',noodle.snapshot());broadcast('overtime',overtime.snapshot());broadcast('overtime-media',null);
         broadcast('feeding',feeding.snapshot());
         broadcast('number-bomb',numberBomb.snapshot());
         broadcast('roulette',roulette.snapshot());
+        broadcast('dice',dice.snapshot());
+        broadcast('blackjack',blackjack.snapshot());
         broadcast('mower',mower.snapshot());
         broadcast('battle',battle.snapshot());
         broadcast('danmaku',danmakuState());
@@ -435,6 +448,8 @@ async function startServer(options = {}) {
     },
     '/api/number-bomb/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>numberBomb.action(input?.action==='host_join'?{...input,anchor:liveAnchor()}:input)))}),
     '/api/roulette/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>roulette.action(input?.action==='host_join'?{...input,anchor:liveAnchor()}:input)))}),
+    '/api/dice/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>dice.action(input?.action==='host_join'?{...input,anchor:liveAnchor()}:input)))}),
+    '/api/blackjack/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>blackjack.action(input)))}),
     '/api/danmaku/demo': input => {
       const DEMO_TYPES=['chat','gift','member','social','like'];
       const events=(Array.isArray(input?.events)?input.events:[]).slice(0,5).filter(event=>event&&typeof event==='object'&&DEMO_TYPES.includes(event.type));
@@ -505,6 +520,8 @@ async function startServer(options = {}) {
     '/api/feeding/state': () => feeding.snapshot(),
     '/api/number-bomb/state': () => numberBomb.snapshot(),
     '/api/roulette/state': () => roulette.snapshot(),
+    '/api/dice/state': () => dice.snapshot(),
+    '/api/blackjack/state': () => blackjack.snapshot(),
     '/api/mower/state': () => mower.snapshot(),
     '/api/battle/state': () => battle.snapshot(),
     '/api/danmaku/state': () => danmakuState(),
@@ -782,14 +799,14 @@ async function startServer(options = {}) {
     for (const timer of [mowerWatchdog, battleWatchdog, lotteryTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
     await stopPublic();
     clearTimeout(pruneTimer); liveMemory.close(); services.close(); await snapshotSync; for(const record of snapshotRooms.values())await record.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
-    for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.roulette.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
+    for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.roulette.close();await game.dice.close();await game.blackjack.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
     await services.flush();
     mediaListeners.clear();clearTimeout(broadcastTimer);clearTimeout(peopleTimer); pendingStates.clear(); pendingMessages.length = 0; avatars.clear();
     for (const client of clients) client.end();
     const stopped = new Promise(resolve => server.close(resolve)); server.closeAllConnections(); await stopped;
     await images.close();
   };
-  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get roulette(){return roulette;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
+  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get roulette(){return roulette;},get dice(){return dice;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
 }
 
 if (require.main === module) {

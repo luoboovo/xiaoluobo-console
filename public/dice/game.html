@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>摇骰子 · 小萝卜</title><link rel="stylesheet" href="/dice/game.css"><script src="/events.js"></script><script src="/diagnostics.js"></script><script src="/dice/sound.js" defer></script><script src="/dice/game.js" defer></script></head>
+<body><main id="stage" aria-label="摇骰子">
+  <div id="room" aria-hidden="true"><img class="bg" src="/dice/assets/bg-room.webp" alt=""></div>
+  <header id="title"><img src="/dice/assets/banner.webp" alt=""><div><strong>摇骰子</strong><small id="title-sub">比点数</small></div></header>
+  <section id="status" aria-live="polite"><div id="status-face" class="face" hidden></div><div class="status-text"><strong id="status-main">读取中…</strong><span id="status-sub"></span></div></section>
+  <section id="table" aria-label="骰盅">
+    <div id="rig"><img id="plate" src="/dice/assets/plate.webp" alt=""><div id="dice"></div><div id="cup" class="down"><img src="/dice/assets/cup.webp" alt=""></div></div>
+    <img class="puff p1" src="/dice/assets/puff.webp" alt="" hidden><img class="puff p2" src="/dice/assets/puff.webp" alt="" hidden>
+    <div id="total" hidden><b id="total-num"></b><span id="total-word"></span></div>
+    <div id="stamp" hidden></div>
+    <div id="fireworks" hidden><img src="/dice/assets/firework.webp" alt=""><img src="/dice/assets/firework.webp" alt=""><img src="/dice/assets/firework.webp" alt=""></div>
+  </section>
+  <aside id="panel">
+    <div id="duel-panel"><h2 id="duel-title">摇骰顺序</h2><ol id="players"></ol></div>
+    <div id="guess-panel" hidden>
+      <div class="sides"><div class="side big" id="side-big"><header><b id="big-word">大</b><small id="big-range"></small></header><strong id="big-count">0</strong><ul id="big-list"></ul></div><div class="side small" id="side-small"><header><b id="small-word">小</b><small id="small-range"></small></header><strong id="small-count">0</strong><ul id="small-list"></ul></div></div>
+      <p id="guess-tip"></p>
+    </div>
+    <div id="board" hidden><h2><img src="/dice/assets/trophy.webp" alt=""><span id="board-title">运气王</span></h2><ol id="board-list"></ol></div>
+  </aside>
+  <div id="sparkles" aria-hidden="true"></div>
+  <div id="paused" hidden>暂停中</div>
+</main><div id="connection" role="status">连接中…</div></body></html>

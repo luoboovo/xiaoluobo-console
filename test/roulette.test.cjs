@@ -97,24 +97,42 @@ test('没有超时自动开枪：轮到的人不开就一直等，不会有定�
   await game.action({action:'pause'});await game.action({action:'resume'});assert.equal(timers.length,0);
 });
 
-test('设置随时能改、随时能重开：口令马上生效，弹巢/子弹/玩法锁在本局，重开或下一局才用新的',async t=>{
-  // 第一局子弹在第 5 格；重开后 12 格装 3 发放在 0、1、2 格（洗牌用掉的数给 0）
-  const {game,advance}=await fixture(t,{random:sequence([5,0,0,0,1,2])});
+test('设置随时能改、随时能重开：保存后马上生效，游戏中改了弹巢/子弹/玩法这局马上重新装弹',async t=>{
+  // 第一局子弹在第 5 格（洗牌用 0、0）；改成 12 格 3 发装在 0、1、2 格；淘汰赛中弹后重装 3、4、5；重开再装 6、7、8（洗牌 0、0）
+  const {game,advance}=await fixture(t,{random:sequence([5,0,0,0,1,2,3,4,5,6,7,8,0,0])});
   for(const uid of ['1','2','3'])await chat(game,uid,'参与');
   await game.action({action:'restart'});// 报名阶段点「重开」= 直接开局
   assert.equal(game.state.phase,'running');assert.deepEqual(game.state.round.rules,{chambers:7,bullets:1,mode:'single'});
-  const first=uids(game)[0];
-  // 打到一半改设置：不报错
+  const [first,second]=uids(game);
+  await chat(game,first,'开枪');assert.equal(game.snapshot().round.shots.length,1);
+  // 这一枪的动画还没演完：改弹巢先不让存，说清楚原因；设置原样不动
+  await assert.rejects(game.action({action:'configure',config:{chambers:12,bullets:3}}),/动画/);
+  assert.equal(game.state.config.chambers,7);
+  advance(SHOT_GAP_MS);
   await game.action({action:'configure',config:{chambers:12,bullets:3,mode:'elimination',fire_keyword:'砰'}});
   let s=game.snapshot();
-  assert.equal(s.round.cylinder.length,7,'这局还是 7 格');assert.deepEqual(s.round.odds,{live:1,left:7});assert.equal(s.round.rules.mode,'single');
-  await chat(game,first,'开枪');assert.equal(game.snapshot().round.shots.length,0,'开枪口令马上换成新的');
-  await chat(game,first,'砰');assert.equal(game.snapshot().round.shots.length,1);
-  // 暂停中、动画还没演完也能重开，用新设置
+  assert.equal(s.round.cylinder.length,12,'这局马上换成 12 格');assert.deepEqual(s.round.odds,{live:3,left:12});assert.deepEqual(s.round.rules,{chambers:12,bullets:3,mode:'elimination'});
+  assert.equal(s.round.shots.length,1,'开枪记录还在');assert.equal(s.round.turn_id,'uid:'+second,'轮到谁不变');assert.equal(s.round.rules_changed_at,s.now);assert.ok(s.round.cylinder.every(c=>c==='unknown'));
+  await chat(game,second,'开枪');assert.equal(game.snapshot().round.shots.length,1,'开枪口令马上换成新的');
+  await chat(game,second,'砰');s=game.snapshot();
+  assert.equal(s.round.shots[0].hit,true);assert.equal(byUid(game,second).status,'dead','马上按淘汰赛打：中弹出局');assert.equal(s.phase,'running');
+  // 只改口令：不重新装弹
+  const at=s.round.rules_changed_at;advance(HIT_GAP_MS);
+  await game.action({action:'configure',config:{keyword:'来'}});assert.equal(game.snapshot().round.rules_changed_at,at);assert.deepEqual(game.snapshot().round.odds,{live:3,left:12});
+  // 暂停中也能重开，用最新设置
   await game.action({action:'pause'});
   await game.action({action:'restart'});s=game.snapshot();
   assert.equal(s.phase,'running');assert.equal(s.round.cylinder.length,12);assert.deepEqual(s.round.odds,{live:3,left:12});assert.equal(s.round.rules.mode,'elimination');assert.equal(s.round.shots.length,0);
-  advance(1);
+});
+
+test('游戏中改成淘汰赛：这局只剩一个人在打时不让改',async t=>{
+  // 开局 7 格 1 发装在第 3 格；改成 30 格 2 发装在 5、9 格
+  const {game}=await fixture(t,{random:sequence([3,5,9])});
+  await chat(game,'1','参与');await game.action({action:'start'});
+  await assert.rejects(game.action({action:'configure',config:{mode:'elimination'}}),/只剩一个人/);
+  assert.equal(game.state.config.mode,'single');
+  await game.action({action:'configure',config:{chambers:30,bullets:2}});
+  assert.deepEqual(game.snapshot().round.odds,{live:2,left:30},'单人局改弹巢照样马上生效');
 });
 
 test('踢人、调整顺序、换形象、主播加入与人数上限，存档能读回',async t=>{

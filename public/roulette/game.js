@@ -4,7 +4,7 @@ const SPIN_MS=1300,IMAGE=c=>`/roulette/assets/${c}.webp`;
 // 每张图里人脸的位置不一样，海报裁切时对准脸
 const FOCUS={gambler:'50% 18%',sheriff:'50% 6%',cowgirl:'45% 16%',gunslinger:'50% 22%'};
 const CHARACTERS=Object.keys(FOCUS);
-let game,clockOffset=0,scale=1,seenShot=null,soundShot=null,stageKey='',queueStamp='',cylinderSize=0,pending=false,shuffledAt=-1e9,seenSkip=null;
+let game,clockOffset=0,scale=1,seenShot=null,soundShot=null,stageKey='',queueStamp='',cylinderSize=0,pending=false,shuffledAt=-1e9,seenSkip=null,seenReload=null;
 
 function fit(){scale=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`scale(${scale})`;stage.style.left=(innerWidth-1280*scale)/2+'px';stage.style.top=(innerHeight-720*scale)/2+'px';}
 addEventListener('resize',fit);fit();
@@ -143,7 +143,12 @@ function fireKey(player){
 // 刚有人跳过（2.5 秒内，而且在最近一枪之后）
 function freshSkip(view){
   const r=game.round,skip=r?.last_skip;
-  return game.phase==='running'&&view.mode==='idle'&&skip&&serverNow()-skip.time<2500&&skip.time>(r.shots[0]?.time||0)?skip:null;
+  return game.phase==='running'&&view.mode==='idle'&&skip&&serverNow()-skip.time<2500&&skip.time>(r.shots[0]?.time||0)&&skip.time>(r.rules_changed_at||0)?skip:null;
+}
+// 主播刚在游戏中改了弹巢/子弹/玩法（2.5 秒内，而且之后没人开枪、跳过）：这局重新装弹了
+function freshReload(view){
+  const r=game.round,at=r?.rules_changed_at;
+  return ['running','paused'].includes(game.phase)&&view.mode==='idle'&&at&&serverNow()-at<2500&&at>(r.shots[0]?.time||0)&&at>(r.last_skip?.time||0)?at:null;
 }
 
 function render(){
@@ -151,7 +156,12 @@ function render(){
   const view=currentView(),r=game.round,c=game.config,phase=game.phase;
   const rules=phase!=='enrolling'&&r?.rules?r.rules:c;
   // 每一下的特效只放一次：转弹巢、连开的每一下咔嗒、最后揭晓 砰/咔嗒
-  const key=view.shot?`${view.shot.number}:${view.mode}:${view.pull}`:'',skip=freshSkip(view);
+  const key=view.shot?`${view.shot.number}:${view.mode}:${view.pull}`:'',skip=freshSkip(view),reload=freshReload(view);
+  // 重新装弹：上膛声 + 喊一声「装弹」，只放一次
+  if(reload&&seenReload!==reload){
+    seenReload=reload;sound('cock');
+    const bang=$('#bang');bang.hidden=false;bang.className='skip';bang.textContent='装弹';void bang.offsetWidth;bang.classList.add('show');
+  }
   // 跳过：喊一声「跳过」+ 嗖的一声，只放一次
   if(skip&&seenSkip!==skip.time){
     seenSkip=skip.time;sound('skip');
@@ -178,7 +188,7 @@ function render(){
       if(hit){$('#flash').classList.remove('go');void $('#flash').offsetWidth;$('#flash').classList.add('go');stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake');}
     }
   }
-  if(view.mode!=='reveal'&&view.mode!=='pull'&&!skip)$('#bang').hidden=true;
+  if(view.mode!=='reveal'&&view.mode!=='pull'&&!skip&&!reload)$('#bang').hidden=true;
   // 这一局一共扣了几下扳机（连开算好几下）
   // 正在演的那次连开，只算已经演到的几下，免得数字先剧透
   const unseen=view.mode==='idle'||!view.shot?0:volleyOf(view.shot).length-(view.mode==='spin'?0:view.pull+1);
@@ -208,7 +218,10 @@ function render(){
   }else{
     const p=byId(r.turn_id);
     setPoster(p,{note:'轮到你了',sub:r.shots.length?roundLabel:`${roundLabel} · 第一个开枪`});
-    if(skip){
+    if(reload){
+      setPoster(p,{note:'轮到你了',sub:'重新装弹'});
+      setStatus('重新装弹！',`弹巢换成 <b>${rules.chambers}</b> 格 · <b>${rules.bullets}</b> 发子弹${rules.mode==='elimination'?' · 淘汰赛':''} · 从第一格开始`);
+    }else if(skip){
       setPoster(p,{note:'轮到你了',sub:skip.host?`${skip.name} 被跳过`:`${skip.name} 把这一枪让给你`});
       setStatus(skip.host?`跳过 ${skip.name}`:`${skip.name} 跳过了！`,`轮到 <b>${escapeHtml(p?.name||'下一位')}</b> · 弹巢没转，这一枪的风险留给你`);
     }else setStatus(`轮到 ${p?.name||'下一位'}`,(r.shots.length?'':'顺序已重新洗牌 · ')+fireKey(p));

@@ -1,0 +1,97 @@
+*{box-sizing:border-box}img.missing{visibility:hidden}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#07050a;color:#efe4cf;font-family:"Microsoft YaHei","Segoe UI",sans-serif}[hidden]{display:none!important}
+#stage{position:absolute;width:1280px;height:720px;transform-origin:top left;overflow:hidden;--ink:#0b0710;--gold:#d9b26a;--blood:#a3202f;--violet:#7a4fb3;--paper:#efe4cf;font-weight:700}
+/* ---- 暗黑牌桌背景 + 一层慢慢飘的紫雾 ---- */
+#room{position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 45% 55%,#1f3a2c,#0b0710 75%)}
+#room .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fog{position:absolute;inset:-10%;background:radial-gradient(ellipse 40% 30% at 30% 40%,#7a4fb322,transparent 70%),radial-gradient(ellipse 35% 25% at 70% 70%,#a3202f1a,transparent 70%);animation:fog 18s ease-in-out infinite alternate;pointer-events:none}
+@keyframes fog{to{transform:translate(4%,-3%) scale(1.08)}}
+/* ---- 左上：牌匾 + 乌鸦 ---- */
+#title{position:absolute;left:22px;top:12px;width:300px;height:104px;margin:0}
+#title>img:first-child{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px #000c)}
+#title div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:4px}
+#title strong{font:900 42px/1 "Times New Roman","STKaiti","KaiTi",serif;letter-spacing:6px;color:var(--gold);-webkit-text-stroke:1.5px #2a1208;paint-order:stroke fill;text-shadow:0 0 14px #d9b26a66,0 3px 0 #000}
+#title small{margin-top:4px;font:700 13px "Times New Roman",serif;letter-spacing:4px;color:#c9b3e0}
+#title .raven{position:absolute;right:-34px;top:-30px;width:86px;transform:scaleX(-1);filter:drop-shadow(0 4px 6px #000a);animation:perch 6s ease-in-out infinite}
+@keyframes perch{0%,86%,100%{transform:scaleX(-1) rotate(0)}90%{transform:scaleX(-1) rotate(-8deg)}94%{transform:scaleX(-1) rotate(3deg)}}
+.candle{position:absolute;pointer-events:none;filter:drop-shadow(0 0 16px #ffb34c88);animation:flame 2.6s ease-in-out infinite}
+.candle.c1{left:20px;bottom:14px;height:220px}
+@keyframes flame{0%,100%{filter:drop-shadow(0 0 14px #ffb34c88)}45%{filter:drop-shadow(0 0 22px #ffb34ccc)}70%{filter:drop-shadow(0 0 10px #ffb34c66)}}
+/* ---- 牌：牌面底图 + 角上点数花色 + 中间花色或人物 ---- */
+.hand{display:flex;justify-content:center;align-items:flex-end}
+.hand .card+.card{margin-left:calc(var(--w) * -.42)}
+.card{position:relative;flex:0 0 auto;width:var(--w);height:var(--h);filter:drop-shadow(0 8px 8px #000b)}
+.card .art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.card .corner{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1;z-index:2}
+.card .corner.tl{left:13%;top:10%}.card .corner.br{right:13%;bottom:10%;transform:rotate(180deg)}
+.card .corner b{font:900 calc(var(--h) * .17)/1 "Times New Roman",Georgia,serif;letter-spacing:-1px}
+.card .corner img{width:calc(var(--w) * .17)}
+.card.red .corner b{color:#9e1b26}.card.black .corner b{color:#1a1320}
+.card .pip{position:absolute;left:50%;top:50%;width:42%;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px #0005)}.card .pip.ace{width:60%}
+.card .court{position:absolute;left:15%;top:14%;width:70%;height:72%;object-fit:contain}
+#player-hand .card.in{animation:deal .5s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes deal{from{transform:translate(40px,-330px) rotate(-28deg) scale(.55);opacity:0}}
+#dealer-hand .card.in{animation:dealtop .45s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes dealtop{from{transform:translateY(-70px) rotate(12deg) scale(.6);opacity:0}}
+.card.flip{animation:flip .55s ease-out both}
+@keyframes flip{0%{transform:perspective(600px) rotateY(90deg)}100%{transform:perspective(600px) rotateY(0)}}
+/* ---- 上面：庄家 + 庄家的牌 ---- */
+#dealer-zone{position:absolute;left:290px;top:0;width:560px;height:340px}
+/* 庄家（主播）头像：暗金圆框 + 一圈紫色光；轮到庄家时光变亮 */
+#dealer{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+#dealer-face{width:108px;height:108px;font-size:46px;border:4px solid var(--gold);box-shadow:0 0 0 4px #0b0710,0 0 0 6px #d9b26a66,0 0 26px #7a4fb3aa,0 12px 20px #000c;background:radial-gradient(circle at 40% 35%,#3a2a48,#120b16)}
+#dealer-name{margin-top:-14px;max-width:260px;padding:3px 14px;border-radius:999px;background:#0b0710ee;border:1px solid var(--gold);color:var(--gold);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2}
+#dealer.active #dealer-face{animation:dealerglow 1.2s ease-in-out infinite alternate}
+@keyframes dealerglow{to{box-shadow:0 0 0 4px #0b0710,0 0 0 6px #d9b26acc,0 0 40px #d9b26acc,0 12px 20px #000c}}
+#dealer-hand{position:absolute;left:0;right:0;top:176px;--w:92px;--h:129px}
+.total-pill{display:inline-block;padding:4px 14px;border-radius:999px;background:#0b0710dd;border:2px solid var(--gold);color:var(--gold);font:900 18px "Segoe UI","Microsoft YaHei",sans-serif;white-space:nowrap;box-shadow:0 0 12px #d9b26a44}
+#dealer-total{position:absolute;left:50%;top:146px;transform:translateX(-50%);z-index:3}
+.total-pill.active{background:#3a1020ee;color:#fff;border-color:var(--gold);box-shadow:0 0 0 3px #d9b26a55,0 0 22px #d9b26aaa;animation:turnglow 1.2s ease-in-out infinite alternate}@keyframes turnglow{to{box-shadow:0 0 0 3px #d9b26a88,0 0 32px #d9b26add}}
+.editable #dealer-hand.clickable{cursor:pointer}
+.total-pill.bust{border-color:var(--blood);color:#ff8a8a;box-shadow:0 0 14px #a3202f88}
+.total-pill.blackjack{border-color:#c9a2ff;color:#fff;background:linear-gradient(90deg,#5a2a8a,#a3202f);box-shadow:0 0 18px #c9a2ff99}
+/* ---- 中间：状态 ---- */
+#status{position:absolute;left:300px;top:330px;width:540px;min-height:78px;padding:10px 18px;display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(#1a1020ee,#0b0710ee);border:2px solid var(--gold);border-radius:16px;box-shadow:0 0 0 4px #0b0710aa,0 10px 30px #000c,inset 0 0 20px #7a4fb333;z-index:6}
+.status-text{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+#status-main{font:900 26px/1.2 "Microsoft YaHei",sans-serif;color:var(--paper);text-shadow:0 0 10px #7a4fb3}
+#status-sub{font-size:15px;color:#c9b3e0;font-weight:600}#status-sub b{color:var(--gold)}
+.face{position:relative;display:grid;place-items:center;border-radius:50%;background:#2a1d33;border:2px solid var(--gold);overflow:hidden;color:var(--gold);font-weight:900}
+.face img[data-face]{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#status-face{flex:0 0 56px;width:56px;height:56px;font-size:24px}
+/* ---- 下面：当前这一手 ---- */
+#player-zone{position:absolute;left:250px;top:420px;width:640px;height:296px}
+#player-label{display:flex;justify-content:center;align-items:center;gap:10px;height:44px}
+#player-face{width:40px;height:40px;font-size:17px}
+#player-name{max-width:260px;font-size:20px;color:var(--paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 4px #000}
+#player-hand{margin-top:14px;--w:116px;--h:163px}
+.editable #player-hand.clickable{cursor:pointer}
+.fx{position:absolute;left:50%;top:150px;width:340px;transform:translate(-50%,-50%);pointer-events:none;z-index:4;mix-blend-mode:screen}
+#fx-bust{animation:shatter .7s ease-out both}#fx-blackjack{animation:glow 1.4s ease-out both}
+@keyframes shatter{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1}100%{opacity:.85;transform:translate(-50%,-50%) scale(1.15)}}
+@keyframes glow{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-20deg)}30%{opacity:1}100%{opacity:.8;transform:translate(-50%,-50%) scale(1.1) rotate(0)}}
+#stamp{position:absolute;left:50%;top:120px;transform:translate(-50%,-50%);max-width:620px;padding:14px 30px;border:3px solid var(--gold);border-radius:14px;background:#0b0710dd;color:var(--gold);font:900 32px/1.3 "Microsoft YaHei",sans-serif;text-align:center;text-shadow:0 0 14px #d9b26a88;box-shadow:0 0 30px #d9b26a44;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+#stamp.sweep{border-color:var(--blood);color:#ff9a9a;text-shadow:0 0 14px #a3202f;box-shadow:0 0 30px #a3202f66}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.3);opacity:0}}
+/* ---- 右边：入座名单 + 赢家榜 ---- */
+#panel{position:absolute;left:878px;top:16px;width:386px;height:688px;display:flex;flex-direction:column;gap:8px;padding:14px;background:linear-gradient(#150d1bf0,#0b0710f2);border:2px solid var(--gold);border-radius:20px;box-shadow:0 0 0 4px #0b0710aa,0 18px 36px #000d,inset 0 0 30px #7a4fb322;overflow:hidden}
+#panel h2{margin:0 0 4px;padding:6px 12px;border-bottom:1px solid #d9b26a55;color:var(--gold);font:900 20px "Times New Roman","Microsoft YaHei",serif;letter-spacing:3px;text-align:center}
+#players{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+#players li{position:relative;display:flex;align-items:center;gap:8px;min-height:50px;padding:5px 10px 5px 6px;border:1px solid #3a2a48;border-radius:12px;background:#1a1020cc;transition:transform .25s,border-color .25s}
+#players li.turn{border-color:var(--gold);background:#2a1d1acc;box-shadow:0 0 14px #d9b26a55;transform:scale(1.03)}
+#players li.bust,#players li.lose{opacity:.6}#players li.win,#players li.blackjack{border-color:#d9b26a99}
+#players .face{flex:0 0 38px;width:38px;height:38px;font-size:16px;overflow:visible}#players .face img[data-face]{border-radius:50%}
+#players .mark{position:absolute;left:50%;top:-18px;width:30px;transform:translateX(-50%);z-index:2;filter:drop-shadow(0 2px 2px #000)}
+#players .host{position:absolute;right:-8px;bottom:-6px;padding:1px 4px;border-radius:6px;background:var(--blood);color:#fff;font-size:10px;font-style:normal;z-index:2}
+#players .name{flex:1;min-width:0;font-size:15px;color:var(--paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#players .name em{margin-left:6px;font-style:normal;font-size:12px;color:#c9b3e0}#players .name em.win,#players .name em.blackjack{color:var(--gold)}#players .name em.lose{color:#ff8a8a}
+#players .minis{display:flex;gap:2px}#players .minis i{min-width:22px;padding:2px 2px;border-radius:4px;background:var(--paper);color:#1a1320;font:900 11px/1 "Segoe UI",sans-serif;font-style:normal;text-align:center}#players .minis i.red{color:#9e1b26}
+#players .score{min-width:34px;padding:2px 6px;border-radius:8px;background:#0b0710;border:1px solid var(--gold);color:var(--gold);font:900 17px "Segoe UI",sans-serif;text-align:center}
+#players .msg{position:absolute;right:8px;top:-11px;max-width:240px;padding:1px 8px;border-radius:8px;background:var(--violet);color:#fff;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:3}
+#players .more,#players .empty{justify-content:center;border-style:dashed;color:#c9b3e0;font-size:14px;text-align:center;line-height:1.6}
+#board{border-top:1px dashed #d9b26a55;padding-top:8px}
+#board h2{display:flex;align-items:center;justify-content:center;gap:8px}#board h2 img{width:26px;height:30px;object-fit:contain}
+#board ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+#board li{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:10px;background:#1a1020cc;font-size:14px;color:var(--paper)}
+#board .rank{width:24px;text-align:center;font-size:17px}#board .face{flex:0 0 28px;width:28px;height:28px;font-size:12px}
+#board .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#board .value{font-size:12px;color:#c9b3e0;white-space:nowrap}#board .value b{color:var(--gold);font-size:16px}
+#paused{position:absolute;inset:0;display:grid;place-items:center;background:#07050acc;color:var(--gold);font:900 64px "Times New Roman","Microsoft YaHei",serif;letter-spacing:14px;z-index:20}
+#connection{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:#000c;color:#fff;font-size:13px;z-index:30}

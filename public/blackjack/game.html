@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>21点 · 小萝卜</title><link rel="stylesheet" href="/blackjack/game.css"><script src="/events.js"></script><script src="/diagnostics.js"></script><script src="/blackjack/sound.js" defer></script><script src="/blackjack/game.js" defer></script></head>
+<body><main id="stage" aria-label="21点">
+  <div id="room" aria-hidden="true"><img class="bg" src="/blackjack/assets/bg-table.webp" alt=""><div class="fog"></div></div>
+  <header id="title"><img src="/blackjack/assets/title-plate.webp" alt=""><div><strong>21 点</strong><small id="title-sub">BLACKJACK</small></div><img class="raven" src="/blackjack/assets/raven.webp" alt=""></header>
+  <section id="dealer-zone" aria-label="庄家">
+    <div id="dealer"><div id="dealer-face" class="face">庄</div><span id="dealer-name">庄家 · 主播</span></div>
+    <div id="dealer-hand" class="hand"></div>
+    <div id="dealer-total" class="total-pill" hidden></div>
+  </section>
+  <section id="status" aria-live="polite"><div id="status-face" class="face" hidden></div><div class="status-text"><strong id="status-main">读取中…</strong><span id="status-sub"></span></div></section>
+  <section id="player-zone" aria-label="当前玩家">
+    <div id="player-label" hidden><span id="player-face" class="face"></span><span id="player-name"></span><span id="player-total" class="total-pill"></span></div>
+    <div id="player-hand" class="hand big"></div>
+    <img id="fx-bust" class="fx" src="/blackjack/assets/bust.webp" alt="" hidden>
+    <img id="fx-blackjack" class="fx" src="/blackjack/assets/blackjack.webp" alt="" hidden>
+    <div id="stamp" hidden></div>
+  </section>
+  <aside id="panel">
+    <h2 id="panel-title">入座名单</h2>
+    <ol id="players"></ol>
+    <div id="board" hidden><h2><img src="/blackjack/assets/trophy.webp" alt=""><span>赢家榜</span></h2><ol id="board-list"></ol></div>
+  </aside>
+  <img class="candle c1" src="/blackjack/assets/candle.webp" alt="" aria-hidden="true">
+  <div id="paused" hidden>暂停中</div>
+</main><div id="connection" role="status">连接中…</div></body></html>

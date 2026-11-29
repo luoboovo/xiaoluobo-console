@@ -82,7 +82,7 @@ document.addEventListener('click',event=>{if(!event.target.closest('.nav-group')
 document.addEventListener('keydown',event=>{const open=navGroups.find(group=>group.open);if(event.key==='Escape'&&open){open.open=false;open.querySelector('summary').focus();event.preventDefault();}});
 renderNavigation('console');
 function syncPreviewFrames(view) {
-  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['roulette-frame','roulette'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
+  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['roulette-frame','roulette'],['dice-frame','dice'],['blackjack-frame','blackjack'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
     const frame=$('#'+id);
     if(view===target){if(frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
     else if(frame.hasAttribute('src'))frame.removeAttribute('src');
@@ -99,6 +99,8 @@ export function switchView(view) {
   $('#lottery-view').hidden = view !== 'lottery';
   $('#bomb-view').hidden = view !== 'number-bomb';
   $('#roulette-view').hidden = view !== 'roulette';
+  $('#dice-view').hidden = view !== 'dice';
+  $('#blackjack-view').hidden = view !== 'blackjack';
   $('#mower-view').hidden = view !== 'mower';
   $('#battle-view').hidden = view !== 'battle';
   $('#robot-view').hidden = view !== 'robot';
@@ -267,7 +269,7 @@ document.addEventListener('error', event => {
 }, true);
 try { document.body.classList.toggle('dark', localStorage.getItem('theme') === 'dark'); } catch {}
 $('#theme-button').addEventListener('click', () => { const dark = document.body.classList.toggle('dark'); try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {} });
-if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','roulette','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
+if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','roulette','dice','blackjack','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
 else syncPreviewFrames('console');
 (async () => {
   try {
@@ -280,6 +282,8 @@ else syncPreviewFrames('console');
     source.addEventListener('lottery', event => window.dispatchEvent(new CustomEvent('lottery-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('number-bomb', event => window.dispatchEvent(new CustomEvent('number-bomb-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('roulette', event => window.dispatchEvent(new CustomEvent('roulette-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('dice', event => window.dispatchEvent(new CustomEvent('dice-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('blackjack', event => window.dispatchEvent(new CustomEvent('blackjack-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('update', event => window.dispatchEvent(new CustomEvent('update-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('mower', event => window.dispatchEvent(new CustomEvent('mower-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('battle', event => window.dispatchEvent(new CustomEvent('battle-state', {detail:JSON.parse(event.data)})));
@@ -296,7 +300,7 @@ else syncPreviewFrames('console');
 })();
 
 // —— 玩法总开关：每个玩法页面最上面一个，默认关着；关着时这个玩法不接直播间的礼物和弹幕 ——
-const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', roulette: 'roulette-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view' };
+const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', roulette: 'roulette-view', dice: 'dice-view', blackjack: 'blackjack-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view' };
 const featureBusy = new Set();
 function featureBar(id) {
   let bar = document.querySelector(`[data-feature-bar="${id}"]`);

@@ -42,7 +42,7 @@ function render(next){
   // 设置随时能改：口令马上生效；弹巢、子弹、玩法从下一局开始（想马上用就点「重开本轮」）
   const playing=['running','paused'].includes(s.phase);
   for(const el of form.elements)el.disabled=pending;
-  $('#roulette-form-note').textContent=playing?'游戏中也能改：口令、跳过次数保存后马上生效；弹巢、子弹、玩法从下一局开始，想马上用就点「重开本轮」':s.phase==='finished'?'改完点保存，下一局生效':'';
+  $('#roulette-form-note').textContent=playing?'游戏中也能改，保存后马上生效：改了弹巢、子弹、玩法，这局会马上重新装弹（人和顺序不变）':s.phase==='finished'?'改完点保存，下一局生效':'';
   $('#roulette-count').textContent=s.players.length;
   const configStamp=JSON.stringify(s.config);
   if(!dirty&&stamp!==configStamp){stamp=configStamp;for(const key of ['keyword','fire_keyword','skip_keyword','chambers','bullets','skips','auto_next_seconds','mode'])form.elements[key].value=s.config[key];}
@@ -113,7 +113,12 @@ async function saveSettings(){
   await action({action:'configure',config:{mode:f.mode.value,keyword:f.keyword.value,fire_keyword:f.fire_keyword.value,skip_keyword:f.skip_keyword.value,chambers:Number(f.chambers.value),bullets:Number(f.bullets.value),skips:Number(f.skips.value),auto_next_seconds:Number(f.auto_next_seconds.value)}});
   dirty=false;stamp='';render();
 }
-form.addEventListener('submit',run(async()=>{await saveSettings();toast('西部轮盘设置已保存');}));
+form.addEventListener('submit',run(async()=>{
+  const before=JSON.stringify(game?.round?.rules);
+  await saveSettings();
+  const r=game.round,changed=['running','paused'].includes(game.phase)&&JSON.stringify(r?.rules)!==before;
+  toast(changed?`已保存：这局马上换成 ${r.rules.chambers} 格 · ${r.rules.bullets} 发子弹，重新装弹`:'西部轮盘设置已保存');
+}));
 order.onclick=run(async event=>{
   const row=event.target.closest('[data-player-id]');if(!row)return;
   const id=row.dataset.playerId,index=game.players.findIndex(p=>p.id===id),player=game.players[index];
