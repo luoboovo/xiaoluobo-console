@@ -23,7 +23,7 @@ GAMES = {
         'edge': {'card-back': 340, 'card-front': 340, 'face-': 260, 'suit-': 140, 'dealer': 480, 'bust': 400, 'blackjack': 400,
                  'crown': 96, 'skull': 96, 'trophy': 80, 'candle': 320, 'raven': 180, 'title-plate': 640},
         'square': (),
-        'skip': ('dealer',),  # 庄家位置用主播头像，不用画的庄家
+        'skip': ('dealer', 'candle'),  # 庄家位置用主播头像；背景里已经画了蜡烛
     },
 }
 QUALITY, BG_QUALITY = 80, 78
