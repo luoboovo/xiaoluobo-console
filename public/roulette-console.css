@@ -13,3 +13,4 @@
 #roulette-fire.roulette-host-fire{background:#f2c46b;color:#2b170a;border-color:#f2c46b;max-width:260px}
 #roulette-order .bomb-host-toggle{display:block}
 .lottery-card label.roulette-volume{display:grid;grid-template-columns:64px 1fr 42px;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--text)}.roulette-volume input{width:100%;accent-color:#b3261e}.roulette-volume output{font:12px monospace;text-align:right;color:var(--muted)}
+.roulette-shot.skip{background:#fbf1de;color:#a77d3a}body.dark .roulette-shot.skip{background:#4a3b25;color:#f2c46b}#roulette-order em.skipped{color:#a77d3a}#roulette-skip{font-size:11px}

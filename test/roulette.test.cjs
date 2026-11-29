@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
-const {RouletteGame,normalizeConfig,fireCount,volleyRisk,MAX_PLAYERS,SHOT_GAP_MS,HIT_GAP_MS,PULL_MS}=require('../lib/roulette.cjs');
+const {RouletteGame,normalizeConfig,fireCount,volleyRisk,pullMs,MAX_PLAYERS,SHOT_GAP_MS,HIT_GAP_MS,PULL_MS,SKIP_GAP_MS}=require('../lib/roulette.cjs');
 
 // random 按顺序吐出给定的数（装弹位置、中弹结果），用完就一直给 0
 function sequence(values){let i=0;return n=>{const v=values[i++]??0;return v%n;};}
@@ -22,7 +22,7 @@ const byUid=(game,uid)=>game.state.players.find(p=>p.id==='uid:'+uid);
 test('设置校验：默认 7 个弹巢 1 发子弹，子弹至少留一个空膛',()=>{
   const c=normalizeConfig();
   assert.equal(c.chambers,7);assert.equal(c.bullets,1);assert.equal(c.keyword,'参与');assert.equal(c.fire_keyword,'开枪');assert.equal('results' in c,false);
-  for(const input of [{chambers:1},{chambers:13},{bullets:0},{bullets:7},{chambers:3,bullets:3},{keyword:''},{keyword:'开枪'},{mode:'x'},null])assert.throws(()=>normalizeConfig(input));
+  for(const input of [{chambers:1},{chambers:100},{bullets:0},{bullets:7},{chambers:3,bullets:3},{keyword:''},{keyword:'开枪'},{mode:'x'},null])assert.throws(()=>normalizeConfig(input));
   assert.equal(normalizeConfig({chambers:12,bullets:11}).bullets,11);
   assert.equal('auto_fire_seconds' in normalizeConfig({auto_fire_seconds:20}),false,'超时自动开枪已删掉，旧存档里的值直接忽略');
   assert.equal(c.effects_volume,100);assert.equal(c.music_volume,100);
@@ -253,7 +253,7 @@ test('主播参与：主播账号自动认出来，轮到主播时能在控制�
     await game.action({action:'fire'});advance(SHOT_GAP_MS);
   }
   assert.equal(game.state.round.shots[0].host,true,'替观众扣的算代扣');
-  await assert.rejects(game.action({action:'fire',count:0}),/1～12/);
+  await assert.rejects(game.action({action:'fire',count:0}),/1～99/);
   const before=game.state.round.position;
   await game.action({action:'fire',count:2});
   const shot=game.snapshot().round.shots[0];
@@ -270,4 +270,93 @@ test('主播参与：主播账号自动认出来，轮到主播时能在控制�
   const again=await new RouletteGame(dir).init();assert.equal(again.state.host_id,'uid:1');
   await game.action({action:'set_host',id:null});assert.equal(game.state.host_id,null);
   await game.action({action:'reset'});assert.equal(game.state.host_id,null);
+});
+
+test('弹巢最多 99 格：设置校验、连开很多枪时每一下变快（按要开的枪数算，不剧透）',async t=>{
+  assert.deepEqual([normalizeConfig({chambers:99,bullets:98}).chambers,normalizeConfig({chambers:99,bullets:98}).bullets],[99,98]);
+  for(const input of [{chambers:100},{chambers:99,bullets:99},{skips:-1},{skips:11},{skips:1.5},{skip_keyword:''},{skip_keyword:'参与'},{skip_keyword:'开枪'},{skip_keyword:'不开枪'},{fire_keyword:'跳过开枪'}])assert.throws(()=>normalizeConfig(input),JSON.stringify(input));
+  assert.deepEqual([normalizeConfig().skip_keyword,normalizeConfig().skips,normalizeConfig({skips:0}).skips],['跳过',1,0]);
+  assert.deepEqual([1,9,10,20,99].map(pullMs),[PULL_MS,PULL_MS,667,316,90]);
+  // 99 格 1 发，子弹在第 50 格：观众连开 99 枪，开到第 51 枪中弹
+  const {game}=await fixture(t,{random:sequence([50])});
+  await game.action({action:'configure',config:{chambers:99,bullets:1}});
+  await chat(game,'1','参与');await game.action({action:'start'});
+  assert.deepEqual(game.snapshot().round.odds,{live:1,left:99});
+  await assert.rejects(game.action({action:'fire',count:100}),/1～99/);
+  await chat(game,'1','开枪99');
+  const s=game.snapshot(),shot=s.round.shots[0];
+  assert.equal(shot.hit,true);assert.equal(shot.chambers.length,51);assert.equal(shot.count,99);
+  assert.equal(shot.pull_ms,90,'按要开的 99 枪定节奏，不按实际开到第几枪');
+  assert.equal(s.round.next_shot_at,shot.time+HIT_GAP_MS+50*90);
+});
+
+test('跳过：轮到的人发「跳过」把这一枪让给下一位，弹巢不转；每局次数用完就不能再跳，新的一局重新算',async t=>{
+  const {game,advance}=await fixture(t,{random:sequence([6])});
+  for(const uid of ['1','2','3'])await chat(game,uid,'参与');
+  await game.action({action:'start'});
+  const [a,b,c]=uids(game);
+  await chat(game,b,'跳过');
+  assert.equal(game.snapshot().round.turn_id,'uid:'+a,'没轮到不能跳');assert.equal(byUid(game,b).message.kind,'turn');
+  await chat(game,a,'我跳过');
+  let s=game.snapshot();
+  assert.equal(s.round.turn_id,'uid:'+b,'轮到下一位');assert.deepEqual(s.round.odds,{live:1,left:7},'弹巢没转，概率原样留给他');
+  assert.equal(s.round.shots.length,0);assert.deepEqual(s.round.skips,{['uid:'+a]:1});
+  assert.equal(s.round.last_skip.id,'uid:'+a);assert.equal(s.round.last_skip.to,'uid:'+b);assert.equal(s.round.last_skip.left,0);assert.equal(s.round.last_skip.host,false);
+  assert.equal(s.round.skip_log.length,1);assert.equal(byUid(game,a).message.kind,'skip');
+  // 跳过后停 1.5 秒（画面喊「跳过」），这期间开枪不算
+  await chat(game,b,'开枪');assert.equal(game.snapshot().round.shots.length,0);assert.equal(byUid(game,b).message.kind,'wait');
+  advance(SKIP_GAP_MS);
+  await chat(game,b,'跳过');await chat(game,c,'跳过');
+  assert.equal(byUid(game,c).message.kind,'wait','上一个跳过的 1.5 秒还没过');advance(SKIP_GAP_MS);await chat(game,c,'跳过');
+  s=game.snapshot();assert.equal(s.round.turn_id,'uid:'+a,'b、c 各跳一次，又轮回 a');
+  advance(SKIP_GAP_MS);
+  await chat(game,a,'跳过');
+  assert.equal(game.snapshot().round.turn_id,'uid:'+a,'次数用完了，还是轮到他');assert.equal(byUid(game,a).message.kind,'noskip');
+  // 弹幕里同时有开枪口令：算开枪
+  await chat(game,a,'不跳过了开枪');assert.equal(game.snapshot().round.shots.length,1);
+  // 新的一局：次数重新算
+  await game.action({action:'restart'});
+  s=game.snapshot();assert.deepEqual(s.round.skips,{});assert.deepEqual(s.round.skip_log,[]);assert.equal(s.round.last_skip,null);
+});
+
+test('跳过次数设成 0 就不能跳；只剩一个人时没人能接；设置改了马上生效',async t=>{
+  const {game,advance}=await fixture(t);
+  await game.action({action:'configure',config:{skips:0}});
+  await chat(game,'1','参与');await game.action({action:'start'});
+  await chat(game,'1','跳过');
+  assert.equal(byUid(game,'1').message.kind,'alone','只有一个人：跳了也没人接');
+  await chat(game,'2','参与');await game.action({action:'restart'});
+  const [a]=uids(game);
+  await chat(game,a,'跳过');assert.equal(byUid(game,a).message.kind,'noskip');assert.equal(game.snapshot().round.turn_id,'uid:'+a);
+  await game.action({action:'configure',config:{skips:2,skip_keyword:'过'}});
+  await chat(game,a,'过');assert.notEqual(game.snapshot().round.turn_id,'uid:'+a,'跳过次数、口令保存后马上生效');
+  advance(SKIP_GAP_MS);
+});
+
+test('主播在控制台跳过：替观众跳（挂机时用）不限次数、不占他的次数；轮到主播自己用主播的次数',async t=>{
+  const {game,advance}=await fixture(t,{random:sequence([6])});
+  await game.receiveChat({uid:'99',user:'萝卜主播',text:'参与',anchor:true});
+  for(const uid of ['1','2'])await chat(game,uid,'参与');
+  await assert.rejects(game.action({action:'skip'}),/还没开始/);
+  await game.action({action:'start'});
+  // 一直替别人跳，直到轮到主播（替观众跳过不限次数、不占他的次数）
+  async function skipOthersUntilHost(){
+    for(let i=0;game.snapshot().round.turn_id!=='uid:99';i++){
+      const who=game.snapshot().round.turn_id;
+      await game.action({action:'skip'});
+      const r=game.snapshot().round;assert.equal(r.skips[who],undefined,'替观众跳过不占他的次数');assert.equal(r.last_skip.host,true);assert.equal(r.last_skip.left,null);
+      // 跳过后 1.5 秒内再点：说清楚要等一下
+      await assert.rejects(game.action({action:'skip'}),/动画/);
+      advance(SKIP_GAP_MS);assert.ok(i<3);
+    }
+  }
+  await skipOthersUntilHost();
+  await game.action({action:'skip'});advance(SKIP_GAP_MS);
+  let r=game.snapshot().round;
+  assert.equal(r.skips['uid:99'],1,'主播自己跳过用主播的次数');assert.equal(r.last_skip.host,false);assert.equal(r.last_skip.anchor,true);
+  await skipOthersUntilHost();
+  await assert.rejects(game.action({action:'skip'}),/用完/,'主播自己的 1 次用完就不能再跳');
+  assert.equal(game.snapshot().round.turn_id,'uid:99');
+  await game.action({action:'pause'});
+  await assert.rejects(game.action({action:'skip'}),/暂停/);
 });

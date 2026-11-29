@@ -8,7 +8,8 @@ function connectionNote(){
   $('#roulette-live-note').textContent=dirty?'设置未保存':consoleState?.live?.status==='connected'?'':'请先连接直播间';
 }
 const volleyOf=shot=>shot.chambers||[shot.chamber];
-function busy(){const shot=game?.round?.shots?.[0];return !!shot&&Date.now()+clockOffset<shot.time+(shot.hit?game.hit_gap_ms:game.shot_gap_ms)+(volleyOf(shot).length-1)*(game.pull_ms||0);}
+// 动画还没演完（开枪的动画、跳过后的 1.5 秒）：服务器记着下一枪最早什么时候能开
+function busy(){const r=game?.round;return !!r&&Date.now()+clockOffset<(r.next_shot_at||0);}
 const percent=p=>p>=1?'必中':Math.round(p*100)+'%';
 function volleyRisk(live,left,n){let safe=1;for(let i=0;i<n;i++)safe*=Math.max(0,left-live-i)/(left-i);return 1-safe;}
 // 主播开几枪：输入框里的数，限制在 1～弹巢剩下的格数
@@ -24,7 +25,8 @@ function render(next){
   $('#roulette-start').disabled=pending||!['enrolling','paused'].includes(s.phase);
   $('#roulette-start').hidden=!['enrolling','paused'].includes(s.phase);
   // 轮到主播自己：能选连开几枪；轮到观众：只能替他扣一下
-  $('#roulette-shots-wrap').hidden=!hostTurn;$('#roulette-shots').max=odds?.left||12;$('#roulette-shots').disabled=pending;
+  $('#roulette-shots-wrap').hidden=!hostTurn;$('#roulette-shots').max=odds?.left||99;$('#roulette-shots').disabled=pending;
+  renderSkip();
   $('#roulette-fire').hidden=s.phase!=='running';$('#roulette-fire').disabled=pending||busy();
   const n=hostTurn?shotCount():1;
   $('#roulette-fire').textContent=hostTurn?(n>1?`主播连开 ${n} 枪 · 中弹 ${percent(volleyRisk(odds.live,odds.left,n))}`:'主播开枪'):turn?`替 ${turn.name} 扣扳机`:'扣扳机';
@@ -40,21 +42,33 @@ function render(next){
   // 设置随时能改：口令马上生效；弹巢、子弹、玩法从下一局开始（想马上用就点「重开本轮」）
   const playing=['running','paused'].includes(s.phase);
   for(const el of form.elements)el.disabled=pending;
-  $('#roulette-form-note').textContent=playing?'游戏中也能改：口令保存后马上生效；弹巢、子弹、玩法从下一局开始，想马上用就点「重开本轮」':s.phase==='finished'?'改完点保存，下一局生效':'';
+  $('#roulette-form-note').textContent=playing?'游戏中也能改：口令、跳过次数保存后马上生效；弹巢、子弹、玩法从下一局开始，想马上用就点「重开本轮」':s.phase==='finished'?'改完点保存，下一局生效':'';
   $('#roulette-count').textContent=s.players.length;
   const configStamp=JSON.stringify(s.config);
-  if(!dirty&&stamp!==configStamp){stamp=configStamp;for(const key of ['keyword','fire_keyword','chambers','bullets','auto_next_seconds','mode'])form.elements[key].value=s.config[key];}
+  if(!dirty&&stamp!==configStamp){stamp=configStamp;for(const key of ['keyword','fire_keyword','skip_keyword','chambers','bullets','skips','auto_next_seconds','mode'])form.elements[key].value=s.config[key];}
   form.elements.bullets.max=Math.max(1,Number(form.elements.chambers.value)-1);
-  const shots=r?.shots||[],hs=JSON.stringify([r?.number,shots.map(x=>x.number)]);
+  // 开枪记录：开枪和跳过按时间排在一起
+  const shots=r?.shots||[],skips=r?.skip_log||[],hs=JSON.stringify([r?.number,shots.map(x=>x.number),skips.map(x=>x.time)]);
   if(hs!==historyStamp){
     historyStamp=hs;
-    $('#roulette-history').innerHTML=shots.length?shots.map(x=>{
+    const rows=[...shots.map(x=>({...x,kind:'shot'})),...skips.map(x=>({...x,kind:'skip'}))].sort((a,b)=>b.time-a.time).slice(0,30);
+    $('#roulette-history').innerHTML=rows.length?rows.map(x=>{
+      if(x.kind==='skip')return `<li><span class="roulette-shot skip">跳过</span><div><strong>${x.anchor?'👑 ':''}${escapeHtml(x.name)}</strong><span>${x.host?'主播替他跳过':'把这一枪让给下一位'} → ${escapeHtml(x.to_name||'')}${x.left!=null?` · 这局还能跳 ${x.left} 次`:''}</span></div><span class="roulette-shot-no"></span></li>`;
       const n=x.count||1,k=volleyOf(x).length;
       const what=n>1?(x.hit?`连开 ${n} 枪，第 ${k} 枪中弹`:`连开 ${n} 枪全空，活下来了`):x.hit?'中弹':'空膛，活下来了';
       return `<li><span class="roulette-shot ${x.hit?'hit':''}">${x.hit?'砰':n>1?'×'+n:'咔嗒'}</span><div><strong>${x.anchor?'👑 ':''}${escapeHtml(x.name)}</strong><span>${what}${n>1&&x.risk!=null?` · 赌命 ${percent(x.risk)}`:''}${x.auto?' · 超时自动':x.host?' · 主播代扣':''}</span></div><span class="roulette-shot-no">#${x.number}</span></li>`;
     }).join(''):'<li class="lottery-empty">暂无记录</li>';
   }
   connectionNote();renderOrder();renderBoard();renderVolume();
+}
+// 「跳过」按钮：轮到主播自己 = 用主播自己这局的次数；轮到观众 = 替他跳过（挂机不开枪时用），不限次数、不占他的次数
+function renderSkip(){
+  const s=game,r=s.round,turn=r&&s.players.find(p=>p.id===r.turn_id),hostTurn=!!turn&&turn.id===s.host_id;
+  const left=turn?Math.max(0,s.config.skips-(r.skips?.[turn.id]||0)):0,others=s.players.some(p=>p.status==='alive'&&p.id!==turn?.id);
+  const button=$('#roulette-skip');
+  button.hidden=s.phase!=='running'||!turn;button.disabled=pending||busy()||!others||hostTurn&&!left;
+  button.textContent=hostTurn?`主播跳过（还能 ${left} 次）`:turn?`替 ${turn.name} 跳过`:'跳过';
+  button.title=!others?'只剩一个人在打，没人能接':hostTurn?'把这一枪让给下一位，用主播自己这局的跳过次数':'观众挂机不开枪时用：把这一枪让给下一位，不占他的跳过次数';
 }
 // 直播画面声音：两个滑块，拖的时候只改数字，松手才存（游戏进行中也能调）
 let volumeStamp='';
@@ -78,11 +92,11 @@ function renderOrder(){
   // 每局开始都会重新洗牌，所以只有这局打着的时候调顺序才有用
   const movable=['running','paused'].includes(s.phase);
   $('#roulette-order-hint').textContent=movable?'点箭头临时调整这局的顺序 · 下局会重新洗牌 · 👑 标记主播账号':'每局开始自动打乱顺序 · 点人物图换形象 · 👑 标记主播账号';
-  const nextStamp=JSON.stringify([s.players.map(p=>[p.id,p.name,p.face,p.character,p.status]),current,locked,pending,kickArmed,r?.loser_ids,s.host_id,movable]);
+  const nextStamp=JSON.stringify([s.players.map(p=>[p.id,p.name,p.face,p.character,p.status]),current,locked,pending,kickArmed,r?.loser_ids,s.host_id,movable,movable?r?.skips:null]);
   if(nextStamp===orderStamp)return;orderStamp=nextStamp;
   order.innerHTML=s.players.length?s.players.map((p,i)=>{
     const name=escapeHtml(p.name),armed=kickArmed===p.id,dead=p.status==='dead'||s.phase==='finished'&&r?.loser_ids.includes(p.id),host=p.id===s.host_id;
-    return `<li data-player-id="${escapeHtml(p.id)}" class="${p.id===current?'current-turn':''} ${dead?'is-dead':''}"><span class="bomb-order-number">${i+1}</span><button class="roulette-character" data-character title="${CHARACTER_NAMES[p.character]}：点一下换形象" aria-label="给${name}换形象" ${pending?'disabled':''}><img src="/roulette/assets/${p.character}.webp" alt=""></button><span class="bomb-order-avatar">${p.face?`<img src="/api/avatar?url=${encodeURIComponent(p.face)}" alt="" loading="lazy">`:escapeHtml(Array.from(p.name)[0]||'？')}</span><span class="bomb-order-name" title="${name}">${name}${dead?' <em>中弹</em>':p.status==='waiting'?' <em class="waiting">下局上</em>':''}</span>${movable?`<span class="bomb-order-moves"><button data-move="-1" aria-label="上移${name}" ${locked||i===0?'disabled':''}>↑</button><button data-move="1" aria-label="下移${name}" ${locked||i===s.players.length-1?'disabled':''}>↓</button></span>`:''}<button class="bomb-host-toggle${host?' active':''}" data-host aria-pressed="${host}" aria-label="${host?'取消主播标记':'把'+name+'设为主播'}" title="${host?'这是主播账号：轮到时能在控制台选连开几枪。再点取消':'设为主播：主播自己的弹幕和控制台开枪都算这个账号'}" ${pending?'disabled':''}>👑</button><button class="bomb-kick${armed?' armed':''}" data-kick aria-label="${armed?'确认踢出':'踢出'}${name}" ${pending?'disabled':''}>${armed?'确认':'踢出'}</button></li>`;
+    return `<li data-player-id="${escapeHtml(p.id)}" class="${p.id===current?'current-turn':''} ${dead?'is-dead':''}"><span class="bomb-order-number">${i+1}</span><button class="roulette-character" data-character title="${CHARACTER_NAMES[p.character]}：点一下换形象" aria-label="给${name}换形象" ${pending?'disabled':''}><img src="/roulette/assets/${p.character}.webp" alt=""></button><span class="bomb-order-avatar">${p.face?`<img src="/api/avatar?url=${encodeURIComponent(p.face)}" alt="" loading="lazy">`:escapeHtml(Array.from(p.name)[0]||'？')}</span><span class="bomb-order-name" title="${name}">${name}${dead?' <em>中弹</em>':p.status==='waiting'?' <em class="waiting">下局上</em>':''}${movable&&r?.skips?.[p.id]?` <em class="skipped">跳过×${r.skips[p.id]}</em>`:''}</span>${movable?`<span class="bomb-order-moves"><button data-move="-1" aria-label="上移${name}" ${locked||i===0?'disabled':''}>↑</button><button data-move="1" aria-label="下移${name}" ${locked||i===s.players.length-1?'disabled':''}>↓</button></span>`:''}<button class="bomb-host-toggle${host?' active':''}" data-host aria-pressed="${host}" aria-label="${host?'取消主播标记':'把'+name+'设为主播'}" title="${host?'这是主播账号：轮到时能在控制台选连开几枪。再点取消':'设为主播：主播自己的弹幕和控制台开枪都算这个账号'}" ${pending?'disabled':''}>👑</button><button class="bomb-kick${armed?' armed':''}" data-kick aria-label="${armed?'确认踢出':'踢出'}${name}" ${pending?'disabled':''}>${armed?'确认':'踢出'}</button></li>`;
   }).join(''):'<li class="lottery-empty">暂无玩家</li>';
 }
 function armKick(id){clearTimeout(kickTimer);kickArmed=id;kickTimer=setTimeout(()=>{kickArmed=null;render();},3000);render();}
@@ -96,7 +110,7 @@ const run=work=>async event=>{event?.preventDefault();try{await work(event);}cat
 form.addEventListener('input',()=>{dirty=true;render();});
 async function saveSettings(){
   const f=form.elements;
-  await action({action:'configure',config:{mode:f.mode.value,keyword:f.keyword.value,fire_keyword:f.fire_keyword.value,chambers:Number(f.chambers.value),bullets:Number(f.bullets.value),auto_next_seconds:Number(f.auto_next_seconds.value)}});
+  await action({action:'configure',config:{mode:f.mode.value,keyword:f.keyword.value,fire_keyword:f.fire_keyword.value,skip_keyword:f.skip_keyword.value,chambers:Number(f.chambers.value),bullets:Number(f.bullets.value),skips:Number(f.skips.value),auto_next_seconds:Number(f.auto_next_seconds.value)}});
   dirty=false;stamp='';render();
 }
 form.addEventListener('submit',run(async()=>{await saveSettings();toast('西部轮盘设置已保存');}));
@@ -126,6 +140,7 @@ $('#roulette-start').onclick=run(async()=>{
 $('#roulette-pause').onclick=run(()=>action({action:'pause'}));
 $('#roulette-fire').onclick=run(()=>{const r=game.round,turn=game.players.find(p=>p.id===r?.turn_id);return action({action:'fire',...(turn&&turn.id===game.host_id?{count:shotCount()}:{})});});
 $('#roulette-shots').addEventListener('input',()=>render());
+$('#roulette-skip').onclick=run(async()=>{const turn=game.players.find(p=>p.id===game.round?.turn_id);await action({action:'skip'});toast(turn?`${turn.name} 跳过了这一枪`:'已跳过');});
 for(const kind of ['effects','music']){
   const input=$(`#roulette-${kind}-volume`);
   input.addEventListener('input',()=>{$(`#roulette-${kind}-out`).textContent=input.value>0?input.value+'%':'关';});
@@ -152,7 +167,7 @@ renderMute();
 addEventListener('roulette-state',event=>render(event.detail));
 addEventListener('console-state',connectionNote);
 // 「扣扳机」按钮在动画演完前是灰的，到点自己亮起来
-setInterval(()=>{if(game?.phase==='running'&&!document.hidden)$('#roulette-fire').disabled=pending||busy();if(game?.phase==='finished'&&game.round?.next_round_at&&!document.hidden)render();},500);
+setInterval(()=>{if(game?.phase==='running'&&!document.hidden){$('#roulette-fire').disabled=pending||busy();renderSkip();}if(game?.phase==='finished'&&game.round?.next_round_at&&!document.hidden)render();},500);
 async function load(){render(await api('/api/roulette/state'));}
 addEventListener('view-changed',event=>{if(event.detail==='roulette')load().catch(error=>toast(error.message,true));});
 load().catch(error=>toast(error.message,true));

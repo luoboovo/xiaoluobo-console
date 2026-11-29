@@ -109,6 +109,12 @@
     },
     // 轮到下一位：马刺叮铃
     turn(t){for(let i=0;i<5;i++){const f=5200+Math.random()*2200;tone(t+i*.045+Math.random()*.02,{freq:f,dur:.25,gain:.07,type:'sine',dest:out(1,{reverb:.4})});}pluck(t+.05,NOTE(64),{gain:.18,bright:.7});},
+    // 有人跳过：「嗖」的一下甩过去 + 两下往下走的拨弦（像耸耸肩）
+    skip(t){
+      const bus=out(.7,{reverb:.2});
+      for(let i=0;i<6;i++)noise(t+i*.03,.09,{gain:.32-i*.04,type:'bandpass',freq:900+i*650,q:2.2,curve:2,dest:bus});
+      pluck(t+.18,NOTE(62),{gain:.24,bright:.6});pluck(t+.34,NOTE(57),{gain:.22,bright:.5});
+    },
     // 有人报名：一声拨弦 + 马刺
     join(t){pluck(t,NOTE(59+[0,3,5,7][Math.floor(Math.random()*4)]),{gain:.25,bright:.7});for(let i=0;i<3;i++)tone(t+.04*i,{freq:6000+Math.random()*1500,dur:.18,gain:.05,dest:out(1,{reverb:.3})});},
     // 开局：洗牌（打乱顺序）的哗啦声 + 上膛 + 一段西部小调

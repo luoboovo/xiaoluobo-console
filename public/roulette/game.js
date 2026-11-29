@@ -4,7 +4,7 @@ const SPIN_MS=1300,IMAGE=c=>`/roulette/assets/${c}.webp`;
 // 每张图里人脸的位置不一样，海报裁切时对准脸
 const FOCUS={gambler:'50% 18%',sheriff:'50% 6%',cowgirl:'45% 16%',gunslinger:'50% 22%'};
 const CHARACTERS=Object.keys(FOCUS);
-let game,clockOffset=0,scale=1,seenShot=null,soundShot=null,stageKey='',queueStamp='',cylinderSize=0,pending=false,shuffledAt=-1e9;
+let game,clockOffset=0,scale=1,seenShot=null,soundShot=null,stageKey='',queueStamp='',cylinderSize=0,pending=false,shuffledAt=-1e9,seenSkip=null;
 
 function fit(){scale=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`scale(${scale})`;stage.style.left=(innerWidth-1280*scale)/2+'px';stage.style.top=(innerHeight-720*scale)/2+'px';}
 addEventListener('resize',fit);fit();
@@ -28,27 +28,58 @@ addEventListener('pointerdown',()=>window.RouletteSound?.unlock());
 // 控制台预览：父页面一有点击就顺手解锁这里的声音（浏览器要求先有用户操作才能出声）
 try{if(parent!==window)parent.addEventListener('pointerdown',()=>window.RouletteSound?.unlock(),true);}catch{}
 
-// ---- 弹巢：N 个膛室绕一圈，第 0 格在正上方（击锤下面）----
+// ---- 弹巢：第 0 格在正上方（击锤下面），顺时针往下打 ----
+// 8 格以内：经典左轮，一圈膛室 + 凹槽。
+// 再多：一圈圈的弹鼓。格子尽量大；少用一圈格子也小不了多少（不到 15%）时就少用一圈，尽量像左轮。
+// 每圈按周长分格子（间距差不多），从外圈往里打，每圈都从正上方开始。
+function cylinderLayout(n){
+  if(n<=8){const R=n<=6?86:90,hole=Math.min(34,R*Math.sin(Math.PI/n)-8);return {classic:true,hub:26,spin:720,slots:Array.from({length:n},(_,i)=>({R,angle:i*360/n,turn:i*360/n,rim:hole+5,hole,stroke:2}))};}
+  const OUTER=146,HUB=n>40?13:20;
+  // 最多用 k 圈时，格子最大能多大
+  function fit(k){
+    for(let o=32;o>=3;o-=.25){
+      const gap=Math.max(2.5,o*.22),pitch=2*o+gap,rings=[];
+      for(let R=OUTER-o;R-o>=HUB+3&&rings.length<k;R-=pitch)rings.push({R,cap:Math.floor(2*Math.PI*R/pitch)});
+      let used=[],sum=0;for(const r of rings){used.push(r);sum+=r.cap;if(sum>=n)break;}
+      if(sum>=n)return {o,rings:used,sum};
+    }
+    return null;
+  }
+  const fits=[1,2,3,4,5,6,7,8].map(fit).filter(Boolean),best=Math.max(...fits.map(f=>f.o));
+  const {o,rings,sum}=fits.find(f=>f.o>=best*.85);
+  // 每圈分几格：按容量比例，余数给小数部分最大的几圈
+  const share=rings.map(r=>n*r.cap/sum),counts=share.map(Math.floor);
+  let left=n-counts.reduce((a,b)=>a+b,0);
+  for(const i of share.map((_,i)=>i).sort((a,b)=>share[b]%1-share[a]%1))if(left>0&&counts[i]<rings[i].cap){counts[i]++;left--;}
+  const slots=[];
+  rings.forEach((ring,k)=>{for(let j=0;j<counts[k];j++){const angle=j*360/counts[k];slots.push({R:ring.R,angle,turn:k*360+angle,rim:o,hole:o*.78,stroke:Math.max(1,o*.07)});}});
+  return {classic:false,hub:HUB,spin:360*(rings.length+1),slots,grooves:rings.slice(1).map((r,k)=>(r.R+rings[k].R)/2)};
+}
+let layout=cylinderLayout(7);
 function buildCylinder(n){
-  // 格子大小按相邻两格的间距算（外圈 = 膛室半径 + 5 的边框），留 3 点缝，格子多时也不会叠在一起
-  cylinderSize=n;const step=360/n,ring=n<=6?86:n<=8?90:96,hole=Math.min(34,ring*Math.sin(Math.PI/n)-8);
-  const chambers=Array.from({length:n},(_,i)=>{const a=(i*step-90)*Math.PI/180;return `<g class="chamber-slot" data-index="${i}" transform="translate(${(ring*Math.cos(a)).toFixed(1)} ${(ring*Math.sin(a)).toFixed(1)})"><circle r="${hole+5}" fill="#1b1714" stroke="#8d8378" stroke-width="2"/><circle class="chamber" r="${hole}" fill="#050403"/><circle class="primer" r="${hole*.42}" fill="none"/></g>`;}).join('');
-  const flutes=Array.from({length:n},(_,i)=>{const a=((i+.5)*step-90)*Math.PI/180;return `<ellipse cx="${(138*Math.cos(a)).toFixed(1)}" cy="${(138*Math.sin(a)).toFixed(1)}" rx="9" ry="20" transform="rotate(${(i+.5)*step} ${(138*Math.cos(a)).toFixed(1)} ${(138*Math.sin(a)).toFixed(1)})" fill="#23201d"/>`;}).join('');
-  $('#cylinder').innerHTML=`<defs><radialGradient id="steel" cx="35%" cy="30%"><stop offset="0" stop-color="#d9d4cc"/><stop offset=".45" stop-color="#8b847b"/><stop offset="1" stop-color="#3c3733"/></radialGradient><radialGradient id="brass" cx="35%" cy="35%"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#d4a137"/><stop offset="1" stop-color="#7a5514"/></radialGradient></defs><g class="wheel"><circle r="150" fill="url(#steel)" stroke="#2a2520" stroke-width="4"/>${flutes}<circle r="128" fill="none" stroke="#00000044" stroke-width="2"/>${chambers}<circle r="26" fill="#2e2a26" stroke="#9c958b" stroke-width="3"/><circle r="9" fill="#11100e"/></g>`;
+  cylinderSize=n;layout=cylinderLayout(n);
+  const pos=s=>{const a=s.angle*Math.PI/180;return [(s.R*Math.sin(a)).toFixed(1),(-s.R*Math.cos(a)).toFixed(1)];};
+  const chambers=layout.slots.map((s,i)=>{const [x,y]=pos(s);return `<g class="chamber-slot" data-index="${i}" transform="translate(${x} ${y})"><circle r="${s.rim.toFixed(1)}" fill="#1b1714" stroke="#8d8378" stroke-width="${s.stroke.toFixed(1)}"/><circle class="chamber" r="${s.hole.toFixed(1)}" fill="#050403"/><circle class="primer" r="${(s.hole*.42).toFixed(1)}" fill="none"/></g>`;}).join('');
+  // 左轮：膛室之间的凹槽；弹鼓：外圈一道边、圈和圈之间一道浅槽
+  const flutes=layout.classic?Array.from({length:n},(_,i)=>{const d=(i+.5)*360/n,a=d*Math.PI/180,x=(138*Math.sin(a)).toFixed(1),y=(-138*Math.cos(a)).toFixed(1);return `<ellipse cx="${x}" cy="${y}" rx="9" ry="20" transform="rotate(${d} ${x} ${y})" fill="#23201d"/>`;}).join('')+'<circle r="128" fill="none" stroke="#00000044" stroke-width="2"/>'
+    :'<circle r="147" fill="none" stroke="#00000055" stroke-width="3"/>'+layout.grooves.map(r=>`<circle r="${r.toFixed(1)}" fill="none" stroke="#00000038" stroke-width="2"/>`).join('');
+  const hub=layout.hub;
+  $('#cylinder').innerHTML=`<defs><radialGradient id="steel" cx="35%" cy="30%"><stop offset="0" stop-color="#d9d4cc"/><stop offset=".45" stop-color="#8b847b"/><stop offset="1" stop-color="#3c3733"/></radialGradient><radialGradient id="brass" cx="35%" cy="35%"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#d4a137"/><stop offset="1" stop-color="#7a5514"/></radialGradient></defs><g class="wheel${layout.classic?'':' drum'}"><circle r="150" fill="url(#steel)" stroke="#2a2520" stroke-width="4"/>${flutes}${chambers}<circle r="${hub}" fill="#2e2a26" stroke="#9c958b" stroke-width="3"/><circle r="${(hub*.35).toFixed(1)}" fill="#11100e"/></g>`;
 }
 function paintCylinder(view){
   // 按这一局真正装的弹巢画（打到一半改了设置，下一局才变）
   const r=game.round,n=r?.cylinder?.length||game.config.chambers;
   if(cylinderSize!==n)buildCylinder(n);
-  const wheel=$('#cylinder .wheel'),shot=view.shot,step=360/n,animating=view.mode!=='idle'&&!!shot;
+  const wheel=$('#cylinder .wheel'),shot=view.shot,animating=view.mode!=='idle'&&!!shot;
   // 这次开枪打出去的几格，以及动画演到了第几格（转弹巢时一格都还没揭晓）
   const volley=animating?volleyOf(shot):[],shown=view.mode==='spin'?0:view.pull+1;
-  const turns=-720*(r?.shots[0]?.number||0);
+  // 每开一次枪整个弹巢多转几圈（弹鼓圈数多，多转几圈，免得换圈、重新装弹时倒着转）
+  const turns=-layout.spin*(r?.shots[0]?.number||0);
   // 转弹巢/连开/揭晓：正在开的那一格停在击锤下；本轮结束停在中弹那格；平时停在下一枪的那一格
   const top=animating?volley[Math.max(0,shown-1)]:shot&&game.phase==='finished'?shot.chamber:r?r.position%n:0;
   wheel.classList.toggle('idle',!r||game.phase==='enrolling');
   wheel.classList.toggle('stepping',view.mode==='pull'||view.mode==='reveal');
-  wheel.style.transform=!r||game.phase==='enrolling'?'':`rotate(${turns-top*step}deg)`;
+  wheel.style.transform=!r||game.phase==='enrolling'?'':`rotate(${turns-(layout.slots[top]?.turn||0)}deg)`;
   for(const slot of $('#cylinder').querySelectorAll('.chamber-slot')){
     const i=Number(slot.dataset.index),vi=volley.indexOf(i);
     let kind=r?.cylinder[i]||'unknown';
@@ -67,10 +98,12 @@ function paintCylinder(view){
   }
   $('#cylinder').classList.toggle('clickable',hostCanFire(view));
 }
-const hostCanFire=view=>game.phase==='running'&&view.mode==='idle'&&!pending;
+const hostCanFire=view=>game.phase==='running'&&view.mode==='idle'&&!pending&&serverNow()>=(game.round?.next_shot_at||0);
 const volleyOf=shot=>shot.chambers||[shot.chamber];
+// 连开时每一下隔多久：连开的枪数多就快一些（服务器按枪数算好存在这一枪里）
+const pullOf=shot=>shot.pull_ms||game.pull_ms||0;
 // 一次开枪的动画总长：转弹巢 + 连开时中间每一下 + 揭晓
-const holdOf=shot=>(shot.hit?game.hit_gap_ms:game.shot_gap_ms)+(volleyOf(shot).length-1)*(game.pull_ms||0);
+const holdOf=shot=>(shot.hit?game.hit_gap_ms:game.shot_gap_ms)+(volleyOf(shot).length-1)*pullOf(shot);
 const percent=p=>p>=1?'必中':Math.round(p*100)+'%';
 // 剩 left 格、里面 live 发子弹，连开 n 枪至少中一发的概率（和服务器算法一样）
 function volleyRisk(live,left,n){let safe=1;for(let i=0;i<n;i++)safe*=Math.max(0,left-live-i)/(left-i);return 1-safe;}
@@ -81,7 +114,7 @@ function currentView(){
   if(shot){
     const age=serverNow()-shot.time,pulls=volleyOf(shot).length;
     if(age<SPIN_MS)return {mode:'spin',shot,pull:-1};
-    const k=Math.floor((age-SPIN_MS)/(game.pull_ms||1));
+    const k=Math.floor((age-SPIN_MS)/(pullOf(shot)||1));
     if(k<pulls-1)return {mode:'pull',shot,pull:k};
     if(age<holdOf(shot))return {mode:'reveal',shot,pull:pulls-1};
   }
@@ -102,21 +135,35 @@ function setPoster(player,{stamp='',stampClass='',dead=false,note='DEAD OR ALIVE
   if(el.dataset.key!==key){el.dataset.key=key;el.hidden=!stamp;el.textContent=stamp;el.className='stamp '+stampClass;}
 }
 function setStatus(main,sub=''){$('#status').hidden=false;$('#status-main').textContent=main;$('#status-sub').innerHTML=sub;}
-function fireKey(){const k=escapeHtml(game.config.fire_keyword);return `弹幕发 <b>${k}</b> 开一枪 · 发 <b>${k}3</b> 连开 3 枪`;}
+// 轮到谁时的口令提示；他这局还能跳过（而且有人能接）就把跳过口令也写上
+function fireKey(player){
+  const c=game.config,k=escapeHtml(c.fire_keyword),used=game.round?.skips?.[player?.id]||0,others=game.players.filter(p=>p.status==='alive'&&p.id!==player?.id).length;
+  return `弹幕发 <b>${k}</b> 开一枪 · <b>${k}3</b> 连开 3 枪`+(c.skips>used&&others?` · <b>${escapeHtml(c.skip_keyword)}</b> 让给下一位`:'');
+}
+// 刚有人跳过（2.5 秒内，而且在最近一枪之后）
+function freshSkip(view){
+  const r=game.round,skip=r?.last_skip;
+  return game.phase==='running'&&view.mode==='idle'&&skip&&serverNow()-skip.time<2500&&skip.time>(r.shots[0]?.time||0)?skip:null;
+}
 
 function render(){
   if(!game)return;
   const view=currentView(),r=game.round,c=game.config,phase=game.phase;
   const rules=phase!=='enrolling'&&r?.rules?r.rules:c;
   // 每一下的特效只放一次：转弹巢、连开的每一下咔嗒、最后揭晓 砰/咔嗒
-  const key=view.shot?`${view.shot.number}:${view.mode}:${view.pull}`:'';
+  const key=view.shot?`${view.shot.number}:${view.mode}:${view.pull}`:'',skip=freshSkip(view);
+  // 跳过：喊一声「跳过」+ 嗖的一声，只放一次
+  if(skip&&seenSkip!==skip.time){
+    seenSkip=skip.time;sound('skip');
+    const bang=$('#bang');bang.hidden=false;bang.className='skip';bang.textContent='跳过';void bang.offsetWidth;bang.classList.add('show');
+  }
   // 枪声按音频时钟一次排好：转弹巢声马上响，连开的每一下、最后的砰/咔嗒都精确排在对应时刻。
   // 不靠画面刷新触发，页面在后台（定时器被降速）时也不会漏掉枪声。
   if(view.shot&&view.mode!=='idle'&&soundShot!==view.shot.number){
     const shot=view.shot,pulls=volleyOf(shot).length;soundShot=shot.number;
     if(view.mode==='spin')sound('spin');
     for(let i=0;i<pulls;i++){
-      const at=(shot.time+SPIN_MS+i*(game.pull_ms||0)-serverNow())/1000,last=i===pulls-1;
+      const at=(shot.time+SPIN_MS+i*pullOf(shot)-serverNow())/1000,last=i===pulls-1;
       if(!last&&at<-.3)continue;// 中途才打开画面：已经过去的那几下空枪不补
       sound(last?(shot.hit?'bang':'click'):'dry',Math.max(0,at),{step:i,total:shot.count||pulls,brave:last&&!shot.hit&&pulls>=3});
     }
@@ -131,7 +178,7 @@ function render(){
       if(hit){$('#flash').classList.remove('go');void $('#flash').offsetWidth;$('#flash').classList.add('go');stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake');}
     }
   }
-  if(view.mode!=='reveal'&&view.mode!=='pull')$('#bang').hidden=true;
+  if(view.mode!=='reveal'&&view.mode!=='pull'&&!skip)$('#bang').hidden=true;
   // 这一局一共扣了几下扳机（连开算好几下）
   // 正在演的那次连开，只算已经演到的几下，免得数字先剧透
   const unseen=view.mode==='idle'||!view.shot?0:volleyOf(view.shot).length-(view.mode==='spin'?0:view.pull+1);
@@ -161,7 +208,10 @@ function render(){
   }else{
     const p=byId(r.turn_id);
     setPoster(p,{note:'轮到你了',sub:r.shots.length?roundLabel:`${roundLabel} · 第一个开枪`});
-    setStatus(`轮到 ${p?.name||'下一位'}`,(r.shots.length?'':'顺序已重新洗牌 · ')+fireKey());
+    if(skip){
+      setPoster(p,{note:'轮到你了',sub:skip.host?`${skip.name} 被跳过`:`${skip.name} 把这一枪让给你`});
+      setStatus(skip.host?`跳过 ${skip.name}`:`${skip.name} 跳过了！`,`轮到 <b>${escapeHtml(p?.name||'下一位')}</b> · 弹巢没转，这一枪的风险留给你`);
+    }else setStatus(`轮到 ${p?.name||'下一位'}`,(r.shots.length?'':'顺序已重新洗牌 · ')+fireKey(p));
   }
   // 倒计时条：一局结束后自动开下一局
   const nextFuse=phase==='finished'&&view.mode==='idle'&&r?.next_round_at;
@@ -192,15 +242,17 @@ function renderOdds(view){
   el.className='odds '+(p>=1?'max':p>=.5?'high':p>=.25?'mid':'low')+(view.mode==='spin'?' spinning':'');
   $('#odds-label').textContent=volley?`连开 ${shot.count} 枪中弹概率`:'这一枪中弹概率';
   $('#odds-pct').textContent=percent(p);
-  $('#odds-detail').textContent=volley?(view.mode==='reveal'?(shot.hit?`第 ${volleyOf(shot).length} 枪中弹`:'全部空膛！'):view.mode==='spin'?'弹巢转动中……':`已经空了 ${view.pull+1} 枪`):p>=1?'最后一格，躲不掉了':`${odds.live} 发子弹 · 剩 ${odds.left} 格`;
+  $('#odds-detail').textContent=volley?(view.mode==='reveal'?(shot.hit?`第 ${volleyOf(shot).length} 枪中弹`:'全部空膛！'):view.mode==='spin'?'弹巢转动中……':`已经空了 ${view.pull+1} 枪`+(shot.count>12?` · 共 ${shot.count} 枪`:'')):p>=1?'最后一格，躲不掉了':`${odds.live} 发子弹 · 剩 ${odds.left} 格`;
   $('#odds-bar').style.transform=`scaleX(${Math.max(.04,p)})`;
   // 小圆点：灰 = 空膛，红 = 中弹，金框 = 正在开，暗 = 中弹后没开的
-  const shown=view.mode==='spin'?0:view.pull+1,pulls=volley?volleyOf(shot).length:0;
-  const pips=volley?Array.from({length:shot.count},(_,i)=>i>=pulls?(shown>=pulls?'skip':''):i<shown?(i===pulls-1&&shot.hit?'hit':'empty'):'').map((cls,i)=>`<i class="${cls}${i===shown-1?' now':''}"></i>`).join(''):'';
+  // 连开超过 12 枪圆点变小，超过 40 枪就不画圆点了（下面的文字照样数着）
+  const shown=view.mode==='spin'?0:view.pull+1,pulls=volley?volleyOf(shot).length:0,showPips=volley&&shot.count<=40;
+  const pips=showPips?Array.from({length:shot.count},(_,i)=>i>=pulls?(shown>=pulls?'skip':''):i<shown?(i===pulls-1&&shot.hit?'hit':'empty'):'').map((cls,i)=>`<i class="${cls}${i===shown-1?' now':''}"></i>`).join(''):'';
   if(pips!==pipStamp){pipStamp=pips;$('#odds-pips').innerHTML=pips;}
-  $('#odds-pips').hidden=!volley;
-  // 平时：列出连开 2～4 枪各是多少风险，提醒观众可以赌一把
-  const table=!volley&&odds&&view.mode==='idle'?[2,3,4].filter(n=>n<=odds.left).map(n=>`<span>${n}枪 <b>${percent(volleyRisk(odds.live,odds.left,n))}</b></span>`).join(''):'';
+  $('#odds-pips').hidden=!showPips;$('#odds-pips').classList.toggle('dense',showPips&&shot.count>12);
+  // 平时：列出连开几枪各是多少风险，提醒观众可以赌一把（弹巢格子多就列大一点的枪数）
+  const picks=!odds?[]:odds.left<=12?[2,3,4]:odds.left<=30?[2,5,10]:[5,10,20];
+  const table=!volley&&odds&&view.mode==='idle'?picks.filter(n=>n<=odds.left).map(n=>`<span>${n}枪 <b>${percent(volleyRisk(odds.live,odds.left,n))}</b></span>`).join(''):'';
   $('#odds-volley').hidden=!table;if($('#odds-volley').dataset.key!==table){$('#odds-volley').dataset.key=table;$('#odds-volley').innerHTML=table?'<small>连开</small>'+table:'';}
   if(volley){nextBeat=0;return;}
   // 心跳：概率 20% 以上才开始，从每 1.1 秒一下到每 0.35 秒一下
@@ -236,7 +288,7 @@ function renderQueue(view){
   // 新一局刚洗完牌：卡片一张张发出来
   $('#queue').classList.toggle('dealt',performance.now()-shuffledAt<1500);
   $('#queue').innerHTML=shown.map((p,i)=>{
-    const m=p.message&&now-p.message.time<6000?p.message:null,note={turn:'未轮到你',dead:'已出局',wait:'等动画演完',waiting:'下局再上',fire:'',chat:''}[m?.kind]||'';
+    const m=p.message&&now-p.message.time<6000?p.message:null,note={turn:'未轮到你',dead:'已出局',wait:'等动画演完',waiting:'下局再上',noskip:game.config.skips?'跳过次数用完了':'这局不能跳过',alone:'没人能接',fire:'',skip:'',chat:''}[m?.kind]||'';
     return `<li class="${p.id===turnId?'turn':''} ${deadIds.has(p.id)?'dead':''} ${p.status==='waiting'?'waiting':''} ${p.id===game.host_id?'host':''}" title="${escapeHtml(p.name)}"><span class="q-no">${start+i+1}</span><div class="q-photo"><img class="look-${p.character}" src="${IMAGE(p.character)}" alt=""></div><div class="q-face">${faceHtml(p)}</div><span class="q-name">${escapeHtml(p.name)}</span>${m?`<span class="q-msg ${m.kind}">${escapeHtml(m.text)}${note?' · '+note:''}</span>`:''}</li>`;
   }).join('')+(players.length>start+shown.length?`<li class="more">+${players.length-start-shown.length}</li>`:'')||'';
 }

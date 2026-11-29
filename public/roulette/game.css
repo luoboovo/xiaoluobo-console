@@ -56,7 +56,7 @@
 #queue li.dead::after{content:"中弹";position:absolute;left:50%;top:34px;transform:translateX(-50%) rotate(-14deg);padding:1px 6px;border:3px double var(--blood);color:var(--blood);font:900 18px "STKaiti","KaiTi",serif;background:#ead4a4cc;white-space:nowrap}
 #queue li.more{display:grid;place-items:center;background:#00000066;color:var(--gold);font-size:18px;box-shadow:inset 0 0 0 1px #f2c46b55}
 #queue .q-msg{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);max-width:150px;padding:4px 9px;border-radius:10px;background:#fff6e0;color:#3a2313;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 8px #0008;animation:pop .2s ease-out}
-#queue .q-msg.turn,#queue .q-msg.dead,#queue .q-msg.wait{background:#f3e0b8;color:#8a5a20}
+#queue .q-msg.turn,#queue .q-msg.dead,#queue .q-msg.wait,#queue .q-msg.noskip,#queue .q-msg.alone{background:#f3e0b8;color:#8a5a20}#queue .q-msg.skip{background:#f2c46b;color:#2b170a;font-weight:700}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}#flash.go{animation:flash .5s ease-out}
 #stage.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97)}
 #paused{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 40px;border-radius:12px;background:#000c;color:var(--gold);font:900 40px "STKaiti","KaiTi",serif;letter-spacing:10px;z-index:8}
@@ -103,6 +103,7 @@
 .odds-pips i.hit{background:#ff2d2d;box-shadow:0 0 10px #ff2d2d}
 .odds-pips i.skip{opacity:.25}
 .odds-pips i.now{transform:scale(1.4);box-shadow:0 0 0 2px var(--gold),0 0 8px var(--gold)}
+.odds-pips.dense{gap:3px}.odds-pips.dense i{width:7px;height:7px;box-shadow:inset 0 0 0 1.5px #f2c46b88}
 .odds-volley{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 9px;margin-top:9px;padding-top:8px;border-top:1px dashed #f2c46b44;color:#e7c38a}
 .odds .odds-volley small{width:100%;font-size:11px;letter-spacing:1px}
 .odds .odds-volley span{display:inline;margin:0;font-size:12px}.odds-volley b{color:#fff1c8}
@@ -112,3 +113,8 @@
 #queue.dealt li{animation:deal .5s cubic-bezier(.2,1.3,.4,1) backwards}
 #queue.dealt li:nth-child(2){animation-delay:.07s}#queue.dealt li:nth-child(3){animation-delay:.14s}#queue.dealt li:nth-child(4){animation-delay:.21s}#queue.dealt li:nth-child(5){animation-delay:.28s}#queue.dealt li:nth-child(6){animation-delay:.35s}#queue.dealt li:nth-child(7){animation-delay:.42s}#queue.dealt li:nth-child(8){animation-delay:.49s}#queue.dealt li:nth-child(9){animation-delay:.56s}
 @keyframes deal{from{transform:translateY(-260px) rotate(-25deg) scale(.6);opacity:0}}
+/* ---- 跳过：弹巢上喊一声「跳过」 ---- */
+#bang.skip{font-size:68px;color:#fff1c8;letter-spacing:6px;text-shadow:0 3px 0 #2a160b,0 0 14px #f2c46b}
+#bang.skip::before{background:radial-gradient(circle,#f2c46b55,#f2c46b14 55%,transparent 70%);clip-path:none;border-radius:50%}
+#bang.skip.show{animation:skip 1.4s ease-out both}
+@keyframes skip{0%{transform:translateX(-60px) scale(.6);opacity:0}20%{transform:translateX(0) scale(1.08);opacity:1}35%{transform:scale(1)}75%{opacity:1}100%{transform:translateX(70px);opacity:0}}
