@@ -156,14 +156,12 @@
     if (narrowest(font) > room) font *= room / narrowest(font);
     const height = heightOf(font), unit = height * bubble.ratio / 100, capLeft = unit * cap.left, capRight = unit * cap.right;
     const px = v => Math.floor(v * 10) / 10 + 'px';
-    // 长短切换：短气泡固定留 8 个字宽的文字区，长气泡固定撑满这一行；自动（或没有切换的气泡）按字数伸缩。
-    const lengthWidth = () => {
-      if (bubble.length === 'long') return px(room);
-      if (bubble.length === 'short') return px(Math.min(room, Math.max(narrowest(font), unit * (left + right) + font * 8)));
-      return '';
-    };
+    // 长短切换：长气泡固定撑满这一行；短气泡最多 8 个字宽的文字区，字少的照样按字数缩短，字多的在短气泡里换行；
+    // 自动（或没有切换的气泡）按字数伸缩。
+    const width = bubble.fixed ? px(narrowest(font)) : bubble.length === 'long' ? px(room) : '';
+    const maxWidth = bubble.length === 'short' && !bubble.fixed ? px(Math.min(room, Math.max(narrowest(font), unit * (left + right) + font * 8))) : `min(100%, ${bubble.width}px)`;
     Object.assign(skin.style, {
-      height: px(height), maxWidth: `min(100%, ${bubble.width}px)`, minWidth: px(narrowest(font)), width: bubble.fixed ? px(narrowest(font)) : lengthWidth(),
+      height: px(height), maxWidth, minWidth: px(narrowest(font)), width,
       borderWidth: `${px(height * top / 100)} ${px(capRight)} ${px(height * bottom / 100)} ${px(capLeft)}`,
       borderImageSource: `url("${bubble.image}")`, borderImageSlice: `${top}% ${cap.right}% ${bottom}% ${cap.left}% fill`,
       borderImageRepeat: bubble.tile ? 'round stretch' : 'stretch',
