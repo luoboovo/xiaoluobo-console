@@ -43,6 +43,24 @@ function createStartup(settingsPath) {
 }
 // showErrorBox blocks the main process (server, live connections, overlays), so it is only used when quitting anyway.
 function showError(title,error,{blocking=false}={}){diagnostics?.log('error','desktop.error',{title,error});const message=error.message||String(error);if(blocking)dialog.showErrorBox(title,message);else dialog.showMessageBox({type:'error',title,message:title,detail:message}).catch(()=>{});}
+// 离开游戏页面（预览已卸载）、控制台窗口藏到托盘或最小化后，网页进程还攥着解码过的图片、字体等缓存，Chromium 只在系统内存紧张时才还。
+// 这里替它发一次「内存紧张」通知把缓存还给系统（页面照常运行，之后用到再解码）。这个通知会发给所有网页，
+// 所以开着加班机浮窗、游戏画面等直播要用的窗口时不发，免得直播画面因为重新解码图片顿一下。
+function createMemoryTrim(contents, { quiet, delayMs = 4000 }) {
+  let timer = null;
+  const trim = async () => {
+    timer = null;
+    if (closing || contents.isDestroyed() || !quiet()) return;
+    const debug = contents.debugger;
+    let attached = false;
+    try {
+      if (!debug.isAttached()) { debug.attach('1.3'); attached = true; }
+      await debug.sendCommand('Memory.simulatePressureNotification', { level: 'critical' });
+    } catch (error) { diagnostics?.log('warn', 'desktop.memory_trim_failed', { error }); }
+    finally { if (attached && !contents.isDestroyed()) try { debug.detach(); } catch {} }
+  };
+  return { schedule() { clearTimeout(timer); timer = setTimeout(trim, delayMs); }, cancel() { clearTimeout(timer); timer = null; } };
+}
 const panelWindows = new Map();
 // 送礼截图：每个直播间一个后台静音窗口看B站直播（lib/live-capture.cjs），加上选文件夹、打开文件。
 function createSnapshotTools() {
@@ -203,6 +221,11 @@ else {
       child.on('closed', () => { overtimeWindow = null; if(drag?.target===child)drag=null; quitIfOnlyMedia(); });
     });
     window.webContents.on('will-navigate', (event, url) => { if (!url.startsWith(runtime.url + '/')) event.preventDefault(); });
+    // 只有控制台自己和后台看直播的隐藏窗口（送礼截图、抖音连接）时才释放缓存；其他窗口（浮窗、游戏画面）开着就不动。
+    const memoryTrim = createMemoryTrim(window.webContents, { quiet: () => BrowserWindow.getAllWindows().every(win => win === window || snapshotTools.owns(win) || !win.isVisible()) });
+    // 切换页面时控制台会把离开的那个游戏预览换成空白页。
+    window.webContents.on('did-frame-navigate', (_event, url, _code, _status, isMainFrame) => { if (!isMainFrame && url === 'about:blank') memoryTrim.schedule(); });
+    window.on('hide', memoryTrim.schedule); window.on('minimize', memoryTrim.schedule); window.on('closed', memoryTrim.cancel);
     window.webContents.session.setPermissionRequestHandler((_contents, permission, callback, details) => callback(permission === 'clipboard-sanitized-write' && details.requestingUrl.startsWith(runtime.url + '/')));
     window.webContents.session.setPermissionCheckHandler((_contents, permission, requestingOrigin) => permission === 'clipboard-sanitized-write' && requestingOrigin === runtime.url);
     window.webContents.session.on('will-download', (_event, item) => {

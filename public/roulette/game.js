@@ -26,7 +26,8 @@ window.rouletteTrySound=({effects,music}={})=>{const s=window.RouletteSound;if(!
 addEventListener('error',event=>{if(event.target?.matches?.('img[data-face]'))event.target.remove();},true);
 addEventListener('pointerdown',()=>window.RouletteSound?.unlock());
 // 控制台预览：父页面一有点击就顺手解锁这里的声音（浏览器要求先有用户操作才能出声）
-try{if(parent!==window)parent.addEventListener('pointerdown',()=>window.RouletteSound?.unlock(),true);}catch{}
+// 挂在父页面上的监听必须在预览卸载时摘掉，否则父页面一直引用这个预览，整页（图片、声音）都释放不掉。
+try{if(parent!==window){const unlock=()=>window.RouletteSound?.unlock();parent.addEventListener('pointerdown',unlock,true);addEventListener('pagehide',()=>{try{parent.removeEventListener('pointerdown',unlock,true);}catch{}},{once:true});}}catch{}
 
 // ---- 弹巢：第 0 格在正上方（击锤下面），顺时针往下打 ----
 // 8 格以内：经典左轮，一圈膛室 + 凹槽。

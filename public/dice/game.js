@@ -29,7 +29,8 @@ window.diceTrySound=effects=>{const s=window.DiceSound;if(!s)return;s.setVolume(
 // 页面有 CSP，不能写 onerror 属性：头像加载失败统一在这里移除，露出名字首字
 addEventListener('error',event=>{if(event.target?.matches?.('img[data-face]'))event.target.remove();else if(event.target?.matches?.('img'))event.target.classList.add('missing');},true);
 addEventListener('pointerdown',()=>window.DiceSound?.unlock());
-try{if(parent!==window)parent.addEventListener('pointerdown',()=>window.DiceSound?.unlock(),true);}catch{}
+// 挂在父页面上的监听必须在预览卸载时摘掉，否则父页面一直引用这个预览，整页（图片、声音）都释放不掉。
+try{if(parent!==window){const unlock=()=>window.DiceSound?.unlock();parent.addEventListener('pointerdown',unlock,true);addEventListener('pagehide',()=>{try{parent.removeEventListener('pointerdown',unlock,true);}catch{}},{once:true});}}catch{}
 
 // ---- 这一刻画面演到哪：最近一次摇骰 + 动画进度 ----
 function latestRoll(){const r=game.round;if(!r)return null;return r.mode==='guess'?r.roll:r.rolls?.[0]||null;}

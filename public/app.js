@@ -81,14 +81,49 @@ new MutationObserver(()=>renderNavigation(navigation.querySelector('.nav-item.ac
 document.addEventListener('click',event=>{if(!event.target.closest('.nav-group'))closeNavGroups();});
 document.addEventListener('keydown',event=>{const open=navGroups.find(group=>group.open);if(event.key==='Escape'&&open){open.open=false;open.querySelector('summary').focus();event.preventDefault();}});
 renderNavigation('console');
-function syncPreviewFrames(view) {
+// 游戏页面的控制脚本第一次打开那个页面才加载：没打开过的游戏不解析脚本、不往隐藏的页面里渲染、不跑定时器。
+// 弹幕面馆和加班机的脚本还管着首页（礼物弹窗、导航名、加班统计），一直加载；样式表互相共用，也一直加载。
+// 这些模块加载时都会自己向服务器要一次最新状态，所以晚加载不会漏掉状态。
+const LAZY_VIEWS = {
+  feeding: { scripts: ['/feeding/shared.js'], modules: ['/feeding-console.js'] },
+  lottery: { modules: ['/lottery-console.js'] },
+  'number-bomb': { modules: ['/number-bomb-console.js'] },
+  roulette: { modules: ['/roulette-console.js'] },
+  dice: { modules: ['/dice-console.js'] },
+  blackjack: { modules: ['/blackjack-console.js'] },
+  mower: { modules: ['/mower-console.js'] },
+  battle: { modules: ['/battle-console.js'] },
+  danmaku: { scripts: ['/danmaku/skins.js'], modules: ['/danmaku-console.js'] },
+  robot: { modules: ['/robot-console.js', '/gift-snapshot-console.js'] }
+};
+const viewLoads = new Map();
+let currentView = 'console';
+const classicScript = src => new Promise((resolve, reject) => {
+  const script = document.createElement('script');
+  script.src = src; script.onload = resolve; script.onerror = () => { script.remove(); reject(new Error(`页面脚本加载失败：${src}`)); };
+  document.head.append(script);
+});
+function loadView(view) {
+  const spec = LAZY_VIEWS[view];
+  if (!spec) return null;
+  if (!viewLoads.has(view)) viewLoads.set(view, (async () => {
+    for (const src of spec.scripts || []) await classicScript(src);
+    for (const src of spec.modules) await import(src);
+    // 直播间连接状态的提示（「未连接直播间」之类）跟着首页状态走，补发一次给刚加载的模块。
+    if (state) window.dispatchEvent(new CustomEvent('console-state', { detail: state }));
+  })().catch(error => { viewLoads.delete(view); throw error; }));
+  return viewLoads.get(view);
+}
+// 离开的页面马上卸载预览；要打开的页面等它的脚本加载好再开预览（抽奖的预览地址由它的脚本决定）。
+function syncPreviewFrames(view, open = true) {
   for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['roulette-frame','roulette'],['dice-frame','dice'],['blackjack-frame','blackjack'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
     const frame=$('#'+id);
-    if(view===target){if(frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
+    if(view===target){if(open&&frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
     else if(frame.hasAttribute('src'))frame.removeAttribute('src');
   }
 }
 export function switchView(view) {
+  currentView = view;
   history.replaceState(null, '', view === 'console' ? '/' : `/#${view}`);
   $('#console-view').hidden = view !== 'console'; $('#gifts-view').hidden = view !== 'gifts';
   $('#noodle-view').hidden = view !== 'noodle';
@@ -105,7 +140,9 @@ export function switchView(view) {
   $('#battle-view').hidden = view !== 'battle';
   $('#robot-view').hidden = view !== 'robot';
   $('#danmaku-view').hidden = view !== 'danmaku';
-  syncPreviewFrames(view);
+  const loading = loadView(view);
+  syncPreviewFrames(view, !loading);
+  loading?.then(() => { if (currentView === view) syncPreviewFrames(view); }, error => { if (currentView === view) toast(`${error.message}，请刷新页面重试`, true); });
   $('#lottery-frame').contentWindow.postMessage({type:'lottery-preview-visibility',visible:view==='lottery'},location.origin);
   $('#feeding-frame').contentWindow.postMessage({type:'feeding-preview-visibility',visible:view==='feeding'},location.origin);
   $('#noodle-frame').contentWindow.postMessage({ type: 'noodle-preview-visibility', visible: view === 'noodle' }, location.origin);

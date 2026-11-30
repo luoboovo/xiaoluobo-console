@@ -25,7 +25,8 @@ function sound(kind,delay=0){if(!isMuted())window.BlackjackSound?.play(kind,dela
 window.blackjackTrySound=volume=>{const s=window.BlackjackSound;if(!s)return;s.setVolume(volume);s.unlock();s.play('shuffle');[1.7,1.95,2.2].forEach(d=>s.play('deal',d));s.play('flip',2.7);};
 addEventListener('error',event=>{if(event.target?.matches?.('img[data-face]'))event.target.remove();else if(event.target?.matches?.('img'))event.target.classList.add('missing');},true);
 addEventListener('pointerdown',()=>window.BlackjackSound?.unlock());
-try{if(parent!==window)parent.addEventListener('pointerdown',()=>window.BlackjackSound?.unlock(),true);}catch{}
+// 挂在父页面上的监听必须在预览卸载时摘掉，否则父页面一直引用这个预览，整页（图片、声音）都释放不掉。
+try{if(parent!==window){const unlock=()=>window.BlackjackSound?.unlock();parent.addEventListener('pointerdown',unlock,true);addEventListener('pagehide',()=>{try{parent.removeEventListener('pointerdown',unlock,true);}catch{}},{once:true});}}catch{}
 
 // ---- 点数（和服务器一样算）：只算已经发到桌上的牌 ----
 function handValue(codes){
