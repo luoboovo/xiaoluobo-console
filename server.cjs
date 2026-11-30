@@ -335,7 +335,8 @@ async function startServer(options = {}) {
     game.overtime.on('state',current(state=>broadcast('overtime',state)));
     game.overtime.on('media',current(cue=>{broadcast('overtime-media',cue);for(const listener of mediaListeners)listener(cue);}));
   }
-  let origin, obs, hime, closed=false, autoSyncTimer;
+  let origin, obs, hime, closed=false, autoSyncTimer, giftSyncTicker;
+  const giftSyncedAt={}; // 每个平台上次刷新礼物库成功的时间（自动 + 手动）
   const subscribe=(client,url)=>{
     client.channel=Object.keys(CHANNELS).find(key=>url.searchParams.has(key));client.consoleOnly=url.searchParams.has('console');clients.add(client);
     if(client.channel==='bomb')return send(client,'number-bomb',numberBomb.snapshot());
@@ -497,7 +498,7 @@ async function startServer(options = {}) {
     '/api/obs/virtual-camera': async input => ({ok:true,...await obs.run(input,true)}),
     '/api/live/connect': async input => { liveMemory.stop(); await services.connectLive(input.room); await liveMemory.remember(true); return {ok:true}; },
     '/api/live/disconnect': async () => { services.disconnectLive(); await liveMemory.remember(false); return {ok:true}; },
-    '/api/gifts/sync': input => services.syncGifts(input.room || ''),
+    '/api/gifts/sync': async input => { const platform=services.platform,result=await services.syncGifts(input.room || ''); giftSyncedAt[platform]=Date.now(); return result; },
     '/api/config/import': async input => { await services.importConfig(input); return {ok:true}; },
     '/api/events/clear': () => { services.events = []; return {ok:true}; }
   };
@@ -740,25 +741,39 @@ async function startServer(options = {}) {
   diagnostics?.log('info','server.listening',{origin});
   liveMemory.resume();
   await applyPublic();
-  // 每次打开控制台自动刷新一次礼物库，看看有没有新礼物（B站按上次连的直播间查）；有新的就在实时消息里说一声。
-  // B站礼物列表有 1～2 MB，网慢时会超时：失败了隔一会儿再试，最多再试 2 次；都不行就提示手动点刷新。
+  // 礼物库自动刷新：打开时刷一次（B站按上次连的直播间查；列表 1～2 MB 网慢会超时，失败隔一会儿再试 2 次）；一直开着不关，就每 6 小时在后台再刷一次
+  // （正在直播先不刷，下播后补上；电脑睡过头错过了也会补）；连上直播间时也刷一次（1 小时内刷过就跳过）。
   if(options.autoSyncGifts){
-    const retryMs=options.autoSyncRetryMs??60000;
-    const attempt=left=>{
-      if(closed)return;
+    const retryMs=options.autoSyncRetryMs??60000,everyMs=options.autoSyncEveryMs??6*3600e3,connectGapMs=options.autoSyncConnectGapMs??3600e3;
+    const onLive=()=>['connected','connecting','reconnecting'].includes(services.state.live.status);
+    const stale=gap=>Date.now()-(giftSyncedAt[services.platform]||0)>=gap;
+    let syncing=false,liveStatus=services.state.live.status;
+    const attempt=(why,left)=>{
+      if(closed||syncing)return;
+      syncing=true;
+      const platform=services.platform;
       let room='';
-      try{if(services.platform==='bilibili'&&services.state.config.room){roomId(services.state.config.room);room=services.state.config.room;}}catch{}
+      try{if(platform==='bilibili'){const r=String(services.state.live.roomId||services.state.config.room||'');if(r){roomId(r);room=r;}}}catch{}
       services.syncGifts(room).then(result=>{
+        syncing=false;giftSyncedAt[platform]=Date.now();
         const added=result?.added||[];
-        diagnostics?.log('info','gifts.auto_sync',{platform:services.platform,count:result?.count,added:added.length});
+        diagnostics?.log('info','gifts.auto_sync',{platform,why,count:result?.count,added:added.length});
         if(added.length)services.addEvent('gift-library','',`礼物库自动更新：新增 ${added.length} 种礼物（${added.slice(0,8).join('、')}${added.length>8?'等':''}）`);
       }).catch(error=>{
-        diagnostics?.log('warn','gifts.auto_sync_failed',{platform:services.platform,left,error});
-        if(left>0&&!closed){autoSyncTimer=setTimeout(()=>attempt(left-1),retryMs);autoSyncTimer.unref?.();}
-        else{services.state.gifts.error='打开时自动刷新礼物库没成功（网络慢），可以点刷新再试';services.publish();}
+        syncing=false;
+        diagnostics?.log('warn','gifts.auto_sync_failed',{platform,why,left,error});
+        if(left>0&&!closed){autoSyncTimer=setTimeout(()=>attempt(why,left-1),retryMs);autoSyncTimer.unref?.();}
+        else if(why==='open'){services.state.gifts.error='打开时自动刷新礼物库没成功（网络慢），可以点刷新再试';services.publish();}
       });
     };
-    attempt(2);
+    attempt('open',2);
+    giftSyncTicker=setInterval(()=>{if(!onLive()&&stale(everyMs))attempt('timer',0);},options.autoSyncCheckMs??10*60e3);
+    giftSyncTicker.unref?.();
+    services.on('state',state=>{
+      const now=state.live?.status;
+      if(now==='connected'&&liveStatus!=='connected'&&stale(connectGapMs))attempt('connect',0);
+      liveStatus=now;
+    });
   }
   diagnostics?.sample(()=>({platform:services.platform,liveStatus:services.state.live.status,douyin:services.platform==='douyin'?services.douyinStats:undefined,pendingGifts,clients:clients.size,customers:noodle.queue.length,objects:noodle.objects.length,people:overtime.state.people.length,mediaBatches:overtime.mediaQueue.length}));
   const keepAlive = setInterval(() => { for (const client of clients) write(client,': heartbeat\n\n'); }, 15000);
@@ -795,7 +810,7 @@ async function startServer(options = {}) {
     enqueue(() => overtime.checkpoint()).catch(error => services.addEvent('system', '', `加班机保存失败：${error.message}`)).finally(() => { checkpointPending = false; });
   }, 15000);
   const close = async () => {
-    closed=true;clearTimeout(autoSyncTimer);
+    closed=true;clearTimeout(autoSyncTimer);clearInterval(giftSyncTicker);
     for (const timer of [mowerWatchdog, battleWatchdog, lotteryTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
     await stopPublic();
     clearTimeout(pruneTimer); liveMemory.close(); services.close(); await snapshotSync; for(const record of snapshotRooms.values())await record.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;

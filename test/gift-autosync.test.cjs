@@ -70,3 +70,73 @@ test('自动刷新礼物库失败（网慢超时）会隔一会儿再试；一�
     assert.equal(configCalls, 3, '一共试 3 次');
   } finally { await app.close(); }
 });
+
+// B站礼物面板上的礼物可以中途再上新；记下每次查礼物列表时带的直播间。
+function growingBili() {
+  const list = [{ id: 1, name: '小花花', price: 100, coin_type: 'gold', img_basic: 'https://i0.hdslb.com/bfs/live/a.png' }];
+  const rooms = [];
+  const requestImpl = async url => {
+    const u = new URL(url);
+    if (u.pathname.endsWith('/giftConfig')) { rooms.push(u.searchParams.get('room_id') || ''); return { body: Buffer.from(JSON.stringify({ code: 0, data: { list } })), headers: {} }; }
+    throw new Error('网络不通');
+  };
+  return { list, rooms, requestImpl };
+}
+const giftEvents = async app => (await (await fetch(app.url + '/api/state')).json()).events.filter(e => e.type === 'gift-library').map(e => e.text);
+const setLive = (app, status, roomId = null) => { Object.assign(app.services.state.live, { status, roomId }); app.services.publish(); };
+
+test('控制台一直开着不关：隔一段时间在后台再刷一次礼物库，有新礼物照样提示', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'luobo-gift-auto-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const bili = growingBili();
+  const app = await startServer({ dataDir: dir, seedDir: dir, requestImpl: bili.requestImpl, autoSyncGifts: true, autoSyncEveryMs: 150, autoSyncCheckMs: 20 });
+  try {
+    await until(() => bili.rooms.length >= 1);
+    bili.list.push({ id: 3, name: '后上新的', price: 1000, coin_type: 'gold', img_basic: 'https://i0.hdslb.com/bfs/live/c.png' });
+    await until(async () => (await giftEvents(app)).includes('礼物库自动更新：新增 1 种礼物（后上新的）'));
+    assert.ok(bili.rooms.length >= 2);
+  } finally { await app.close(); }
+});
+
+test('正在直播时先不在后台刷礼物库，下播后补上', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'luobo-gift-auto-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const bili = growingBili();
+  const app = await startServer({ dataDir: dir, seedDir: dir, requestImpl: bili.requestImpl, autoSyncGifts: true, autoSyncEveryMs: 100, autoSyncCheckMs: 20 });
+  try {
+    await until(() => bili.rooms.length >= 1);
+    setLive(app, 'connected', 6); // 刚刷过（1 小时内），连上直播间这次就跳过
+    const before = bili.rooms.length;
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(bili.rooms.length, before, '直播中不刷');
+    setLive(app, 'disconnected');
+    await until(() => bili.rooms.length > before);
+  } finally { await app.close(); }
+});
+
+test('连上直播间时刷一次礼物库（按这个直播间查），1 小时内刷过就不重复刷', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'luobo-gift-auto-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const bili = growingBili();
+  let app = await startServer({ dataDir: dir, seedDir: dir, requestImpl: bili.requestImpl, autoSyncGifts: true, autoSyncConnectGapMs: 0 });
+  try {
+    await until(() => bili.rooms.length >= 1);
+    await new Promise(r => setTimeout(r, 50));
+    setLive(app, 'connected', 99);
+    await until(() => bili.rooms.includes('99'));
+    const after = bili.rooms.length;
+    setLive(app, 'connected', 99); // 还是连着的，没有重新连上，不再刷
+    await new Promise(r => setTimeout(r, 100));
+    assert.equal(bili.rooms.length, after);
+  } finally { await app.close(); }
+
+  bili.rooms.length = 0;
+  app = await startServer({ dataDir: dir, seedDir: dir, requestImpl: bili.requestImpl, autoSyncGifts: true });
+  try {
+    await until(() => bili.rooms.length >= 1);
+    await new Promise(r => setTimeout(r, 50));
+    setLive(app, 'connected', 99);
+    await new Promise(r => setTimeout(r, 200));
+    assert.deepEqual(bili.rooms, [''], '打开时刚刷过，连上直播间就跳过');
+  } finally { await app.close(); }
+});
