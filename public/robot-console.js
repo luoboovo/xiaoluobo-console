@@ -198,11 +198,11 @@ function saveVolume(item){
 $('#robot-entrance-mute').onclick=guard(async()=>{
   const muted=!robot.config.entrance.muted;
   await action({action:'entrance_volume',muted});
-  toast(muted?'进场视频已全部静音，再点一下恢复各自的音量':'已恢复，每个视频用自己的音量');
+  toast(muted?'已全部静音':'已恢复音量');
 });
 $('#robot-entrance-copy').onclick=async()=>{
-  const url=`${location.origin}/overtime/?media=1&capture=1`;
-  try{await navigator.clipboard.writeText(url);toast('素材地址已复制（进场视频在这里播），网页素材建议640 × 360');}
+  const url=`${location.origin}/entrance/`;
+  try{await navigator.clipboard.writeText(url);toast('专属进场视频画面地址已复制，直播软件使用 1280 × 720');}
   catch{$('#obs-url-value').value=url;$('#obs-url-dialog').showModal();$('#obs-url-value').select();}
 };
 function renderRecent(){
@@ -229,7 +229,7 @@ $('#robot-entrance-list').addEventListener('click',event=>{
   else if(button.hasAttribute('data-entrance-pick'))row.querySelector('[data-entrance-file]').click();
   else if(button.hasAttribute('data-entrance-test'))guard(async()=>{
     if(dirty)throw new Error('先点「保存机器人设置」，再试播');
-    await action({action:'entrance_test',uid:Number(item.uid)});toast('已在素材窗口 / OBS 素材源播放');
+    await action({action:'entrance_test',uid:Number(item.uid)});toast('已在专属进场视频画面播放');
   })();
 });
 $('#robot-entrance-list').addEventListener('change',guard(async event=>{

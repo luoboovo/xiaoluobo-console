@@ -26,16 +26,17 @@ const { FeatureSwitches } = require('./lib/feature-switches.cjs');
 const { LiveMemory } = require('./lib/live-memory.cjs');
 const { roomId } = require('./lib/protocol.cjs');
 const { PublicView } = require('./lib/public-view.cjs');
+const { EntrancePlayer } = require('./lib/entrance-player.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
-const CHANNELS = { bomb:new Set(['number-bomb']), roulette:new Set(['roulette']), dice:new Set(['dice']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']) };
+const CHANNELS = { bomb:new Set(['number-bomb']), roulette:new Set(['roulette']), dice:new Set(['dice']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance']) };
 const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics']);
 // High-frequency frames bypass the 100ms state coalescing.
-const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media']);
+const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance']);
 const accepts = (client, type, data) => client.channel ? CHANNELS[client.channel].has(type)&&(type!=='lottery'||client.lotteryGame===data.game) : !(client.consoleOnly && MOTION.has(type));
 const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000 };
 const CLIENT_EVENTS = ['runtime_error','promise_error','page_stall','resource_error','operation_error'];
-const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/'];
+const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/','/entrance/'];
 
 async function startServer(options = {}) {
   const diagnostics=options.diagnostics;
@@ -227,9 +228,11 @@ async function startServer(options = {}) {
   });
   robot.on('state',state=>{broadcast('robot',{...state,room:'main'});robotRooms.changed();});
   robotRooms.on('robot',(id,state)=>broadcast('robot',{...state,room:id}));
-  // 主直播间的专属进场视频：交给当前平台的加班机素材队列播（和礼物素材排队，加班机没开也播）。
-  robot.on('entrance',cue=>overtime.playEntrance(cue.media,cue.uid).catch(error=>{cue.fail(error);diagnostics?.log('warn','robot.entrance_failed',{error});}));
-  robot.on('entrance_volume',()=>overtime.refreshEntranceVolume());
+  // 主直播间的专属进场视频：在自己的画面（/entrance/）里排队播，不和加班机素材混；音量按机器人里每个视频单独设。
+  const entrance=new EntrancePlayer({mediaDir:()=>path.join(games[services.platform].dir,'overtime-media'),volumeOf:uid=>robot.entranceVolume(uid)});
+  entrance.on('cue',cue=>broadcast('entrance',cue));
+  robot.on('entrance',cue=>entrance.play(cue.media,cue.uid).catch(error=>{cue.fail(error);diagnostics?.log('warn','robot.entrance_failed',{error});}));
+  robot.on('entrance_volume',()=>entrance.refreshVolume());
   robotRooms.on('rooms',list=>broadcast('robot-rooms',list));
   // 弹幕姬的三个画面（控制台预览、「打开画面」的窗口、OBS 里的地址）共用服务器这一份消息：
   // 真实弹幕 + 「发几条试试」的演示消息，「清空」对所有画面一起生效，后打开的画面也补上同样的消息。
@@ -334,8 +337,6 @@ async function startServer(options = {}) {
     game.feeding.on('motion',current(motion=>broadcast('feeding-motion',motion)));
     game.feeding.on('physics',current(frame=>broadcast('feeding-physics',frame)));
     game.overtime.on('state',current(state=>broadcast('overtime',state)));
-    // 进场视频的音量（每个视频单独调、一键静音）在主直播间机器人的设置里。
-    game.overtime.entranceVolume=uid=>robot.entranceVolume(uid);
     game.overtime.on('media',current(cue=>{broadcast('overtime-media',cue);for(const listener of mediaListeners)listener(cue);}));
   }
   let origin, obs, hime, closed=false, autoSyncTimer, giftSyncTicker;
@@ -370,6 +371,7 @@ async function startServer(options = {}) {
       if(!LOTTERY_MODES.includes(key)){client.destroy();clients.delete(client);return;}
       client.lotteryGame=key;return send(client,'lottery',lottery[key].snapshot());
     }
+    if(client.channel==='entrance')return send(client,'entrance',entrance.snapshot());
     if(client.channel==='overtime')return send(client,'overtime',overlayOvertime(overtime.snapshot()));
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
@@ -406,7 +408,7 @@ async function startServer(options = {}) {
         if(input.platform===services.platform)return;
         services.disconnectLive(false);
         if(overtime.state.mode==='running')await overtime.action({action:'pause'});
-        overtime.stopMedia();
+        overtime.stopMedia();entrance.stop();
         if(noodle.mode==='running'){noodle.mode='paused';noodle.publish();}
         if(feeding.state.mode==='running')await feeding.action({action:'pause'});
         for(const target of Object.values(lottery))await target.deactivate();
@@ -816,7 +818,7 @@ async function startServer(options = {}) {
     closed=true;clearTimeout(autoSyncTimer);clearInterval(giftSyncTicker);
     for (const timer of [mowerWatchdog, battleWatchdog, lotteryTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
     await stopPublic();
-    clearTimeout(pruneTimer); liveMemory.close(); services.close(); await snapshotSync; for(const record of snapshotRooms.values())await record.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
+    clearTimeout(pruneTimer); entrance.stop(); liveMemory.close(); services.close(); await snapshotSync; for(const record of snapshotRooms.values())await record.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
     for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.roulette.close();await game.dice.close();await game.blackjack.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
     await services.flush();
     mediaListeners.clear();clearTimeout(broadcastTimer);clearTimeout(peopleTimer); pendingStates.clear(); pendingMessages.length = 0; avatars.clear();
@@ -824,7 +826,7 @@ async function startServer(options = {}) {
     const stopped = new Promise(resolve => server.close(resolve)); server.closeAllConnections(); await stopped;
     await images.close();
   };
-  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get roulette(){return roulette;},get dice(){return dice;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
+  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get roulette(){return roulette;},get dice(){return dice;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,entrance,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
 }
 
 if (require.main === module) {

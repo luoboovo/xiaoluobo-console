@@ -17,6 +17,7 @@ class LiveRobot extends BaseRobot {
   }
 }
 const { startServer } = require('../server.cjs');
+const WebSocket = require('ws');
 
 const tempDir = prefix => fs.mkdtemp(path.join(os.tmpdir(), prefix));
 const remove = dir => fs.rm(dir, { recursive: true, force: true });
@@ -79,7 +80,7 @@ test('专属进场视频：按 UID 认人（改了昵称也认得），机器人
   } finally { await robot.close(); await remove(dir); }
 });
 
-test('专属进场视频接口：上传视频、存进名单，名单里的人进主直播间就进素材队列（加班机没开也播）', async () => {
+test('专属进场视频接口：上传视频、存进名单，名单里的人进主直播间就在自己的画面（/entrance/）里播，不进加班机素材队列', async () => {
   const dir = await tempDir('luobo-entrance-server-');
   const runtime = await startServer({featuresOn:true, dataDir: dir, seedDir: dir });
   const post = async (url, body) => { const response = await fetch(runtime.url + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const json = await response.json(); if (!response.ok) throw new Error(json.error || response.status); return json; };
@@ -93,9 +94,15 @@ test('专属进场视频接口：上传视频、存进名单，名单里的人�
 
     runtime.services.addEvent('member', '大哥', '进入了直播间', { uid: 42 });
     await new Promise(resolve => setTimeout(resolve, 50));
-    const cue = runtime.overtime.snapshot().media_cue;
-    assert.ok(cue, '进场视频进了素材队列');
-    assert.equal(cue.asset, uploaded.asset); assert.equal(cue.always, true); assert.equal(cue.green_screen, false);
+    const cue = runtime.entrance.snapshot();
+    assert.ok(cue, '进场视频在专属画面播');
+    assert.equal(cue.asset, uploaded.asset); assert.equal(cue.kind, 'video'); assert.equal(cue.green_screen, false);
+    assert.equal(runtime.overtime.snapshot().media_cue, null, '不和加班机礼物素材混在一起');
+    const page = await fetch(runtime.url + '/entrance/');
+    assert.equal(page.status, 200); const html = await page.text();
+    assert.match(html, /\/entrance\/player\.js/);
+    assert.equal(html.replace(/<[^>]+>/g, '').replace(/\s+/g, '').replace('专属进场视频', ''), '', '画面上没有任何文字（只有标签页标题）');
+    for (const file of ['/entrance/player.js', '/entrance/player.css']) assert.equal((await fetch(runtime.url + file)).status, 200);
 
     await post('/api/robot/action', { action: 'configure', config: { entrance: { list: [{ uid: '43', media: { asset: 'b'.repeat(64) + '.mp4', name: '丢了.mp4', duration: 3 } }] } } });
     runtime.services.addEvent('member', '二哥', '进入了直播间', { uid: 43 });
@@ -148,7 +155,7 @@ test('进场视频音量：每个视频单独调（0～100），一键全部静�
   } finally { await robot.close(); await remove(dir); }
 });
 
-test('进场视频音量接口：OBS 素材源按这个视频的音量播（不跟加班机素材音量），调音量、一键静音时正在播的这条马上变', async () => {
+test('进场视频音量接口：专属画面按这个视频的音量播（不跟加班机素材音量），调音量、一键静音时正在播的这条马上变', async () => {
   const dir = await tempDir('luobo-entrance-volume-server-');
   const runtime = await startServer({featuresOn:true, dataDir: dir, seedDir: dir });
   const post = async (url, body) => { const response = await fetch(runtime.url + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const json = await response.json(); if (!response.ok) throw new Error(json.error || response.status); return json; };
@@ -160,27 +167,37 @@ test('进场视频音量接口：OBS 素材源按这个视频的音量播（不�
     await post('/api/overtime/action', { action: 'volume', volume: 90 });
     await post('/api/robot/action', { action: 'configure', config: { entrance: { enabled: true, list: [{ uid: '42', note: '大哥', media, volume: 40 }] } } });
     const pushed = [];
-    runtime.overtime.on('media', cue => pushed.push(cue));
+    runtime.entrance.on('cue', cue => pushed.push(cue));
 
     runtime.services.addEvent('member', '大哥', '进入了直播间', { uid: 42 });
     await wait();
-    const cue = runtime.overtime.snapshot().media_cue;
+    const cue = runtime.entrance.snapshot();
     assert.equal(cue.volume, 40, '用这个视频自己的音量'); assert.equal(pushed[0].volume, 40);
-    assert.equal(cue.entrance, undefined, '不把观众 UID 发到画面上');
+    assert.equal(cue.uid, undefined, '不把观众 UID 发到画面上');
 
     await post('/api/robot/action', { action: 'entrance_volume', uid: 42, volume: 70 });
-    assert.equal(runtime.overtime.snapshot().media_cue.volume, 70, '正在播的跟着变');
+    assert.equal(runtime.entrance.snapshot().volume, 70, '正在播的跟着变');
     assert.equal(pushed.at(-1).id, cue.id, '同一条素材，不重新播'); assert.equal(pushed.at(-1).volume, 70);
 
     await post('/api/robot/action', { action: 'entrance_volume', muted: true });
-    assert.equal(runtime.overtime.snapshot().media_cue.volume, 0, '一键静音');
+    assert.equal(runtime.entrance.snapshot().volume, 0, '一键静音');
     await post('/api/robot/action', { action: 'entrance_volume', muted: false });
-    assert.equal(runtime.overtime.snapshot().media_cue.volume, 70, '恢复原来的音量');
+    assert.equal(runtime.entrance.snapshot().volume, 70, '恢复原来的音量');
 
     await post('/api/overtime/action', { action: 'volume', volume: 20 });
-    assert.equal(runtime.overtime.snapshot().media_cue.volume, 70, '加班机素材音量管不到进场视频');
-    await post('/api/overtime/action', { action: 'preview_media', media });
-    assert.equal(runtime.overtime.snapshot().media_cue.volume, 20, '礼物素材 / 预览还是用加班机素材音量');
+    assert.equal(runtime.entrance.snapshot().volume, 70, '加班机素材音量管不到进场视频');
+
+    // 排队：同时进来两个人，一条播完再播下一条；画面通过 WebSocket 收到。
+    await post('/api/robot/action', { action: 'entrance_test', uid: 42 });
+    await wait();
+    assert.equal(runtime.entrance.queue.length, 1, '后来的排队，不叠在一起'); assert.equal(runtime.entrance.snapshot().id, cue.id);
+    const frames = [];
+    const socket = new WebSocket(runtime.url.replace('http', 'ws') + '/api/events/socket?entrance=1', { origin: runtime.url });
+    socket.on('message', message => frames.push(String(message)));
+    await new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); }); await wait();
+    assert.match(frames.join(''), /event: entrance/); assert.match(frames.join(''), new RegExp(cue.id), '新打开的画面接着播正在播的这条');
+    assert.doesNotMatch(frames.join(''), /event: overtime/, '画面只收进场视频');
+    socket.terminate();
   } finally { await runtime.close(); await remove(dir); }
 });
 
