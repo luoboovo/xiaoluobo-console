@@ -45,7 +45,7 @@ test('专属进场视频：按 UID 认人（改了昵称也认得），机器人
     await assert.rejects(bad([{ uid: '42' }]), /UID 42 还没选视频/);
     await assert.rejects(bad(Array.from({ length: 51 }, (_, i) => ({ uid: i + 1, media: video }))), /最多设 50 个人/);
     await robot.action({ action: 'configure', config: { enabled: false, entrance: { cooldown_minutes: 60, list: [{ uid: ' 42 ', note: '大哥', media: video }] } } });
-    assert.deepEqual(robot.snapshot().config.entrance.list, [{ uid: 42, note: '大哥', media: { ...video, kind: 'video' } }]);
+    assert.deepEqual(robot.snapshot().config.entrance.list, [{ uid: 42, note: '大哥', media: { ...video, kind: 'video' }, volume: 100 }], '没设音量默认 100%');
     assert.equal(normalizeConfig({}).entrance.enabled, false, '默认关着，在最上面的功能开关里打开');
 
     robot.receive({ type: 'member', user: '改了名的大哥', uid: 42 });
@@ -102,6 +102,85 @@ test('专属进场视频接口：上传视频、存进名单，名单里的人�
     await new Promise(resolve => setTimeout(resolve, 50));
     const failed = (await (await fetch(runtime.url + '/api/robot/state')).json()).log.find(e => e.kind === 'entrance' && e.status === 'failed');
     assert.match(failed.error, /找不到素材/, '视频文件丢了，发言记录里标出来');
+  } finally { await runtime.close(); await remove(dir); }
+});
+
+test('进场视频音量：每个视频单独调（0～100），一键全部静音再点恢复各自的音量；存盘，重启后还在；只调音量不用点保存', async () => {
+  const dir = await tempDir('luobo-entrance-volume-');
+  let robot = await new LiveRobot(dir, { services: services(), random: () => 0 }).init();
+  try {
+    const cues = [], changes = [];
+    robot.on('entrance', cue => cues.push(cue)); robot.on('entrance_volume', () => changes.push(robot.entranceVolume(42)));
+    const bad = volume => robot.action({ action: 'configure', config: { entrance: { list: [{ uid: 42, media: video, volume }] } } });
+    await assert.rejects(bad(101), /音量要 0～100/); await assert.rejects(bad(-1), /音量要 0～100/); await assert.rejects(bad(50.5), /音量要 0～100/); await assert.rejects(bad('80'), /音量要 0～100/);
+    await robot.action({ action: 'configure', config: { entrance: { cooldown_minutes: 0, list: [{ uid: 42, note: '大哥', media: video, volume: 80 }, { uid: 43, note: '二哥', media: video }] } } });
+    assert.deepEqual(robot.config.entrance.list.map(x => x.volume), [80, 100]);
+    assert.equal(robot.config.entrance.muted, false);
+
+    robot.receive({ type: 'member', user: '大哥', uid: 42 });
+    robot.receive({ type: 'member', user: '二哥', uid: 43 });
+    assert.deepEqual(cues.map(c => c.volume), [80, 100], '播的时候带上各自的音量');
+
+    const state = await robot.action({ action: 'entrance_volume', uid: 43, volume: 30 });
+    assert.deepEqual(state.config.entrance.list.map(x => x.volume), [80, 30]);
+    assert.equal(robot.entranceVolume(43), 30);
+    await assert.rejects(robot.action({ action: 'entrance_volume', uid: 99, volume: 30 }), /名单里没有这个 UID/);
+    await assert.rejects(robot.action({ action: 'entrance_volume', uid: 42, volume: 200 }), /音量要 0～100/);
+    await assert.rejects(robot.action({ action: 'entrance_volume', muted: 'yes' }), /静音设置无效/);
+
+    await robot.action({ action: 'entrance_volume', muted: true });
+    assert.equal(robot.entranceVolume(42), 0); assert.equal(robot.entranceVolume(43), 0, '全部静音');
+    assert.deepEqual(robot.config.entrance.list.map(x => x.volume), [80, 30], '各自的音量留着');
+    robot.receive({ type: 'member', user: '大哥', uid: 42 });
+    assert.equal(cues.at(-1).volume, 0);
+    // 静音时也能调音量；保存别的设置（页面不带 muted）不会把静音冲掉。
+    await robot.action({ action: 'entrance_volume', uid: 42, volume: 60 });
+    await robot.action({ action: 'configure', config: { entrance: { cooldown_minutes: 5, list: robot.config.entrance.list.map(x => ({ ...x })) } } });
+    assert.equal(robot.config.entrance.muted, true);
+    await robot.close();
+
+    robot = await new LiveRobot(dir, { services: services(), random: () => 0 }).init();
+    assert.equal(robot.config.entrance.muted, true, '重启后还是静音');
+    assert.deepEqual(robot.config.entrance.list.map(x => x.volume), [60, 30], '重启后音量还在');
+    await robot.action({ action: 'entrance_volume', muted: false });
+    assert.equal(robot.entranceVolume(42), 60); assert.equal(robot.entranceVolume(43), 30, '取消静音恢复各自原来的音量');
+    assert.ok(changes.length >= 4, '每次调都通知正在播的画面');
+  } finally { await robot.close(); await remove(dir); }
+});
+
+test('进场视频音量接口：OBS 素材源按这个视频的音量播（不跟加班机素材音量），调音量、一键静音时正在播的这条马上变', async () => {
+  const dir = await tempDir('luobo-entrance-volume-server-');
+  const runtime = await startServer({featuresOn:true, dataDir: dir, seedDir: dir });
+  const post = async (url, body) => { const response = await fetch(runtime.url + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const json = await response.json(); if (!response.ok) throw new Error(json.error || response.status); return json; };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 50));
+  try {
+    const bytes = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(200)]);
+    const uploaded = await (await fetch(runtime.url + '/api/overtime/media?name=' + encodeURIComponent('大哥进场.mp4'), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes })).json();
+    const media = { asset: uploaded.asset, name: uploaded.name, kind: 'video', duration: 6, green_screen: false };
+    await post('/api/overtime/action', { action: 'volume', volume: 90 });
+    await post('/api/robot/action', { action: 'configure', config: { entrance: { enabled: true, list: [{ uid: '42', note: '大哥', media, volume: 40 }] } } });
+    const pushed = [];
+    runtime.overtime.on('media', cue => pushed.push(cue));
+
+    runtime.services.addEvent('member', '大哥', '进入了直播间', { uid: 42 });
+    await wait();
+    const cue = runtime.overtime.snapshot().media_cue;
+    assert.equal(cue.volume, 40, '用这个视频自己的音量'); assert.equal(pushed[0].volume, 40);
+    assert.equal(cue.entrance, undefined, '不把观众 UID 发到画面上');
+
+    await post('/api/robot/action', { action: 'entrance_volume', uid: 42, volume: 70 });
+    assert.equal(runtime.overtime.snapshot().media_cue.volume, 70, '正在播的跟着变');
+    assert.equal(pushed.at(-1).id, cue.id, '同一条素材，不重新播'); assert.equal(pushed.at(-1).volume, 70);
+
+    await post('/api/robot/action', { action: 'entrance_volume', muted: true });
+    assert.equal(runtime.overtime.snapshot().media_cue.volume, 0, '一键静音');
+    await post('/api/robot/action', { action: 'entrance_volume', muted: false });
+    assert.equal(runtime.overtime.snapshot().media_cue.volume, 70, '恢复原来的音量');
+
+    await post('/api/overtime/action', { action: 'volume', volume: 20 });
+    assert.equal(runtime.overtime.snapshot().media_cue.volume, 70, '加班机素材音量管不到进场视频');
+    await post('/api/overtime/action', { action: 'preview_media', media });
+    assert.equal(runtime.overtime.snapshot().media_cue.volume, 20, '礼物素材 / 预览还是用加班机素材音量');
   } finally { await runtime.close(); await remove(dir); }
 });
 

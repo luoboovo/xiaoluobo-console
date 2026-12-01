@@ -19,7 +19,8 @@
     latestCue = cue;
     if(!visible) {stop();lastId=null;return;}
     if(!cue) {stop();return;}
-    if(lastId === cue.id) return;
+    // 同一条素材再推过来：只跟着改音量（进场视频调音量、一键静音时实时生效）。
+    if(lastId === cue.id) {if(active?.id === cue.id) setVolume(cue.volume ?? 100); return;}
     stop(); if(cue.ends_at <= Date.now()) return;
     active = cue; lastId = cue.id; error.hidden = true; clearTimeout(hideError); stage.hidden = false; document.body.classList.add('media-playing');
     picture.hidden = cue.kind !== 'image'; video.hidden = cue.kind !== 'video' || cue.green_screen; canvas.hidden = cue.kind !== 'video' || !cue.green_screen;

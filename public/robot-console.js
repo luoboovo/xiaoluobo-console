@@ -20,7 +20,7 @@ function readForm(){
     const [head,tail]=key.split('.');
     if(tail)(config[head]??={})[tail]=value;else config[head]=value;
   }
-  config.entrance.list=entranceDraft.map(x=>({uid:String(x.uid??'').trim(),note:String(x.note||'').trim(),media:x.media}));
+  config.entrance.list=entranceDraft.map(x=>({uid:String(x.uid??'').trim(),note:String(x.note||'').trim(),media:x.media,volume:x.volume??100}));
   config.gift.tiers=tiersDraft.map(t=>({min:Number(t.min),max:t.max===null||t.max===undefined||String(t.max).trim()===''?null:Number(t.max),lines:t.lines,use_ai:!!t.use_ai,ai_style:String(t.ai_style||'').trim()}));
   return config;
 }
@@ -46,8 +46,9 @@ function render(next){
     setModelOptions(modelList,robot.config.ai.model);
     for(const key of FIELDS){const el=form.elements[key],value=get(robot.config,key);if(el.type==='checkbox')el.checked=!!value;else el.value=value??'';}
     tiersDraft=structuredClone(robot.config.gift.tiers);renderTiers();
-    entranceDraft=structuredClone(robot.config.entrance.list);renderEntrance();
+    syncEntrance();
   }
+  renderEntranceMute();
   renderProvider();
   const nextLog=JSON.stringify(robot.log);
   if(nextLog!==logStamp){
@@ -160,10 +161,50 @@ function renderEntrance(){
     return `<div class="robot-tier robot-entrance" data-entrance="${i}">
       <div class="robot-entrance-head"><input data-entrance-field="uid" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="UID" value="${escapeHtml(String(item.uid??''))}" aria-label="观众 UID"><input data-entrance-field="note" maxlength="30" autocomplete="off" placeholder="备注，比如：大哥" value="${escapeHtml(item.note||'')}" aria-label="备注"><button type="button" class="text-button" data-entrance-delete>删除</button></div>
       <div class="robot-entrance-media"><button type="button" class="text-button" data-entrance-pick>${m?'换一个':'选视频/图片'}</button><span title="${escapeHtml(m?.name||'')}">${escapeHtml(m?.name||'还没选')}</span>${extra}${m?'<button type="button" class="text-button" data-entrance-test>试播</button>':''}<input type="file" data-entrance-file accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm" hidden></div>
+      ${m?.kind==='video'?`<div class="robot-entrance-volume"><span>音量</span><input type="range" data-entrance-field="volume" min="0" max="100" step="1" value="${item.volume??100}" aria-label="这个视频的音量"><output>${item.volume??100}%</output></div>`:''}
     </div>`;
   }).join(''):'<p class="lottery-help robot-entrance-empty">还没有人。点「加一个人」，或从下面最近进场的观众里选。</p>';
   $('#robot-entrance-add').disabled=entranceDraft.length>=50;
 }
+// 服务器上的名单变了：只是音量变了（拖滑块自动保存回来的）就原地改数字，不重画，正在拖的滑块不会断；别的变了才整个重画。
+const entranceShape=list=>JSON.stringify(list.map(({volume,...x})=>({...x,uid:String(x.uid??'').trim()})));
+function syncEntrance(){
+  const list=robot.config.entrance.list;
+  if(entranceShape(list)!==entranceShape(entranceDraft)){entranceDraft=structuredClone(list);renderEntrance();return;}
+  list.forEach((x,i)=>{
+    const slider=document.querySelector(`[data-entrance="${i}"] [data-entrance-field=volume]`);
+    if(slider===document.activeElement&&volumeTimers.has(x.uid))return;
+    entranceDraft[i].volume=x.volume;
+    if(slider){slider.value=x.volume;slider.nextElementSibling.textContent=`${x.volume}%`;}
+  });
+}
+function renderEntranceMute(){
+  const muted=!!robot.config.entrance.muted,button=$('#robot-entrance-mute');
+  button.textContent=muted?'已全部静音 · 点一下恢复':'一键全部静音';button.classList.toggle('on',muted);button.setAttribute('aria-pressed',String(muted));
+  $('#robot-entrance-list').classList.toggle('all-muted',muted);
+}
+// 调音量：松手前也边拖边存（停 0.2 秒存一次），OBS 里正在播的进场视频马上跟着变。还没保存过的人先记在草稿里，随「保存机器人设置」一起存。
+const volumeTimers=new Map();
+function saveVolume(item){
+  const uid=Number(item.uid),saved=robot.config.entrance.list.some(x=>x.uid===uid);
+  if(!saved){dirty=true;note();return;}
+  clearTimeout(volumeTimers.get(uid));
+  volumeTimers.set(uid,setTimeout(async()=>{
+    const volume=item.volume;
+    try{const result=await robotApi({action:'entrance_volume',uid,volume});if(item.volume===volume){volumeTimers.delete(uid);if(result.state)render(result.state);}}
+    catch(error){volumeTimers.delete(uid);toast(error.message,true);}
+  },200));
+}
+$('#robot-entrance-mute').onclick=guard(async()=>{
+  const muted=!robot.config.entrance.muted;
+  await action({action:'entrance_volume',muted});
+  toast(muted?'进场视频已全部静音，再点一下恢复各自的音量':'已恢复，每个视频用自己的音量');
+});
+$('#robot-entrance-copy').onclick=async()=>{
+  const url=`${location.origin}/overtime/?media=1&capture=1`;
+  try{await navigator.clipboard.writeText(url);toast('素材地址已复制（进场视频在这里播），网页素材建议640 × 360');}
+  catch{$('#obs-url-value').value=url;$('#obs-url-dialog').showModal();$('#obs-url-value').select();}
+};
 function renderRecent(){
   const can=robot.can_entrance!==false;
   $('#robot-entrance-body').hidden=!can;$('#robot-entrance-off').hidden=can;
@@ -174,6 +215,8 @@ function renderRecent(){
 function entranceRow(event){const row=event.target.closest('[data-entrance]');return row?[row,entranceDraft[Number(row.dataset.entrance)]]:[];}
 $('#robot-entrance-list').addEventListener('input',event=>{
   const field=event.target.dataset.entranceField,[,item]=entranceRow(event);if(!field||!item)return;
+  // 音量单独自动保存，不算「设置还没保存」。
+  if(field==='volume'){event.stopPropagation();item.volume=Number(event.target.value);event.target.nextElementSibling.textContent=`${item.volume}%`;saveVolume(item);return;}
   if(field==='green_screen')item.media.green_screen=event.target.checked;
   else if(field==='seconds')item.media.duration=Number(event.target.value);
   else item[field]=event.target.value;

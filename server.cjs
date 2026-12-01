@@ -228,7 +228,8 @@ async function startServer(options = {}) {
   robot.on('state',state=>{broadcast('robot',{...state,room:'main'});robotRooms.changed();});
   robotRooms.on('robot',(id,state)=>broadcast('robot',{...state,room:id}));
   // 主直播间的专属进场视频：交给当前平台的加班机素材队列播（和礼物素材排队，加班机没开也播）。
-  robot.on('entrance',cue=>overtime.playEntrance(cue.media).catch(error=>{cue.fail(error);diagnostics?.log('warn','robot.entrance_failed',{error});}));
+  robot.on('entrance',cue=>overtime.playEntrance(cue.media,cue.uid).catch(error=>{cue.fail(error);diagnostics?.log('warn','robot.entrance_failed',{error});}));
+  robot.on('entrance_volume',()=>overtime.refreshEntranceVolume());
   robotRooms.on('rooms',list=>broadcast('robot-rooms',list));
   // 弹幕姬的三个画面（控制台预览、「打开画面」的窗口、OBS 里的地址）共用服务器这一份消息：
   // 真实弹幕 + 「发几条试试」的演示消息，「清空」对所有画面一起生效，后打开的画面也补上同样的消息。
@@ -333,6 +334,8 @@ async function startServer(options = {}) {
     game.feeding.on('motion',current(motion=>broadcast('feeding-motion',motion)));
     game.feeding.on('physics',current(frame=>broadcast('feeding-physics',frame)));
     game.overtime.on('state',current(state=>broadcast('overtime',state)));
+    // 进场视频的音量（每个视频单独调、一键静音）在主直播间机器人的设置里。
+    game.overtime.entranceVolume=uid=>robot.entranceVolume(uid);
     game.overtime.on('media',current(cue=>{broadcast('overtime-media',cue);for(const listener of mediaListeners)listener(cue);}));
   }
   let origin, obs, hime, closed=false, autoSyncTimer, giftSyncTicker;

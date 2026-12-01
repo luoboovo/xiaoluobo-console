@@ -93,7 +93,7 @@
   }
   function render(next) {
     if (mediaOnly) {
-      window.dispatchEvent(new CustomEvent('overtime-volume',{detail:next.config.media_volume ?? 100}));
+      window.dispatchEvent(new CustomEvent('overtime-volume',{detail:next.media_cue?.volume ?? next.config.media_volume ?? 100}));
       window.dispatchEvent(new CustomEvent('overtime-media',{detail:next.media_cue || null}));
       return;
     }

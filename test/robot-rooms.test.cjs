@@ -155,5 +155,15 @@ test('多直播间接口：加直播间、按直播间读写机器人设置、�
     const extraState = await (await fetch(runtime.url + '/api/robot/state?room=room-321')).json();
     assert.equal(extraState.config.ai.persona, '副直播间人设'); assert.equal(extraState.live.status, 'connected');
     await assert.rejects(post('/api/robot/action', { room: 'room-999', action: 'clear_log' }), /没有这个直播间/);
+
+    // 进场视频的音量和静音每个直播间分开存。
+    const video = { asset: 'a'.repeat(64) + '.mp4', name: '进场.mp4', duration: 5 };
+    for (const room of ['main', 'room-321']) await post('/api/robot/action', { room, action: 'configure', config: { entrance: { list: [{ uid: 42, media: video, volume: 50 }] } } });
+    await post('/api/robot/action', { room: 'room-321', action: 'entrance_volume', uid: 42, volume: 10 });
+    await post('/api/robot/action', { room: 'room-321', action: 'entrance_volume', muted: true });
+    const mainEntrance = (await (await fetch(runtime.url + '/api/robot/state')).json()).config.entrance;
+    assert.equal(mainEntrance.list[0].volume, 50); assert.equal(mainEntrance.muted, false, '主直播间不受影响');
+    const stored = JSON.parse(await fs.readFile(path.join(dir, 'robot-rooms', 'room-321', 'robot.json'), 'utf8')).entrance;
+    assert.equal(stored.list[0].volume, 10); assert.equal(stored.muted, true, '存在这个直播间自己的设置里');
   } finally { await runtime.close(); await remove(dir); }
 });
