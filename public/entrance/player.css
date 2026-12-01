@@ -1,4 +1,10 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 .stage img,.stage video,.stage canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border:0;background:transparent;pointer-events:none}
+.loading{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);min-width:280px;max-width:80%;padding:14px 20px;border-radius:14px;background:rgba(20,16,12,.72);color:#fff;font:600 18px/1.4 "Microsoft YaHei","PingFang SC",sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.loading-track{height:8px;margin:10px 0 6px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}
+.loading-bar{width:0;height:100%;border-radius:4px;background:#ffb347;transition:width .3s}
+.loading-detail{font-size:14px;font-weight:400;opacity:.85}
+/* 正在播进场视频时不盖住画面 */
+.stage:not([hidden])~.loading{display:none}
 [hidden]{display:none!important}

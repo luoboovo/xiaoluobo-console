@@ -101,7 +101,10 @@ test('专属进场视频接口：上传视频、存进名单，名单里的人�
     const page = await fetch(runtime.url + '/entrance/');
     assert.equal(page.status, 200); const html = await page.text();
     assert.match(html, /\/entrance\/player\.js/);
-    assert.equal(html.replace(/<[^>]+>/g, '').replace(/\s+/g, '').replace('专属进场视频', ''), '', '画面上没有任何文字（只有标签页标题）');
+    // 只有第一次下载时显示的加载进度（默认藏着），下完就没有任何文字。
+    assert.match(html, /<div id="loading" class="loading" hidden>/);
+    const visible = html.replace(/<div id="loading"[\s\S]*?<\/body>/, '');
+    assert.equal(visible.replace(/<[^>]+>/g, '').replace(/\s+/g, '').replace('专属进场视频', ''), '', '画面上没有任何文字（只有标签页标题）');
     for (const file of ['/entrance/player.js', '/entrance/player.css']) assert.equal((await fetch(runtime.url + file)).status, 200);
 
     await post('/api/robot/action', { action: 'configure', config: { entrance: { list: [{ uid: '43', media: { asset: 'b'.repeat(64) + '.mp4', name: '丢了.mp4', duration: 3 } }] } } });
@@ -197,6 +200,21 @@ test('进场视频音量接口：专属画面按这个视频的音量播（不�
     await new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); }); await wait();
     assert.match(frames.join(''), /event: entrance/); assert.match(frames.join(''), new RegExp(cue.id), '新打开的画面接着播正在播的这条');
     assert.doesNotMatch(frames.join(''), /event: overtime/, '画面只收进场视频');
+    // 一打开就拿到要提前下载的视频清单（带大小，好显示进度）。
+    const assets = () => frames.join('').split('\n\n').filter(frame => frame.startsWith('event: entrance-assets')).map(frame => JSON.parse(frame.match(/^data: (.+)$/m)[1]));
+    assert.deepEqual(assets().at(-1), [{ asset: uploaded.asset, bytes: bytes.length }]);
+    // 名单变了马上推新清单：同一个视频只下一次，图片不用提前下。
+    const other = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(500)]);
+    const second = await (await fetch(runtime.url + '/api/overtime/media?name=' + encodeURIComponent('二哥进场.mp4'), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: other })).json();
+    const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(100)]);
+    const picture = await (await fetch(runtime.url + '/api/overtime/media?name=' + encodeURIComponent('三哥.png'), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: png })).json();
+    await post('/api/robot/action', { action: 'configure', config: { entrance: { list: [
+      { uid: '42', media, volume: 40 }, { uid: '43', media: { ...media, asset: second.asset, name: second.name } }, { uid: '44', media }, { uid: '45', media: { asset: picture.asset, name: picture.name, kind: 'image', duration: 3 } }] } } });
+    await wait();
+    assert.deepEqual(assets().at(-1), [{ asset: uploaded.asset, bytes: bytes.length }, { asset: second.asset, bytes: other.length }]);
+    // 下载用的地址也能分段取（边下边播）。
+    const range = await fetch(runtime.url + '/api/overtime/media/' + second.asset, { headers: { Range: 'bytes=0-9' } });
+    assert.equal(range.status, 206); assert.equal((await range.arrayBuffer()).byteLength, 10);
     socket.terminate();
   } finally { await runtime.close(); await remove(dir); }
 });

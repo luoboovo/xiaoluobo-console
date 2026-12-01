@@ -29,10 +29,10 @@ const { PublicView } = require('./lib/public-view.cjs');
 const { EntrancePlayer } = require('./lib/entrance-player.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
-const CHANNELS = { bomb:new Set(['number-bomb']), roulette:new Set(['roulette']), dice:new Set(['dice']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance']) };
+const CHANNELS = { bomb:new Set(['number-bomb']), roulette:new Set(['roulette']), dice:new Set(['dice']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']) };
 const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics']);
 // High-frequency frames bypass the 100ms state coalescing.
-const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance']);
+const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance','entrance-assets']);
 const accepts = (client, type, data) => client.channel ? CHANNELS[client.channel].has(type)&&(type!=='lottery'||client.lotteryGame===data.game) : !(client.consoleOnly && MOTION.has(type));
 const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000 };
 const CLIENT_EVENTS = ['runtime_error','promise_error','page_stall','resource_error','operation_error'];
@@ -229,10 +229,12 @@ async function startServer(options = {}) {
   robot.on('state',state=>{broadcast('robot',{...state,room:'main'});robotRooms.changed();});
   robotRooms.on('robot',(id,state)=>broadcast('robot',{...state,room:id}));
   // 主直播间的专属进场视频：在自己的画面（/entrance/）里排队播，不和加班机素材混；音量按机器人里每个视频单独设。
-  const entrance=new EntrancePlayer({mediaDir:()=>path.join(games[services.platform].dir,'overtime-media'),volumeOf:uid=>robot.entranceVolume(uid)});
+  const entrance=new EntrancePlayer({mediaDir:()=>path.join(games[services.platform].dir,'overtime-media'),volumeOf:uid=>robot.entranceVolume(uid),mediaList:()=>robot.config.entrance.list.map(item=>item.media)});
   entrance.on('cue',cue=>broadcast('entrance',cue));
+  // 名单里的视频清单：画面拿到后在后台提前下载、存在播放那台电脑上（外网带宽小也只下一次）。
+  const pushEntranceAssets=()=>entrance.assets().then(list=>broadcast('entrance-assets',list)).catch(error=>diagnostics?.log('warn','entrance.assets_failed',{error}));
   robot.on('entrance',cue=>entrance.play(cue.media,cue.uid).catch(error=>{cue.fail(error);diagnostics?.log('warn','robot.entrance_failed',{error});}));
-  robot.on('entrance_volume',()=>entrance.refreshVolume());
+  robot.on('entrance_volume',()=>{entrance.refreshVolume();pushEntranceAssets();});
   robotRooms.on('rooms',list=>broadcast('robot-rooms',list));
   // 弹幕姬的三个画面（控制台预览、「打开画面」的窗口、OBS 里的地址）共用服务器这一份消息：
   // 真实弹幕 + 「发几条试试」的演示消息，「清空」对所有画面一起生效，后打开的画面也补上同样的消息。
@@ -371,7 +373,7 @@ async function startServer(options = {}) {
       if(!LOTTERY_MODES.includes(key)){client.destroy();clients.delete(client);return;}
       client.lotteryGame=key;return send(client,'lottery',lottery[key].snapshot());
     }
-    if(client.channel==='entrance')return send(client,'entrance',entrance.snapshot());
+    if(client.channel==='entrance'){send(client,'entrance',entrance.snapshot());entrance.assets().then(list=>{if(!client.destroyed)send(client,'entrance-assets',list);}).catch(()=>{});return;}
     if(client.channel==='overtime')return send(client,'overtime',overlayOvertime(overtime.snapshot()));
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
@@ -421,7 +423,7 @@ async function startServer(options = {}) {
         await services.selectPlatform(input.platform);
         ({noodle,overtime,feeding,lottery,numberBomb,roulette,dice,blackjack,mower,battle,danmaku}=games[input.platform]);
         pendingStates.clear();pendingMessages.length=0;avatars.clear();peopleSent=null;
-        broadcast('state',services.state);broadcast('noodle',noodle.snapshot());broadcast('overtime',overtime.snapshot());broadcast('overtime-media',null);
+        broadcast('state',services.state);broadcast('noodle',noodle.snapshot());broadcast('overtime',overtime.snapshot());broadcast('overtime-media',null);pushEntranceAssets();
         broadcast('feeding',feeding.snapshot());
         broadcast('number-bomb',numberBomb.snapshot());
         broadcast('roulette',roulette.snapshot());
