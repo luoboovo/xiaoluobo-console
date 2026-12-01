@@ -383,7 +383,7 @@ async function startServer(options = {}) {
 
   // POST handlers receive the parsed JSON body; `scoped` rejects work queued before a platform switch.
   const postRoutes = {
-    '/api/public-view': async input => {await publicView.update({enabled:input.enabled,port:input.port,resetToken:input.resetToken===true});await applyPublic();return publicState();},
+    '/api/public-view': async input => {await publicView.update({enabled:input.enabled,port:input.port,external:input.external,resetToken:input.resetToken===true});await applyPublic();return publicState();},
     '/api/diagnostics/client': input => {
       if(!diagnostics)return {ok:true};
       if(!Array.isArray(input.entries)||input.entries.length>10||input.entries.some(entry=>!entry||!CLIENT_EVENTS.includes(entry.event)||!CLIENT_PAGES.includes(entry.page)||typeof entry.message!=='string'||entry.message.length>2000||entry.stack!==undefined&&(typeof entry.stack!=='string'||entry.stack.length>6000)))throw new Error('诊断记录格式无效');

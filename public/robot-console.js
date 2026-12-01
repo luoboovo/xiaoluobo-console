@@ -205,6 +205,18 @@ $('#robot-entrance-copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);toast('专属进场视频画面地址已复制，直播软件使用 1280 × 720');}
   catch{$('#obs-url-value').value=url;$('#obs-url-dialog').showModal();$('#obs-url-value').select();}
 };
+// 外网地址走「公网只读访问」端口：本机 3181 只认本机，穿透出去也收不到推送，视频播不了。
+$('#robot-entrance-copy-public').onclick=async()=>{
+  let info;
+  try{info=await api('/api/public-view');}catch(error){return toast(error.message,true);}
+  if(!info.enabled)return toast('先在右上角「配置 → 公网只读访问」勾上开启并保存，内网穿透转发它的端口（默认 3190）',true);
+  if(!info.running)return toast(`公网只读访问没开起来：${info.error||'未知错误'}`,true);
+  if(!info.links.length)return toast('没找到可用地址，请在「配置 → 公网只读访问」填上外网地址',true);
+  const url=new URL(info.links[0]);url.pathname='/entrance/';
+  const text=url.href,tip=info.external?'外网进场视频地址已复制，直播软件使用 1280 × 720':'还没填外网地址，先复制了局域网地址；在「配置 → 公网只读访问」填上内网穿透的地址后，这里就复制外网地址';
+  try{await navigator.clipboard.writeText(text);toast(tip,!info.external);}
+  catch{$('#obs-url-value').value=text;$('#obs-url-dialog').showModal();$('#obs-url-value').select();}
+};
 function renderRecent(){
   const can=robot.can_entrance!==false;
   $('#robot-entrance-body').hidden=!can;$('#robot-entrance-off').hidden=can;

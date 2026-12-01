@@ -56,3 +56,39 @@ test('公网只读访问：默认关闭，开启后凭访问码只读，写操�
     await assert.rejects(fetch(base + '/api/gifts'));
   } finally { await runtime.close(); await fs.rm(dir, { recursive: true, force: true }); }
 });
+
+test('公网只读访问：填外网地址后链接用它，外网打开专属进场视频画面能收到推送', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-public-ext-'));
+  const runtime = await startServer({ featuresOn: true, dataDir: dir, seedDir: dir });
+  try {
+    const port = await freePort();
+    const post = body => fetch(runtime.url + '/api/public-view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const bad = await post({ external: 'ftp://abc.example.com' });
+    assert.equal(bad.status, 400); assert.match((await bad.json()).error, /外网地址格式不对/);
+    const info = await (await post({ enabled: true, port, external: ' abc.example.com:12345/xx ' })).json();
+    assert.equal(info.external, 'http://abc.example.com:12345');
+    const token = JSON.parse(await fs.readFile(path.join(dir, 'public-view.json'), 'utf8')).token;
+    assert.equal(info.links[0], `http://abc.example.com:12345/?key=${token}`);
+    // 重启后外网地址还在。
+    await runtime.close();
+    const again = await startServer({ featuresOn: true, dataDir: dir, seedDir: dir });
+    try {
+      const kept = await (await fetch(again.url + '/api/public-view')).json();
+      assert.equal(kept.external, 'http://abc.example.com:12345'); assert.equal(kept.running, true);
+      // 内网穿透转发过来：Host 和 Origin 都是外网域名。
+      const host = 'abc.example.com:12345', base = `http://127.0.0.1:${port}`;
+      const first = await fetch(`${base}/entrance/?key=${token}`, { redirect: 'manual', headers: { Host: host } });
+      assert.equal(first.status, 302);
+      const headers = { Host: host, Cookie: first.headers.get('set-cookie').split(';')[0] };
+      assert.equal((await fetch(base + '/entrance/', { headers })).status, 200);
+      assert.equal((await fetch(base + '/entrance/player.js', { headers })).status, 200);
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/api/events/socket?entrance=1`, { headers, origin: 'http://' + host });
+      const frame = await new Promise((resolve, reject) => { ws.once('message', m => resolve(String(m))); ws.once('error', reject); });
+      ws.terminate();
+      assert.match(frame, /^event: entrance/);
+      // 清空外网地址就只剩局域网地址。
+      const cleared = await (await fetch(again.url + '/api/public-view', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ external: '' }) })).json();
+      assert.equal(cleared.external, ''); assert.ok(cleared.links.every(link => !link.includes('abc.example.com')));
+    } finally { await again.close(); }
+  } finally { await runtime.close().catch(() => {}); await fs.rm(dir, { recursive: true, force: true }); }
+});

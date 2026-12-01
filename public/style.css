@@ -34,7 +34,8 @@ body.dark .feature-switch{background:#4a5560}
 /* 公网只读访问 */
 .public-view-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
 .public-view-row label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.public-view-port{width:6em;padding:4px 6px;border:1px solid #d0d5dd;border-radius:8px;font:inherit}
+.public-view-port,.public-view-external{width:6em;padding:4px 6px;border:1px solid #d0d5dd;border-radius:8px;font:inherit}
+.public-view-external{width:16em;max-width:100%}
 #public-view-links code{word-break:break-all;user-select:all}
 @media(max-width:420px){.nav-group-toggle>svg:first-child,.nav>.nav-item>svg{display:none}}
 /* 开机启动 */
