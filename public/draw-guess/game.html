@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>你画我猜 · 小萝卜</title><link rel="stylesheet" href="/draw-guess/game.css"><script src="/events.js"></script><script src="/diagnostics.js"></script><script src="/draw-guess/ink.js"></script><script src="/draw-guess/game.js" defer></script></head>
+<body><main id="stage" aria-label="你画我猜">
+  <header class="bar">
+    <div class="brand"><span class="logo" aria-hidden="true">🎨</span><div><b>你画我猜</b><small id="round-text">报名中</small></div></div>
+    <div id="hint" class="hint" aria-live="polite"></div>
+    <div id="clock" class="clock" hidden><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" class="track"/><circle cx="30" cy="30" r="26" class="fill" id="clock-fill"/></svg><span id="clock-text"></span></div>
+  </header>
+  <aside class="players" aria-label="玩家"><ol id="players"></ol><p id="players-empty" class="empty">还没有人报名</p></aside>
+  <section class="board" aria-label="画板">
+    <canvas id="board"></canvas>
+    <div id="cover" class="cover" hidden></div>
+  </section>
+  <aside class="feed-panel" aria-label="猜词动态"><h2>猜词动态</h2><ol id="feed"></ol></aside>
+  <footer id="drawer-line" class="drawer-line"></footer>
+</main><div id="connection" role="status">连接中…</div></body></html>

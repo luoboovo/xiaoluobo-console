@@ -88,6 +88,7 @@ const LAZY_VIEWS = {
   feeding: { scripts: ['/feeding/shared.js'], modules: ['/feeding-console.js'] },
   lottery: { modules: ['/lottery-console.js'] },
   'number-bomb': { modules: ['/number-bomb-console.js'] },
+  'draw-guess': { modules: ['/draw-guess-console.js'] },
   roulette: { modules: ['/roulette-console.js'] },
   dice: { modules: ['/dice-console.js'] },
   blackjack: { modules: ['/blackjack-console.js'] },
@@ -116,7 +117,7 @@ function loadView(view) {
 }
 // 离开的页面马上卸载预览；要打开的页面等它的脚本加载好再开预览（抽奖的预览地址由它的脚本决定）。
 function syncPreviewFrames(view, open = true) {
-  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['roulette-frame','roulette'],['dice-frame','dice'],['blackjack-frame','blackjack'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
+  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['draw-frame','draw-guess'],['roulette-frame','roulette'],['dice-frame','dice'],['blackjack-frame','blackjack'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
     const frame=$('#'+id);
     if(view===target){if(open&&frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
     else if(frame.hasAttribute('src'))frame.removeAttribute('src');
@@ -133,6 +134,7 @@ export function switchView(view) {
   $('#feeding-view').hidden = view !== 'feeding';
   $('#lottery-view').hidden = view !== 'lottery';
   $('#bomb-view').hidden = view !== 'number-bomb';
+  $('#draw-view').hidden = view !== 'draw-guess';
   $('#roulette-view').hidden = view !== 'roulette';
   $('#dice-view').hidden = view !== 'dice';
   $('#blackjack-view').hidden = view !== 'blackjack';
@@ -306,7 +308,7 @@ document.addEventListener('error', event => {
 }, true);
 try { document.body.classList.toggle('dark', localStorage.getItem('theme') === 'dark'); } catch {}
 $('#theme-button').addEventListener('click', () => { const dark = document.body.classList.toggle('dark'); try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {} });
-if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','roulette','dice','blackjack','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
+if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','draw-guess','roulette','dice','blackjack','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
 else syncPreviewFrames('console');
 (async () => {
   try {
@@ -318,6 +320,7 @@ else syncPreviewFrames('console');
     source.addEventListener('feeding', event => window.dispatchEvent(new CustomEvent('feeding-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('lottery', event => window.dispatchEvent(new CustomEvent('lottery-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('number-bomb', event => window.dispatchEvent(new CustomEvent('number-bomb-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('draw-guess', event => window.dispatchEvent(new CustomEvent('draw-guess-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('roulette', event => window.dispatchEvent(new CustomEvent('roulette-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('dice', event => window.dispatchEvent(new CustomEvent('dice-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('blackjack', event => window.dispatchEvent(new CustomEvent('blackjack-state', {detail:JSON.parse(event.data)})));
@@ -337,7 +340,7 @@ else syncPreviewFrames('console');
 })();
 
 // —— 玩法总开关：每个玩法页面最上面一个，默认关着；关着时这个玩法不接直播间的礼物和弹幕 ——
-const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', roulette: 'roulette-view', dice: 'dice-view', blackjack: 'blackjack-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view' };
+const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', draw_guess: 'draw-view', roulette: 'roulette-view', dice: 'dice-view', blackjack: 'blackjack-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view' };
 const featureBusy = new Set();
 function featureBar(id) {
   let bar = document.querySelector(`[data-feature-bar="${id}"]`);

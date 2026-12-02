@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ff8a3d"><title>你画我猜 · 观众入座</title><link rel="stylesheet" href="/draw-guess/player.css"><script src="/draw-guess/ink.js"></script><script src="/draw-guess/player.js" defer></script></head>
+<body>
+<header class="top"><h1>🎨 你画我猜</h1><span id="phase-chip" class="chip">连接中…</span></header>
+<main>
+  <section id="seat-view" class="card" hidden>
+    <h2>选你的号码坐下</h2>
+    <p class="hint">在直播间发弹幕报名后，直播画面上你名字前面的数字就是你的号码。</p>
+    <div id="seat-grid" class="seat-grid"></div>
+    <p id="seat-empty" class="hint" hidden>还没有人报名，先去直播间发弹幕报名吧～</p>
+  </section>
+  <section id="me-bar" class="me-bar" hidden><span id="me-seat" class="seat-badge"></span><b id="me-name"></b><span id="me-score" class="score"></span><button id="leave" class="ghost" type="button">离座</button></section>
+  <section id="choose-panel" class="card choose" hidden>
+    <h2>轮到你画啦！<span id="choose-timer" class="timer-chip"></span></h2>
+    <p class="hint">先选一个主题，再从里面挑一个词。时间到了会帮你随便选一个。</p>
+    <div id="topic-list" class="topic-list" role="tablist" aria-label="主题"></div>
+    <div id="word-list" class="word-list"></div>
+  </section>
+  <section class="stage">
+    <div id="banner" class="banner"></div>
+    <div class="timer-bar" id="timer-bar" hidden><i id="timer-fill"></i><span id="timer-text"></span></div>
+    <div class="board-wrap"><canvas id="board" aria-label="画板"></canvas><div id="board-cover" class="board-cover" hidden></div></div>
+    <div id="tools" class="tools" hidden>
+      <div id="colors" class="colors" role="radiogroup" aria-label="颜色"></div>
+      <div class="tool-row">
+        <div id="sizes" class="sizes" role="radiogroup" aria-label="粗细"></div>
+        <button id="eraser" type="button" class="tool" aria-pressed="false" title="橡皮擦">🧽</button>
+        <button id="undo" type="button" class="tool" title="撤销">↶</button>
+        <button id="clear" type="button" class="tool danger" title="清空">🗑</button>
+      </div>
+    </div>
+    <form id="guess-form" class="guess-form" hidden autocomplete="off"><input id="guess-input" maxlength="40" placeholder="输入你猜的词，也可以直接发弹幕" enterkeyhint="send"><button type="submit">猜</button></form>
+  </section>
+  <section class="card"><h2>动态</h2><ol id="feed" class="feed"></ol></section>
+  <section class="card"><h2>排行榜</h2><ol id="ranking" class="ranking"></ol></section>
+</main>
+<div id="toast" class="toast" hidden role="status"></div>
+<div id="conn" class="conn" role="status">连接中…</div>
+</body></html>
