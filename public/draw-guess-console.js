@@ -3,7 +3,7 @@ import {state as consoleState} from './app.js';
 
 // 你画我猜控制台：开始/暂停/跳过/结束、观众链接和二维码、玩家名单（让座、踢出）、设置。
 const form=$('#draw-settings'),list=$('#draw-players');
-let game,secret=null,pending=false,dirty=false,configStamp='',secretStamp='',listStamp='',showAnswer=false,kickArmed=null,kickTimer=0,secretTimer=0,qrLink='';
+let externalDirty=false,game,secret=null,pending=false,dirty=false,configStamp='',secretStamp='',listStamp='',showAnswer=false,kickArmed=null,kickTimer=0,secretTimer=0,qrLink='';
 const TIMED=['choosing','drawing','reveal'];
 const phaseOf=()=>game.phase==='paused'?game.turn?.paused_phase:game.phase;
 function connectionNote(){$('#draw-live-note').textContent=dirty?'设置未保存':consoleState?.live?.status==='connected'?'':'请先连接直播间，观众才能发弹幕报名和猜词';}
@@ -61,9 +61,11 @@ function renderLink(){
   let html,warn=true;
   if(!secret.public_enabled)html='现在只是<b>本机地址</b>，观众打不开。先到「配置 → 公网只读访问」打开公网访问（观众链接和它共用端口），这里就会换成能发出去的地址。';
   else if(!secret.public_running)html='公网访问端口没能打开（可能被占用），请到「配置 → 公网只读访问」查看。';
-  else if(!secret.external)html='现在是<b>局域网地址</b>：只有和这台电脑连同一个 Wi-Fi 的手机能打开。外地观众要用内网穿透，在「配置 → 公网只读访问」填上外网地址。';
+  else if(!secret.external)html='现在是<b>局域网地址</b>：只有和这台电脑连同一个 Wi-Fi 的手机能打开。外地观众要用内网穿透：在下面填上内网穿透的地址，链接和二维码就会换成外网的。';
   else{html='这是<b>外网地址</b>：发到直播间公告、粉丝群，或让观众扫画面上的二维码。';warn=false;}
   note.innerHTML=html;note.classList.toggle('warn',warn);$('#draw-open-settings').hidden=!warn||secret.public_running&&secret.external;
+  if(document.activeElement!==$('#draw-external')&&!externalDirty)$('#draw-external').value=secret.external_address||'';
+  $('#draw-port-note').innerHTML=`内网穿透要转发到本机端口 <b>${secret.port}</b>（不是 3181）。保存后会自动打开公网访问。`;
   const qr=$('#draw-qr');
   if(secret.links[0]&&qrLink!==secret.links[0]){qrLink=secret.links[0];api('/api/draw-guess/qr').then(result=>{qr.src=result.image;qr.hidden=!result.image;}).catch(()=>{qr.hidden=true;});}
   if(!secret.links[0]){qrLink='';qr.hidden=true;}
@@ -106,6 +108,17 @@ $('#draw-finish').onclick=run(async()=>{if(!confirm('现在结束游戏并公布
 $('#draw-again').onclick=run(async()=>{await action({action:'again'});toast('名单保留，分数清零，可以重新开始');});
 $('#draw-reset').onclick=()=>$('#draw-reset-dialog').showModal();
 $('#draw-confirm-reset').onclick=run(async()=>{await action({action:'reset'});$('#draw-reset-dialog').close();toast('名单已清空，重新开放报名');});
+$('#draw-external').addEventListener('input',()=>{externalDirty=true;});
+$('#draw-external').addEventListener('keydown',event=>{if(event.key==='Enter')$('#draw-external-save').click();});
+// 内网穿透地址和「配置 → 公网只读访问」的外网地址是同一个；保存时顺便打开公网访问（观众链接走这个端口）
+$('#draw-external-save').onclick=run(async()=>{
+  if(!secret)return;
+  const external=$('#draw-external').value.trim(),button=$('#draw-external-save');button.disabled=true;
+  try{const result=await api('/api/public-view',{enabled:true,port:secret.port,external});if(result.error)throw new Error(result.error);}
+  finally{button.disabled=false;}
+  externalDirty=false;qrLink='';await loadSecret();
+  toast(external?'已换成外网地址，二维码也更新了':'已清空内网穿透地址，现在是局域网地址');
+});
 $('#draw-show-qr').onchange=run(async event=>{await action({action:'toggle_qr',show_qr:event.target.checked});});
 $('#draw-new-key').onclick=run(async()=>{if(!confirm('换新链接后旧链接立即失效，已经坐下的观众要用新链接重新打开。确定吗？'))return;await action({action:'new_key'});qrLink='';await loadSecret();$('#draw-frame').contentWindow?.postMessage({type:'draw-guess-qr'},location.origin);toast('已换成新链接');});
 $('#draw-link-copy').onclick=run(async()=>{if(!secret)return;await navigator.clipboard.writeText($('#draw-link').value);toast(secret.links[0]?'观众链接已复制，发给观众就能入座':'复制的是本机地址，观众打不开；先打开公网访问',!secret.links[0]);});

@@ -106,6 +106,8 @@ setInterval(() => { if (game?.phase === 'enrolling' && game.config.show_qr) load
 const events = new LuoboEvents('/api/events?draw=1' + (preview ? '&preview=1' : ''));
 events.addEventListener('draw-guess', event => render(JSON.parse(event.data)));
 events.addEventListener('draw-ink', event => ink.apply(JSON.parse(event.data)));
+// 主播改了内网穿透地址：二维码马上换
+events.addEventListener('draw-qr', () => { qrAt = 0; loadQr(true); });
 events.onopen = () => { $('#connection').hidden = true; qrAt = 0; };
 events.onerror = () => { $('#connection').hidden = false; $('#connection').textContent = '重新连接中…'; };
 // 控制台预览：二维码也显示（主播看效果），只是不定时刷新。

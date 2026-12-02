@@ -449,7 +449,7 @@
         <article class="lottery-card draw-link-card"><div class="lottery-card-title"><h2>观众链接</h2><button class="text-button" id="draw-new-key" type="button" title="旧链接作废，已坐下的观众需要用新链接重新打开">换新链接</button></div>
           <div class="draw-link-box"><input id="draw-link" readonly aria-label="观众链接" placeholder="读取中…"><button class="button dark-button" id="draw-link-copy" type="button">复制</button></div>
           <img id="draw-qr" class="draw-qr" alt="观众链接二维码" hidden>
-          <p id="draw-link-note" class="lottery-help"></p><button class="text-button" id="draw-open-settings" type="button" hidden>打开「配置」设置公网访问 →</button>
+          <p id="draw-link-note" class="lottery-help"></p><div class="draw-tunnel"><label for="draw-external">内网穿透地址（外网观众扫的二维码用它）</label><div class="draw-link-box"><input id="draw-external" placeholder="例如 abc.frp.com:12345" spellcheck="false" autocomplete="off"><button class="button white-button" id="draw-external-save" type="button">保存</button></div><p class="lottery-help" id="draw-port-note"></p></div><button class="text-button" id="draw-open-settings" type="button" hidden>打开「配置」设置公网访问 →</button>
           <label class="draw-check"><input type="checkbox" id="draw-show-qr"> 报名时在直播画面上显示二维码</label>
           <button class="text-button" id="draw-try" type="button">在本机打开观众页试试 ↗</button>
         </article>

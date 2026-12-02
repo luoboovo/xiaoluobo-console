@@ -30,7 +30,7 @@ const { EntrancePlayer } = require('./lib/entrance-player.cjs');
 const { DrawGuessHub } = require('./lib/draw-guess-hub.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
-const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink']), roulette:new Set(['roulette']), dice:new Set(['dice']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']) };
+const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink','draw-qr']), roulette:new Set(['roulette']), dice:new Set(['dice']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']) };
 const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics','draw-ink']);
 // High-frequency frames bypass the 100ms state coalescing.
 const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance','entrance-assets']);
@@ -393,7 +393,7 @@ async function startServer(options = {}) {
 
   // POST handlers receive the parsed JSON body; `scoped` rejects work queued before a platform switch.
   const postRoutes = {
-    '/api/public-view': async input => {await publicView.update({enabled:input.enabled,port:input.port,external:input.external,resetToken:input.resetToken===true});await applyPublic();return publicState();},
+    '/api/public-view': async input => {await publicView.update({enabled:input.enabled,port:input.port,external:input.external,resetToken:input.resetToken===true});await applyPublic();broadcast('draw-qr',{at:Date.now()});return publicState();},
     '/api/diagnostics/client': input => {
       if(!diagnostics)return {ok:true};
       if(!Array.isArray(input.entries)||input.entries.length>10||input.entries.some(entry=>!entry||!CLIENT_EVENTS.includes(entry.event)||!CLIENT_PAGES.includes(entry.page)||typeof entry.message!=='string'||entry.message.length>2000||entry.stack!==undefined&&(typeof entry.stack!=='string'||entry.stack.length>6000)))throw new Error('诊断记录格式无效');
@@ -757,7 +757,7 @@ async function startServer(options = {}) {
   };
   const publicState=()=>publicView.snapshot(!!publicServer,publicError);
   // 观众链接：公网端口开着时给外网/局域网地址（外面的观众只能走这个端口），本机地址只给主播自己试。
-  const drawLinks=()=>{const key=drawGuess.state.key,suffix=`/draw/?k=${encodeURIComponent(key)}`;return {links:publicServer?publicView.origins().map(base=>base+suffix):[],external:!!publicView.settings.external,public_enabled:publicView.settings.enabled,public_running:!!publicServer,local:origin+suffix};};
+  const drawLinks=()=>{const key=drawGuess.state.key,suffix=`/draw/?k=${encodeURIComponent(key)}`;return {links:publicServer?publicView.origins().map(base=>base+suffix):[],external:!!publicView.settings.external,external_address:publicView.settings.external,port:publicView.settings.port,public_enabled:publicView.settings.enabled,public_running:!!publicServer,local:origin+suffix};};
   try{
     await new Promise((resolve,reject)=>{const failed=error=>reject(error);server.once('error',failed);server.listen(options.port??0,'127.0.0.1',()=>{server.removeListener('error',failed);resolve();});});
   }catch(error){

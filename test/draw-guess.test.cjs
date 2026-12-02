@@ -231,3 +231,24 @@ test('主播默认参加：占 1 号、凭证固定、主播账号的弹幕算�
   await game.action({action:'reset'});
   assert.deepEqual(game.state.players.map(p=>p.id),['host'],'重新报名后主播还在');
 });
+
+test('服务器：填了内网穿透地址，观众链接和二维码都换成外网地址，直播画面收到刷新二维码的通知',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),PREFIX));t.after(()=>removeDir(dir));
+  const app=await startServer({dataDir:dir,port:0});t.after(()=>app.close());
+  const overlay=new WebSocket(app.url.replace('http','ws')+'/api/events/socket?draw=1',{headers:{origin:app.url}});const frames=[];
+  overlay.on('message',raw=>frames.push(String(raw)));await new Promise(r=>overlay.on('open',r));t.after(()=>overlay.terminate());
+  const port=40000+Math.floor(Math.random()*20000);
+  const post=body=>fetch(app.url+'/api/public-view',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
+  const pv=await post({enabled:true,port,external:'abc.frp.com:12345/whatever'});
+  assert.equal(pv.running,true,pv.error);
+  const secret=await (await fetch(app.url+'/api/draw-guess/secret')).json();
+  assert.equal(secret.external_address,'http://abc.frp.com:12345');assert.equal(secret.port,port);
+  assert.equal(secret.links[0],`http://abc.frp.com:12345/draw/?k=${encodeURIComponent(app.drawGuess.state.key)}`);
+  const qr=await (await fetch(app.url+'/api/draw-guess/qr')).json();
+  assert.equal(qr.link,secret.links[0]);assert.match(qr.image,/^data:image\/png;base64,/);
+  for(let i=0;i<50&&!frames.some(f=>f.startsWith('event: draw-qr'));i++)await new Promise(r=>setTimeout(r,20));
+  assert.ok(frames.some(f=>f.startsWith('event: draw-qr')));
+  await post({enabled:true,port,external:''});
+  const lan=await (await fetch(app.url+'/api/draw-guess/secret')).json();
+  assert.ok(!lan.links.some(link=>link.includes('frp.com')));
+});

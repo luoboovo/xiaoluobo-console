@@ -12,3 +12,4 @@
 #draw-reset-dialog{max-width:380px}
 @media(max-width:1080px){.draw-workspace{grid-template-columns:minmax(0,1fr) 260px}}
 .draw-start-hint{font-size:11px;color:#b9853d}.draw-start-hint:empty{display:none}
+.draw-tunnel{margin:4px 0 10px}.lottery-card .draw-tunnel label{color:var(--text);font-size:11px;margin-bottom:6px}#draw-port-note{margin:6px 0 0;font-size:10px}#draw-port-note b{color:var(--text)}
