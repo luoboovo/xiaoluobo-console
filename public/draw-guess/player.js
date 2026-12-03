@@ -137,6 +137,7 @@ $('#seat-grid').addEventListener('click', event => {
 $('#leave').onclick = () => { if (!confirm('离开座位后别人可以坐你的号码，确定吗？')) return; send({ type: 'leave' }); remember(null); };
 // —— 选词 ——
 $('#topic-list').addEventListener('click', event => { const button = event.target.closest('[data-topic]'); if (!button) return; pickedTopic = button.dataset.topic; render(); });
+$('#word-refresh').addEventListener('click', () => { if (pickedTopic) send({ type: 'refresh', topic: pickedTopic }); });
 $('#word-list').addEventListener('click', event => { const button = event.target.closest('[data-index]'); if (!button) return; send({ type: 'choose', topic: pickedTopic, index: Number(button.dataset.index) }); });
 // —— 猜词 ——
 $('#guess-form').addEventListener('submit', event => {

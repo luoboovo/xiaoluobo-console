@@ -60,9 +60,19 @@ test('完整一回合：选词、弹幕猜中计分、全员猜中公布答案�
   const seats={};for(const seat of [1,2,3])seats[seat]=(await game.playerAction({action:'claim',seat})).token;
   await game.action({action:'start'});
   assert.equal(game.state.phase,'choosing');assert.equal(game.state.turn.seat,1);
-  const view=game.playerView(1,seats[1]);
-  assert.ok(view.me.options.fruit.words.length===3,'画手拿到每个主题 3 个候选词');
+  const first=game.playerView(1,seats[1]);
+  assert.ok(first.me.options.fruit.words.length===4,'画手拿到每个主题 4 个候选词');
   assert.equal(game.playerView(2,seats[2]).me.options,undefined,'别人看不到候选词');
+  // 换一批：只换这个主题，和刚才那几个不重复，选词时间不变
+  const deadline=game.state.turn.deadline,animals=first.me.options.animal.words;
+  await assert.rejects(game.playerAction({action:'refresh',seat:2,token:seats[2],topic:'fruit'}),/不是你选词/);
+  await assert.rejects(game.playerAction({action:'refresh',seat:1,token:seats[1],topic:'nope'}),/没有这个主题/);
+  await game.playerAction({action:'refresh',seat:1,token:seats[1],topic:'fruit'});
+  const view=game.playerView(1,seats[1]);
+  assert.equal(view.me.options.fruit.words.length,4);
+  assert.ok(view.me.options.fruit.words.every(w=>!first.me.options.fruit.words.includes(w)),'换一批不和刚才的重复');
+  assert.deepEqual(view.me.options.animal.words,animals,'别的主题不变');
+  assert.equal(game.state.turn.deadline,deadline);
   await assert.rejects(game.playerAction({action:'choose',seat:2,token:seats[2],topic:'fruit',index:0}),/不是你选词/);
   await game.playerAction({action:'choose',seat:1,token:seats[1],topic:'fruit',index:0});
   const word=game.state.turn.word;
@@ -251,4 +261,23 @@ test('服务器：填了内网穿透地址，观众链接和二维码都换成�
   await post({enabled:true,port,external:''});
   const lan=await (await fetch(app.url+'/api/draw-guess/secret')).json();
   assert.ok(!lan.links.some(link=>link.includes('frp.com')));
+});
+
+test('词库：19 个主题、近千个词、全库不重复；老存档全勾了旧主题会自动加上新主题',async t=>{
+  const {TOPICS,TOPIC_IDS,LEGACY_TOPIC_IDS}=require('../lib/draw-guess-words.cjs');
+  const all=TOPICS.flatMap(t=>t.words);
+  assert.ok(TOPICS.length>=19&&all.length>=900,`现在 ${TOPICS.length} 个主题、${all.length} 个词`);
+  assert.equal(new Set(all).size,all.length,'整个词库不重复');
+  for(const topic of TOPICS)assert.ok(topic.words.length>=30&&topic.words.every(w=>w&&w.length<=12),topic.name);
+  const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+  const {DrawGuess}=require('../lib/draw-guess.cjs');
+  for(const [topics,expected] of [[LEGACY_TOPIC_IDS,TOPIC_IDS],[['fruit','animal'],['fruit','animal']]]){
+    const dir=await fs.mkdtemp(path.join(os.tmpdir(),'luobo-draw-words-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+    await fs.writeFile(path.join(dir,'draw-guess.json'),JSON.stringify({config:{topics}}));
+    const game=await new DrawGuess(dir).init();
+    assert.deepEqual(game.state.config.topics,expected);
+    // 存过一次之后，主播再取消新主题不会又被加回来
+    await game.action({action:'configure',config:{...game.state.config,topics:LEGACY_TOPIC_IDS}});await game.close?.();
+    assert.deepEqual((await new DrawGuess(dir).init()).state.config.topics,LEGACY_TOPIC_IDS);
+  }
 });

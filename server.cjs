@@ -15,6 +15,7 @@ const { GiftSnapshot } = require('./lib/gift-snapshot.cjs');
 const { HimeIntegration } = require('./lib/hime.cjs');
 const { uploadMedia, serveMedia } = require('./lib/overtime-media.cjs');
 const { createPlatformGames } = require('./lib/platform-games.cjs');
+const { exempt: idleExempt } = require('./lib/idle-kick.cjs');
 const { uploadAsset,serveAsset } = require('./lib/feeding-assets.cjs');
 const { pruneAssets,assetNames } = require('./lib/asset-cleanup.cjs');
 const { generatePanel } = require('./lib/game-panels.cjs');
@@ -50,7 +51,7 @@ async function startServer(options = {}) {
   const common={dataDir:services.dataDir,seedDir:services.seedDir,templates,feedingLegacyFiles:options.feedingLegacyFiles||[]};
   games.bilibili=await createPlatformGames({...common,platform:'bilibili',catalog:services.biliGifts.length>=12?services.biliGifts:require('./data/gifts.json').list,legacyFiles:options.overtimeLegacyFiles||[]});
   games.douyin=await createPlatformGames({...common,platform:'douyin',catalog:services.dyGifts.length>=12?services.dyGifts:require('./data/douyin-gifts.json').list,source:games.bilibili.noodle});
-  let {noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,blackjack,mower,battle,danmaku}=games[services.platform];
+  let {noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,blackjack,mower,battle,danmaku,idleKick}=games[services.platform];
   // 当前连接的直播间的主播账号：B站来自房间信息的 uid，抖音来自直播网页 roomInfo.anchor。
   const liveAnchor=()=>{
     const live=services.state.live||{};
@@ -254,6 +255,8 @@ async function startServer(options = {}) {
   services.on('event', event => {
     if(event.type==='system')diagnostics?.log('warn','system.message',{message:event.text,platform:services.platform});
     if (event.uid && event.face) noodle.rememberFace(event);
+    // 挂机踢人：弹幕、礼物、点赞都算这位观众还在玩
+    idleKick.touch(event);
     // 点赞只给萝卜割草用（召唤最低级的小草），不进礼物批次。
     if (event.type === 'like' && features.isOn('mower')) mower.receiveLike(event).catch(error=>services.addEvent('system','',`萝卜割草：${error.message}`));
     // 弹幕姬：观众发口令换定制气泡；每条弹幕标上这位观众现在用的气泡。
@@ -331,6 +334,7 @@ async function startServer(options = {}) {
     game.noodle.on('motion',current(motion=>broadcast('noodle-motion',motion)));
     game.feeding.on('state',current(state=>broadcast('feeding',state)));
     game.numberBomb.on('state',current(state=>broadcast('number-bomb',state)));
+    game.idleKick.on('state',current(state=>broadcast('idle-kick',state)));
     game.drawGuess.on('state',current(state=>broadcast('draw-guess',state)));
     game.drawGuess.on('ink',current(op=>broadcast('draw-ink',op)));
     game.roulette.on('state',current(state=>broadcast('roulette',state)));
@@ -386,7 +390,7 @@ async function startServer(options = {}) {
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
     sendNoodle(client,noodleFrames(noodle.snapshot()));
-    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
+    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'idle-kick',idleKick.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
     if(!client.consoleOnly)send(client,'noodle-motion',noodle.motionSnapshot());
   };
   const download=(res,filename,data)=>{res.setHeader('Content-Disposition',`attachment; filename=${filename}`);return data;};
@@ -430,7 +434,7 @@ async function startServer(options = {}) {
         await mower.deactivate();
         await battle.deactivate();
         await services.selectPlatform(input.platform);
-        ({noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,blackjack,mower,battle,danmaku}=games[input.platform]);
+        ({noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,blackjack,mower,battle,danmaku,idleKick}=games[input.platform]);
         pendingStates.clear();pendingMessages.length=0;avatars.clear();peopleSent=null;
         broadcast('state',services.state);broadcast('noodle',noodle.snapshot());broadcast('overtime',overtime.snapshot());broadcast('overtime-media',null);pushEntranceAssets();
         broadcast('feeding',feeding.snapshot());
@@ -442,6 +446,7 @@ async function startServer(options = {}) {
         broadcast('mower',mower.snapshot());
         broadcast('battle',battle.snapshot());
         broadcast('danmaku',danmakuState());
+        broadcast('idle-kick',idleKick.snapshot());
         for(const target of Object.values(lottery))broadcast('lottery',target.snapshot());
         robot.reset();
       });
@@ -457,6 +462,7 @@ async function startServer(options = {}) {
     '/api/robot/action': async input => {const room=input.room||'main',result=await robotRooms.robotFor(room).action(input);return result.config?{ok:true,state:{...result,room}}:{ok:true,...result};},
     '/api/robot/rooms': async input => ({ok:true,...await robotRooms.action(input)}),
     '/api/robot/blindbox/import': async input => {const robot=robotRooms.robotFor(input.room||'main');if(typeof input.csv!=='string')throw new Error('请选择 CSV 文件');const result=await robot.importBlindCsv(input.csv);return {ok:true,...result,state:{...robot.snapshot(),room:input.room||'main'}};},
+    '/api/idle-kick/action': async input => {if(input?.action!=='configure')throw new Error('未知操作');return {ok:true,state:await idleKick.configure(input)};},
     '/api/features': async input => ({ok:true,features:await features.set(input?.id,input?.enabled)}),
     '/api/update/action': async input => {
       if(!updater)throw new Error('当前运行方式不支持自动更新，请下载安装包');
@@ -538,6 +544,7 @@ async function startServer(options = {}) {
     '/api/overtime/state': () => overtime.snapshot(),
     '/api/feeding/state': () => feeding.snapshot(),
     '/api/number-bomb/state': () => numberBomb.snapshot(),
+    '/api/idle-kick/state': () => idleKick.snapshot(),
     '/api/draw-guess/state': () => drawGuess.snapshot(),
     '/api/draw-guess/secret': () => ({...drawGuess.secret(),...drawLinks()}),
     '/api/draw-guess/qr': async () => {const link=drawLinks().links[0];return {link:link||'',image:link?await QRCode.toDataURL(link,{width:360,margin:1,color:{dark:'#1f2a44',light:'#ffffff'}}):''};},
@@ -827,6 +834,24 @@ async function startServer(options = {}) {
     feeding.tick().catch(error=>services.addEvent('system','',`吃吃吃：${error.message}`)).finally(()=>{physicsPending=false;});
   },1000/30);
   const cleanupTimer = setInterval(() => { avatars.prune(); noodle.cleanup(); }, 30000);
+  // 挂机踢人：每 15 秒看一次报名的观众多久没互动；只在连着直播间、游戏没暂停时计时。
+  let idlePending=false;
+  const idleTimer=setInterval(()=>{
+    if(idlePending)return;idlePending=true;
+    const live=services.state.live?.status==='connected';
+    const targets={number_bomb:numberBomb,draw_guess:drawGuess,roulette,dice,blackjack};
+    const games={};
+    for(const [id,game] of Object.entries(targets)){
+      const s=game.state,players=[...(s.players||[]),...(id==='number_bomb'?s.waiting||[]:[])].filter(p=>!idleExempt(p,s.host_id));
+      games[id]={players,running:live&&features.isOn(id)&&s.phase!=='paused'};
+    }
+    // 你画我猜：手机画板开着的玩家算在线
+    for(const p of drawGuess.state.players||[])if((drawGuess.presence.get(p.seat)||0)>0)idleKick.keepAlive('draw_guess',p.id);
+    idleKick.tick({games,presence:()=>services.onlineViewers(),kick:(id,player)=>enqueue(()=>targets[id].action({action:'kick',id:player,idle:true}))})
+      .then(list=>{for(const item of list)diagnostics?.log('info','idle_kick.kicked',{game:item.game,reason:item.reason});})
+      .catch(error=>diagnostics?.log('warn','idle_kick.failed',{error}))
+      .finally(()=>{idlePending=false;});
+  },options.idleKickMs??15000);
   let releasePending = false;
   const sealTimer = setInterval(() => {
     if (releasePending || !Object.values(noodle.shopStatuses).some(s => s.sealed && s.sealed_until <= Date.now())) return;
@@ -846,7 +871,7 @@ async function startServer(options = {}) {
   }, 15000);
   const close = async () => {
     closed=true;clearTimeout(autoSyncTimer);clearInterval(giftSyncTicker);
-    for (const timer of [mowerWatchdog, battleWatchdog, lotteryTimer, drawTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
+    for (const timer of [idleTimer, mowerWatchdog, battleWatchdog, lotteryTimer, drawTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
     await stopPublic();drawHub.close();
     clearTimeout(pruneTimer); entrance.stop(); liveMemory.close(); services.close(); await snapshotSync; for(const record of snapshotRooms.values())await record.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
     for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.drawGuess.close();await game.roulette.close();await game.dice.close();await game.blackjack.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
@@ -856,7 +881,7 @@ async function startServer(options = {}) {
     const stopped = new Promise(resolve => server.close(resolve)); server.closeAllConnections(); await stopped;
     await images.close();
   };
-  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get drawGuess(){return drawGuess;},drawHub,get roulette(){return roulette;},get dice(){return dice;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,entrance,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
+  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get idleKick(){return idleKick;},get drawGuess(){return drawGuess;},drawHub,get roulette(){return roulette;},get dice(){return dice;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,entrance,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
 }
 
 if (require.main === module) {

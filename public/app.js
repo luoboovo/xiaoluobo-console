@@ -1,4 +1,5 @@
 import { $, giftById, escapeHtml, image, toast, api, setPlatform } from './console-shared.js';
+import './idle-kick-card.js';
 export let state, gifts = [], currentGift;
 let events = [], filter = 'all', coin = 'all', visible = 72, loginTimer, loginRun = 0;
 const eventRows = new Map();
@@ -341,6 +342,7 @@ else syncPreviewFrames('console');
     source.addEventListener('number-bomb', event => window.dispatchEvent(new CustomEvent('number-bomb-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('draw-guess', event => window.dispatchEvent(new CustomEvent('draw-guess-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('roulette', event => window.dispatchEvent(new CustomEvent('roulette-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('idle-kick', event => window.dispatchEvent(new CustomEvent('idle-kick-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('dice', event => window.dispatchEvent(new CustomEvent('dice-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('blackjack', event => window.dispatchEvent(new CustomEvent('blackjack-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('update', event => window.dispatchEvent(new CustomEvent('update-state', {detail:JSON.parse(event.data)})));
