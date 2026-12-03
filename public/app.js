@@ -73,11 +73,30 @@ function renderNavigation(view){
   navRecent.replaceChildren(...recentViews.filter(item=>item!==view&&navButton(item)).slice(0,3).map(item=>{
     const source=navButton(item),chip=document.createElement('button');
     chip.type='button';chip.className='nav-recent-item';chip.dataset.view=item;chip.title='最近用过：'+source.textContent.trim();
-    chip.append(source.querySelector('svg').cloneNode(true),source.textContent.trim());return chip;
+    chip.append((source.querySelector('.tool-icon')||source.querySelector('svg')).cloneNode(true),source.textContent.trim());return chip;
+  }));
+  renderHomeTools();
+}
+// 主页「全部工具」：按顶部导航的分组生成方形图标，名字跟着导航变（比如面馆换成汉堡店）
+const homeTools=$('#home-tools');let homeToolsStamp='';
+function renderHomeTools(){
+  if(!homeTools)return;
+  const groups=navGroups.map(group=>({label:group.querySelector('.nav-group-label').textContent.trim(),items:Array.from(group.querySelectorAll('.nav-menu .nav-tile')).filter(item=>!item.hidden)}));
+  const stamp=JSON.stringify(groups.map(g=>[g.label,g.items.map(item=>[item.dataset.view,item.textContent.trim(),item.querySelector('use')?.getAttribute('href')])]));
+  if(stamp===homeToolsStamp)return;homeToolsStamp=stamp;
+  homeTools.replaceChildren(...groups.filter(g=>g.items.length).map(g=>{
+    const box=document.createElement('div'),title=document.createElement('h2'),grid=document.createElement('div');
+    box.className='home-tools-group';title.textContent=g.label;grid.className='home-tools-grid';
+    grid.append(...g.items.map(item=>{
+      const button=document.createElement('button');button.type='button';button.className='home-tool '+(Array.from(item.classList).find(name=>name.startsWith('tone-'))||'');button.dataset.view=item.dataset.view;
+      const label=document.createElement('span');label.className='home-tool-label';label.textContent=item.textContent.trim();
+      button.append(item.querySelector('.tool-icon').cloneNode(true),label);return button;
+    }));
+    box.append(title,grid);return box;
   }));
 }
 for(const group of navGroups)group.addEventListener('toggle',()=>{if(group.open)closeNavGroups(group);});
-new MutationObserver(()=>renderNavigation(navigation.querySelector('.nav-item.active')?.dataset.view||'console')).observe(navigation.querySelector('[data-group="games"] .nav-menu'),{characterData:true,childList:true,subtree:true});
+new MutationObserver(()=>renderNavigation(navigation.querySelector('.nav-item.active')?.dataset.view||'console')).observe(navigation.querySelector('[data-group="games"] .nav-menu'),{characterData:true,childList:true,subtree:true,attributes:true,attributeFilter:['href','hidden']});
 document.addEventListener('click',event=>{if(!event.target.closest('.nav-group'))closeNavGroups();});
 document.addEventListener('keydown',event=>{const open=navGroups.find(group=>group.open);if(event.key==='Escape'&&open){open.open=false;open.querySelector('summary').focus();event.preventDefault();}});
 renderNavigation('console');

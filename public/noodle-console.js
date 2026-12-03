@@ -41,7 +41,7 @@ function render(next) {
   $('#water-gift-pick').closest('.gift-setting').hidden=cafe;
   $('#water-gift-pick').closest('.gift-setting').querySelector('.gift-setting-label').lastChild.textContent=stir?'饮料':'圣水';
   $('.noodle-preview-header>span').lastChild.textContent=burger?'汉堡店现场':stir?'香锅店现场':cafe?'咖啡厅现场':'面馆现场';
-  $('[data-view="noodle"]').lastChild.textContent=burger?'弹幕汉堡店':stir?'麻辣香锅':cafe?'弹幕咖啡厅':'弹幕面馆';
+  $('[data-view="noodle"]').lastChild.textContent=burger?'弹幕汉堡店':stir?'麻辣香锅':cafe?'弹幕咖啡厅':'弹幕面馆';$('[data-view="noodle"] use')?.setAttribute('href',burger?'#t-burger':stir?'#t-stir':cafe?'#t-cafe':'#t-noodle');
   frame.title=burger?'美式汉堡店交互预览':stir?'麻辣香锅交互预览':cafe?'茉莉咖啡厅交互预览':'弹幕面馆交互预览';
   $('[data-module-card="background"] .module-select small').textContent=stir?'香锅店招牌与墙面':cafe?'咖啡厅招牌与墙面':'面馆招牌与墙面';
   $('[data-module-card="counter"] .module-select small').textContent=stir?'分格菜柜、铁锅与配料':cafe?'咖啡机、茉莉花与牛奶':'料理台与取料桶';

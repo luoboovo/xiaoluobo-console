@@ -14,7 +14,7 @@ async function fixture(t,random=()=>41){
 async function removeDir(dir){assert.ok(path.resolve(dir).startsWith(path.join(path.resolve(os.tmpdir()),'luobo-bomb-')));await fs.rm(dir,{recursive:true,force:true});}
 const chat=(game,uid,text,user='观众',face='')=>game.receiveChat({uid,text,user,face});
 test('范围、口令和操作验证，空名单不能开始',async t=>{
-  assert.deepEqual(normalizeConfig(),{keyword:'参与数字炸弹',min:1,max:100,user_cooldown_seconds:3,guess_mode:'free',scene:'classic',layout:{}});
+  assert.deepEqual(normalizeConfig(),{keyword:'参与数字炸弹',min:1,max:100,user_cooldown_seconds:3,guess_mode:'free',scene:'classic',layout:{},restart_command:'重开',restart_users:[]});
   for(const input of [{keyword:''},{keyword:'x'.repeat(41)},{min:-1},{min:100},{max:1},{max:1000000},{max:1.5},{min:'1'},{user_cooldown_seconds:-1},{user_cooldown_seconds:61},{user_cooldown_seconds:'3'},{guess_mode:'unknown'},{guess_mode:true},null])assert.throws(()=>normalizeConfig(input));
   const {game}=await fixture(t);
   await assert.rejects(game.action({action:'start'}),/至少需要/);
@@ -191,10 +191,10 @@ test('踢人：移出名单、轮到的人被踢自动换人、重新报名前�
   assert.equal('kicked' in game.snapshot(),false);
   await game.action({action:'start'});await game.action({action:'kick',id:'uid:a'});assert.equal(game.state.round.turn_id,'uid:c');
   await chat(game,'a','10');assert.equal(game.state.round.count,0);
-  await chat(game,'d','参与数字炸弹');assert.equal(game.state.players.length,1);
+  await chat(game,'d','参与数字炸弹');assert.equal(game.state.players.length,1);assert.equal(game.state.waiting.length,1);
   const restored=await new NumberBomb(dir).init();assert.deepEqual(restored.state.kicked,['uid:b','uid:a']);assert.equal(restored.state.round.turn_id,'uid:c');
   await game.action({action:'kick',id:'uid:c'});assert.equal(game.state.phase,'enrolling');assert.equal(game.state.round,null);
-  await chat(game,'a','参与数字炸弹');assert.equal(game.state.players.length,0);
+  await chat(game,'a','参与数字炸弹');assert.deepEqual(game.state.players.map(p=>p.id),['uid:d']);
   await game.action({action:'reset'});await chat(game,'a','参与数字炸弹');assert.equal(game.state.players.length,1);
 });
 test('踢人：最后一位被踢时轮到第一位，爆炸后不能踢踩中的人',async t=>{
@@ -296,4 +296,50 @@ test('按直播间主播账号认主播：已报名的人发弹幕会被认出�
   // 抖音没给真实 uid，但账号比对认出是主播：算主播那一位
   await game.receiveChat({uid:'111111',text:'30',user:'萝卜主播',face:'',anchor:true});
   assert.equal(game.state.round.guessed_by[30],'uid:123');assert.equal(game.state.players.length,2);assert.equal(game.state.round.turn_id,'uid:5');
+});
+test('游戏中发口令进候补，下一局（重开）自动加入名单末尾，被踢的人不能候补',async t=>{
+  const {game,dir}=await fixture(t);await game.action({action:'configure',config:{user_cooldown_seconds:0}});
+  await chat(game,'a','参与数字炸弹','甲');await chat(game,'b','参与数字炸弹','乙');await game.action({action:'start'});
+  await chat(game,'c','参与数字炸弹','丙','https://i0.hdslb.com/c.png');await chat(game,'c','参与数字炸弹','丙');
+  assert.deepEqual(game.snapshot().waiting.map(p=>p.name),['丙']);assert.equal(game.state.players.length,2);
+  await chat(game,'c','42');assert.equal(game.state.round.count,0);
+  await game.action({action:'kick',id:'uid:b'});await chat(game,'b','参与数字炸弹');assert.equal(game.state.waiting.length,1);
+  await game.action({action:'pause'});await chat(game,'d','参与数字炸弹','丁');assert.equal(game.state.waiting.length,2);
+  const restored=await new NumberBomb(dir).init();assert.equal(restored.state.waiting.length,2);
+  await game.action({action:'resume'});await chat(game,'a','42');assert.equal(game.state.phase,'exploded');
+  await chat(game,'e','参与数字炸弹','戊');assert.equal(game.state.waiting.length,3);
+  await game.action({action:'kick',id:'uid:e'});assert.equal(game.state.waiting.length,2);
+  await game.action({action:'restart'});
+  assert.deepEqual(game.state.players.map(p=>p.name),['甲','丙','丁']);assert.equal(game.state.waiting.length,0);assert.equal(game.state.players[1].face,'https://i0.hdslb.com/c.png');
+  await chat(game,'f','参与数字炸弹');await game.action({action:'reset'});assert.equal(game.state.waiting.length,0);
+});
+test('只剩候补的人也能重开；名单满额时候补也算人数',async t=>{
+  const {game}=await fixture(t);
+  await chat(game,'a','参与数字炸弹');await game.action({action:'start'});await chat(game,'b','参与数字炸弹');
+  await game.action({action:'kick',id:'uid:a'});assert.equal(game.state.phase,'enrolling');
+  // 最后一位被踢回到报名阶段：候补的人直接转成已报名
+  assert.deepEqual(game.state.players.map(p=>p.id),['uid:b']);assert.equal(game.state.waiting.length,0);
+  await game.action({action:'start'});
+  await Promise.all(Array.from({length:MAX_PLAYERS+5},(_,i)=>chat(game,'w'+i,'参与数字炸弹')));
+  assert.equal(game.state.players.length+game.state.waiting.length,MAX_PLAYERS);
+});
+test('弹幕重开：只有名单里的昵称和主播本人能重开，任何阶段都能开下一局，3秒内不重复',async t=>{
+  const {game,advance}=await fixture(t);
+  assert.throws(()=>normalizeConfig({restart_command:'42'}),/纯数字/);assert.throws(()=>normalizeConfig({restart_command:'参与数字炸弹'}),/一样/);
+  assert.throws(()=>normalizeConfig({restart_users:Array.from({length:21},(_,i)=>'u'+i)}),/最多/);
+  await chat(game,'a','参与数字炸弹','甲');
+  await chat(game,'x','重开','房管');assert.equal(game.state.phase,'enrolling');
+  await game.action({action:'restart_rule',restart_users:[' 房管 ','房管','']});assert.deepEqual(game.state.config.restart_users,['房管']);
+  await chat(game,'x','重开','房管');assert.equal(game.state.phase,'running');assert.equal(game.state.round.started_by,'房管');
+  await chat(game,'a','30','甲');assert.equal(game.state.round.count,1);
+  await chat(game,'x','重开','房管');assert.equal(game.state.round.count,1);
+  advance(3000);await chat(game,'y','重开','路人');assert.equal(game.state.round.count,1);
+  await chat(game,'b','参与数字炸弹','乙');await chat(game,'x','重开','房管');
+  assert.equal(game.state.round.count,0);assert.deepEqual(game.state.players.map(p=>p.name),['甲','乙']);
+  await chat(game,'a','42','甲');assert.equal(game.state.phase,'exploded');
+  advance(3000);await game.receiveChat({uid:'z',user:'主播自己',text:'重开',anchor:true});assert.equal(game.state.phase,'running');assert.equal(game.state.round.started_by,'主播自己');
+  await game.action({action:'restart_rule',restart_command:'再来'});advance(3000);
+  await chat(game,'x','重开','房管');assert.equal(game.state.round.started_by,'主播自己');
+  await chat(game,'x','再来','房管');assert.equal(game.state.round.started_by,'房管');
+  await game.action({action:'configure',config:{keyword:'炸'}}).catch(()=>{});assert.equal(game.state.config.restart_command,'再来');
 });

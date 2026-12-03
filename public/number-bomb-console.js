@@ -1,8 +1,8 @@
 import {$,api,toast,escapeHtml} from './console-shared.js';
 import {state as consoleState} from './app.js';
 
-const form=$('#bomb-settings'),order=$('#bomb-order');
-let game,pending=false,dirty=false,stamp='',historyStamp='',orderStamp='',draggedId=null,kickArmed=null,kickTimer=0;
+const form=$('#bomb-settings'),order=$('#bomb-order'),restartForm=$('#bomb-restart-rule'),waitingList=$('#bomb-waiting');
+let game,pending=false,dirty=false,restartDirty=false,restartStamp='',waitingStamp='',roundStamp='',stamp='',historyStamp='',orderStamp='',draggedId=null,kickArmed=null,kickTimer=0;
 function connectionNote(){
   $('#bomb-live-note').textContent=dirty?'设置未保存':consoleState?.live?.status==='connected'?'':'请先连接直播间';
 }
@@ -32,8 +32,21 @@ function render(next){
   }
   for(const button of document.querySelectorAll('[data-bomb-scene]')){const on=button.dataset.bombScene===(s.config.scene||'classic');button.setAttribute('aria-checked',on);button.classList.toggle('active',on);button.disabled=pending;}
   $('#bomb-layout-reset').disabled=pending||!Object.keys(s.config.layout||{}).length;
+  const ruleStamp=JSON.stringify([s.config.restart_command,s.config.restart_users]);
+  if(!restartDirty&&restartStamp!==ruleStamp){restartStamp=ruleStamp;restartForm.elements.restart_command.value=s.config.restart_command||'重开';restartForm.elements.restart_users.value=(s.config.restart_users||[]).join('\n');}
+  for(const el of restartForm.elements)el.disabled=pending;
+  // 观众发弹幕重开时提醒一下主播
+  const nextRound=s.round?JSON.stringify([s.round.started_at,s.round.started_by]):'';
+  if(roundStamp&&nextRound!==roundStamp&&s.round?.started_by)toast(`${s.round.started_by} 发弹幕重开了一局`);
+  roundStamp=nextRound;
   connectionNote();
-  renderOrder();
+  renderOrder();renderWaiting();
+}
+function renderWaiting(){
+  const waiting=game.waiting||[],next=JSON.stringify([waiting.map(p=>[p.id,p.name,p.face]),pending,kickArmed]);
+  $('#bomb-waiting-wrap').hidden=!waiting.length;$('#bomb-waiting-count').textContent=waiting.length;
+  if(next===waitingStamp)return;waitingStamp=next;
+  waitingList.innerHTML=waiting.map(p=>{const name=escapeHtml(p.name),armed=kickArmed===p.id;return `<li data-player-id="${escapeHtml(p.id)}"><span class="bomb-order-avatar">${p.face?`<img src="/api/avatar?url=${encodeURIComponent(p.face)}" alt="" loading="lazy">`:escapeHtml(Array.from(p.name)[0]||'？')}</span><span class="bomb-order-name" title="${name}">${name}</span><button class="bomb-kick${armed?' armed':''}" data-kick-bomb aria-label="${armed?'确认踢出':'踢出'}${name}" ${pending?'disabled':''}>${armed?'确认':'踢出'}</button></li>`;}).join('');
 }
 function renderOrder(){
   const queued=game.config.guess_mode==='queue';
@@ -57,6 +70,12 @@ async function action(input){
 }
 const run=work=>async event=>{event?.preventDefault();try{await work(event);}catch(error){toast(error.message,true);}};
 form.addEventListener('input',()=>{dirty=true;render();});
+restartForm.addEventListener('input',()=>{restartDirty=true;});
+restartForm.addEventListener('submit',run(async()=>{
+  const users=restartForm.elements.restart_users.value.split(/[\n,，]/).map(name=>name.trim()).filter(Boolean);
+  await action({action:'restart_rule',restart_command:restartForm.elements.restart_command.value,restart_users:users});
+  restartDirty=false;restartStamp='';render();toast(users.length?`已保存：${users.length} 位观众和主播可以发「${game.config.restart_command}」重开`:`已保存：主播本人发「${game.config.restart_command}」可以重开`);
+}));
 form.addEventListener('submit',run(async()=>{
   await action({action:'configure',config:{keyword:form.elements.keyword.value,min:Number(form.elements.min.value),max:Number(form.elements.max.value),user_cooldown_seconds:Number(form.elements.user_cooldown_seconds.value),guess_mode:form.elements.guess_mode.value}});
   dirty=false;stamp='';render();toast('数字炸弹设置已保存');
@@ -66,6 +85,11 @@ async function movePlayer(id,to){
   if(pending||from<0||to<0||to>=ids.length||from===to)return;
   ids.splice(from,1);ids.splice(to,0,id);await action({action:'reorder',ids});
 }
+waitingList.onclick=run(async event=>{
+  const kick=event.target.closest('[data-kick-bomb]');if(!kick||kick.disabled)return;
+  const id=kick.closest('[data-player-id]').dataset.playerId;if(kickArmed!==id)return armKick(id);
+  clearTimeout(kickTimer);kickArmed=null;const name=game.waiting.find(p=>p.id===id)?.name;await action({action:'kick',id});toast(`已把 ${name} 移出候补`);
+});
 order.onclick=run(async event=>{
   const kick=event.target.closest('[data-kick-bomb]');
   if(kick&&!kick.disabled){const id=kick.closest('[data-player-id]').dataset.playerId;if(kickArmed!==id)return armKick(id);clearTimeout(kickTimer);kickArmed=null;const name=game.players.find(p=>p.id===id)?.name;await action({action:'kick',id});toast(`已踢出 ${name}`);return;}

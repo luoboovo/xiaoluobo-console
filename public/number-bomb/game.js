@@ -69,13 +69,34 @@ function update(next){
   if(changed){for(const row of rows.values())row.remove();rows.clear();page=0;lastGuess='';}
   const last=next.round?.guesses[0],key=last?JSON.stringify([last.time,last.value]):'';
   if(key!==lastGuess){page=last?Math.floor((last.value-next.config.min)/100):0;lastGuess=key;}
-  game=next;clockOffset=next.now-Date.now();stage.className=next.phase;
+  announce(game,next);
+  game=next;clockOffset=next.now-Date.now();stage.className=next.phase;renderWaiting();
   applyScene(next.config.scene);if(!layoutPending)layout=next.config.layout||{};applyLayout();renderRange();
   const done=next.phase==='exploded';$('#explosion').hidden=!done;
   if(done){const loser=next.players.find(p=>p.id===next.round.loser_id)||(next.round.loser_id===next.host?.id?next.host:null);showAvatar($('#loser-avatar'),loser);$('#loser-name').textContent=loser.name;$('#secret-number').textContent=next.round.secret;}
   $('#bomb-announcement').textContent=done?`${$('#loser-name').textContent}踩中${next.round.secret}`:next.phase==='enrolling'?'等待开始':next.phase==='paused'?'已暂停':`可猜范围${next.round.min}到${next.round.max}`;
   if(next.config.guess_mode==='queue'&&next.phase==='running')$('#bomb-announcement').textContent+='，轮到'+next.players.find(p=>p.id===next.round.turn_id)?.name;
   renderGrid();renderPlayers();
+}
+// ---- 候补：游戏中发口令的观众先候补，下一局自动加入 ----
+function renderWaiting(){
+  const waiting=game.waiting||[],hint=$('#waiting-hint');
+  hint.hidden=!waiting.length;if(hint.hidden)return;
+  const key=JSON.stringify(waiting.slice(-5).map(p=>[p.id,p.face]));
+  if(hint.dataset.key!==key){hint.dataset.key=key;$('#waiting-faces').replaceChildren(...waiting.slice(-5).map(p=>avatar(p)));}
+  $('#waiting-text').textContent=`候补 ${waiting.length} 人 · 下一局加入`;
+}
+// 画面上方的短提示：有人候补、有人发弹幕重开
+function announce(before,next){
+  if(!before)return;
+  const r=next.round,b=before.round;
+  if(r?.started_by&&r.started_at!==b?.started_at)return flash(`🔁 ${r.started_by} 重开了一局`);
+  const old=new Set((before.waiting||[]).map(p=>p.id)),added=(next.waiting||[]).filter(p=>!old.has(p.id));
+  if(added.length)flash(`${added.map(p=>p.name).slice(0,2).join('、')}${added.length>2?` 等 ${added.length} 人`:''} 已候补，下一局加入`);
+}
+function flash(text){
+  const el=$('#bomb-notice');el.textContent=text;el.hidden=false;el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+  clearTimeout(flash.timer);flash.timer=setTimeout(()=>{el.hidden=true;},3600);
 }
 // ---- 画面场景：换背景、换「炸弹」的样子（酒瓶 / 气球 / 水雷）----
 const SCENE_ICON={classic:'💣',tavern:'🍾',carnival:'🎈',ocean:'🌊'};

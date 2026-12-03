@@ -6,9 +6,11 @@
   <section class="bomb-panel" data-part="board" aria-label="数字面板">
     <div id="number-grid" role="list" aria-label="可猜数字"></div>
     <nav id="grid-pages" aria-label="数字翻页" hidden><button id="grid-previous" aria-label="上一页">‹</button><button id="grid-next" aria-label="下一页">›</button></nav>
+    <div id="waiting-hint" hidden><span aria-hidden="true">⏳</span><span id="waiting-faces"></span><span id="waiting-text"></span></div>
     <div id="explosion" hidden><span aria-hidden="true">💥</span><div id="loser-avatar"></div><strong id="secret-number"></strong><span id="loser-name" class="sr-only"></span></div>
   </section>
   <aside id="players-right" class="players right" data-part="right" aria-label="右侧观众"></aside>
   <div id="range-hint" data-part="range" hidden><span class="range-icon" aria-hidden="true">💣</span><span class="range-label">剩余</span><strong id="range-text"></strong><small id="range-count"></small></div>
+  <div id="bomb-notice" role="status" hidden></div>
   <div id="bomb-announcement" class="sr-only" role="status" aria-live="polite"></div>
 </main><div id="bomb-connection" role="status">连接中…</div></body></html>
