@@ -1236,3 +1236,44 @@ test('功能开关：默认全关，开哪个只开哪个、重启后记得；�
     await robot.close();
   } finally { await remove(dir); }
 });
+
+test('机器人：主播、房管发「今日盲盒」，先发总账再按盲盒种类一种一条；普通观众发了不理', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: new Date('2026-11-10T12:00:00').getTime() });
+  const dir = await tempDir('luobo-blind-today-');
+  const services = fakeServices();
+  services.state.live.anchorUid = 88;
+  const robot = await new LiveRobot(dir, { services }).init();
+  try {
+    await robot.action({ action: 'configure', config: { enabled: true, interval_seconds: 1, max_length: 100, gift: { enabled: false } } });
+    robot.receive({ type: 'chat', user: '主播', uid: 88, text: '今日盲盒' });
+    t.mock.timers.tick(2000); await flush();
+    assert.equal(services.sent[0].text, '今天还没有人开盲盒');
+    // 甲开 2 个心动盲盒（15 元一个，开出 20 元和 1 元），乙开 1 个心动、1 个幸运盲盒（50 元，开出 52 元）
+    robot.receive({ type: 'gift', user: '甲', uid: 2, giftId: 12, giftName: '大鸡腿', count: 1, blindGiftName: '心动盲盒', blindGiftPrice: 15000, giftPrice: 20000, transactionId: 'a1' });
+    robot.receive({ type: 'gift', user: '甲', uid: 2, giftId: 10, giftName: '小花花', count: 1, blindGiftName: '心动盲盒', blindGiftPrice: 15000, giftPrice: 1000, transactionId: 'a2' });
+    robot.receive({ type: 'gift', user: '乙', uid: 3, giftId: 10, giftName: '小花花', count: 1, blindGiftName: '心动盲盒', blindGiftPrice: 15000, giftPrice: 1000, transactionId: 'b1' });
+    robot.receive({ type: 'gift', user: '乙', uid: 3, giftId: 13, giftName: '大礼物', count: 1, blindGiftName: '幸运盲盒', blindGiftPrice: 50000, giftPrice: 52000, transactionId: 'b2' });
+    robot.receive({ type: 'chat', user: '路人', uid: 5, text: '今日盲盒' });
+    t.mock.timers.tick(2000); await flush();
+    assert.equal(services.sent.length, 1, '普通观众发了不理');
+    t.mock.timers.tick(10000);
+    robot.receive({ type: 'chat', user: '房管', uid: 6, admin: true, text: '今日盲盒' });
+    for (let i = 0; i < 5; i++) { t.mock.timers.tick(2000); await flush(); }
+    assert.deepEqual(services.sent.slice(1).map(m => m.text), [
+      '今日盲盒：2人开了4个，投入95元，开出74元，亏了21元',
+      '心动盲盒3个：投45元开22元，亏了23元',
+      '幸运盲盒1个：投50元开52元，赚了2元'
+    ]);
+    assert.ok(services.sent.slice(1).every(m => !m.replyMid), '不 @ 人');
+    assert.match((await robot.action({ action: 'test_today_blindbox' })).reply, /^今日盲盒：2人开了4个[\s\S]*\n幸运盲盒1个/);
+    // 第二天重新算；清空记录也清掉
+    t.mock.timers.tick(24 * 3600 * 1000);
+    assert.equal((await robot.action({ action: 'test_today_blindbox' })).reply, '今天还没有人开盲盒');
+    await robot.close();
+    const reloaded = await new LiveRobot(dir, { services }).init();
+    assert.ok(reloaded.blind.daily.bilibili['2026-11-10'].boxes['心动盲盒'].count === 3, '重启后还在');
+    await reloaded.action({ action: 'clear_blindbox' });
+    assert.equal(reloaded.blind.daily.bilibili, undefined);
+    await reloaded.close();
+  } finally { await robot.close(); await remove(dir); }
+});

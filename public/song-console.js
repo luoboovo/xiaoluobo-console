@@ -1,0 +1,82 @@
+import {$,api,toast,escapeHtml} from './console-shared.js';
+import {state as consoleState} from './app.js';
+
+// 点歌台控制台：正在唱、排队（唱这首 / 置顶 / 删除）、手动加歌、风格和透明（改了马上存）、口令和限制（点保存）。
+const form=$('#song-settings');
+let game=null,pending=false,dirty=false,queueStamp='',logStamp='';
+const clock=time=>new Date(time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+
+async function act(body,done){
+  if(pending)return;
+  pending=true;render();
+  try{const result=await api('/api/song/action',body);game=result.state;if(done)toast(done);}
+  catch(error){toast(error.message,true);}
+  finally{pending=false;render();}
+}
+function note(){$('#song-live-note').textContent=dirty?'设置未保存':consoleState?.live?.status==='connected'?'':'请先连接直播间，观众的点歌弹幕才进得来';}
+// CD 唱片机的状态：电脑在放什么、读不到的原因
+function playerText(c,p){
+  if(!c.cd)return '没开：画面上不显示唱片机，也不读电脑在放的歌。';
+  if(!p.available)return p.error||'这台电脑读不到播放器的歌名（只有 Windows 能读），CD 还是会跟着声音转。';
+  if(p.error)return p.error;
+  if(!p.running)return '正在连接 Windows 的播放器信息…';
+  const t=p.track;if(!t)return '电脑现在没在放歌。';
+  return `电脑${t.playing?'在放':'暂停了'}：${t.title}${t.artist?' - '+t.artist:''}（${t.app}）`;
+}
+function render(next){
+  if(next)game=next;if(!game)return;
+  const c=game.config;
+  $('#song-status').textContent=`${c.transparent?'背景透明':'带底板'} · 排队 ${game.songs.length} 首`;
+  $('#song-now').innerHTML=game.current?`<b>《${escapeHtml(game.current.song)}》</b><span>${escapeHtml(game.current.user)} 点的</span>`:'还没开始唱';
+  $('#song-next').textContent=game.songs.length?`下一首：${game.songs[0].song}`:'下一首';
+  $('#song-next').disabled=pending||(!game.songs.length&&!game.current);
+  $('#song-finish').hidden=!game.current;$('#song-finish').disabled=pending;
+  $('#song-clear').disabled=pending||!game.songs.length;
+  $('#song-count').textContent=game.songs.length;
+  const qs=JSON.stringify(game.songs.map(s=>[s.id,s.song,s.user]))+pending;
+  if(qs!==queueStamp){
+    queueStamp=qs;
+    $('#song-queue').innerHTML=game.songs.length?game.songs.map((s,i)=>`<li data-id="${escapeHtml(s.id)}"><span class="song-n">${i+1}</span><span class="song-name">${escapeHtml(s.song)}</span><span class="song-user">${escapeHtml(s.user)}</span><span class="song-ops"><button class="text-button" data-op="play" ${pending?'disabled':''}>唱这首</button>${i?`<button class="text-button" data-op="top" ${pending?'disabled':''}>置顶</button>`:''}<button class="text-button danger" data-op="remove" ${pending?'disabled':''}>删除</button></span></li>`).join(''):'<li class="lottery-empty">还没有人点歌</li>';
+  }
+  const ls=JSON.stringify(game.log.map(x=>[x.time,x.text]));
+  if(ls!==logStamp){
+    logStamp=ls;
+    $('#song-log').innerHTML=game.log.length?game.log.slice(0,20).map(x=>`<li class="${x.kind==='reject'?'reject':''}"><time>${clock(x.time)}</time>${x.kind==='reject'?'没点上 · ':''}${escapeHtml(x.text)}</li>`).join(''):'<li class="lottery-empty">暂无记录</li>';
+  }
+  for(const radio of document.querySelectorAll('[name="song-style"]')){radio.checked=radio.value===c.style;radio.disabled=pending;}
+  $('#song-transparent').checked=c.transparent;$('#song-transparent').disabled=pending;
+  $('#song-cd').checked=c.cd;$('#song-cd').disabled=pending;
+  $('#song-auto').checked=c.auto_match;$('#song-auto').disabled=pending||!c.cd;
+  $('#song-player').textContent=playerText(c,game.player||{});
+  if(!dirty)for(const key of ['title','keyword','cooldown_seconds','per_user','max_queue','control_next'])if(document.activeElement!==form.elements[key])form.elements[key].value=c[key];
+  for(const el of form.elements)el.disabled=pending;
+  note();
+}
+$('#song-queue').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-op]');if(!button)return;
+  const id=button.closest('li').dataset.id,op=button.dataset.op;
+  act({action:op,id},op==='remove'?'已删除':op==='top'?'已置顶':'开始唱这首');
+});
+$('#song-next').onclick=()=>act({action:'next'});
+$('#song-finish').onclick=()=>act({action:'finish'},'这首唱完了');
+$('#song-clear').onclick=()=>{if(confirm('清空排队的所有歌？正在唱的那首不会清。'))act({action:'clear'},'排队已清空');};
+$('#song-add').addEventListener('submit',event=>{
+  event.preventDefault();const f=event.target,song=f.elements.song.value.trim(),user=f.elements.user.value.trim();
+  if(!song)return toast('请填歌名',true);
+  act({action:'add',song,user},`已加入《${song}》`).then(()=>{if(game?.songs.some(s=>s.song===song))f.elements.song.value='';});
+});
+$('#song-styles').addEventListener('change',event=>{if(event.target.name==='song-style')act({action:'configure',config:{style:event.target.value}},'画面风格已切换');});
+$('#song-cd').addEventListener('change',event=>act({action:'configure',config:{cd:event.target.checked}},event.target.checked?'CD 唱片机已打开':'CD 唱片机已关闭'));
+$('#song-auto').addEventListener('change',event=>act({action:'configure',config:{auto_match:event.target.checked}},event.target.checked?'对上队里的歌会自动开始唱':'不自动换歌了'));
+$('#song-transparent').addEventListener('change',event=>act({action:'configure',config:{transparent:event.target.checked}},event.target.checked?'背景已改成透明':'背景已改成带底板'));
+form.addEventListener('input',()=>{dirty=true;note();});
+form.addEventListener('submit',event=>{
+  event.preventDefault();
+  const config={title:form.elements.title.value.trim(),keyword:form.elements.keyword.value.trim(),cooldown_seconds:Number(form.elements.cooldown_seconds.value),per_user:Number(form.elements.per_user.value),max_queue:Number(form.elements.max_queue.value),control_next:form.elements.control_next.value.trim()};
+  act({action:'configure',config},'点歌设置已保存').then(()=>{if(game&&game.config.keyword===config.keyword&&game.config.title===config.title){dirty=false;render();}});
+});
+$('#song-open').onclick=()=>window.open('/song/','_blank');
+$('#song-copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+'/song/');toast('点歌台画面地址已复制，直播软件用浏览器源，宽 420、高 600');}catch{toast('复制失败，请手动复制：'+location.origin+'/song/',true);}};
+addEventListener('song-state',event=>render(event.detail));
+addEventListener('console-state',note);
+api('/api/song/state').then(state=>render(state)).catch(error=>toast(error.message,true));

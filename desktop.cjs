@@ -1,4 +1,4 @@
-const { app, BrowserWindow, safeStorage, dialog, screen, ipcMain, session, shell, Tray, Menu } = require('electron');
+const { app, BrowserWindow, safeStorage, dialog, screen, ipcMain, session, shell, Tray, Menu, desktopCapturer } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { startServer } = require('./server.cjs');
@@ -133,7 +133,9 @@ else {
     background = (await fs.readFile(startupPath, 'utf8').then(JSON.parse).catch(() => ({}))).background === true;
     const startup = createStartup(startupPath);
     syncTray();
-    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, snapshotTools, startup, autoSyncGifts: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
+    // 点歌台的 CD 唱片机：听电脑的声音
+    const audioMeter=require('./lib/audio-meter-desktop.cjs').createAudioMeter({BrowserWindow,session,desktopCapturer,ipcMain,pageUrl:()=>runtime?.url?runtime.url+'/song/meter/':'',log:(level,event,data)=>diagnostics?.log(level,event,data)});
+    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, audioMeter, snapshotTools, startup, autoSyncGifts: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
     const boundsPath = path.join(dataDir, 'overtime-window.json');
     const loadBounds = async file => {
       const bounds = await fs.readFile(file,'utf8').then(JSON.parse).catch(() => ({}));
@@ -148,7 +150,7 @@ else {
     const mediaBoundsPath = path.join(dataDir,'overtime-media-window.json');
     let mediaBounds = await loadBounds(mediaBoundsPath);
     // 后台看直播的隐藏窗口（送礼截图）不算：主窗口关了就退出。
-    const quitIfOnlyMedia = () => { if (BrowserWindow.getAllWindows().every(win => win === mediaWindow || snapshotTools.owns(win))) app.quit(); };
+    const quitIfOnlyMedia = () => { if (BrowserWindow.getAllWindows().every(win => win === mediaWindow || snapshotTools.owns(win) || audioMeter.owns(win))) app.quit(); };
     // A hidden media window keeps its renderer and last image or video decoded; release it after a minute without media.
     let mediaIdleTimer;
     const showMedia = cue => {

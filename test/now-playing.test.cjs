@@ -1,0 +1,39 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {EventEmitter}=require('node:events');
+const {PassThrough}=require('node:stream');
+const {NowPlaying,pick,appName}=require('../lib/now-playing.cjs');
+
+test('挑电脑在放的歌：正在放的优先，没歌名的不算，播放器名字换成好认的', ()=>{
+  assert.equal(pick([]),null);
+  assert.equal(pick([{app:'x',title:'  ',status:'Playing'}]),null);
+  assert.deepEqual(pick([{app:'Chrome',title:'广告',artist:'',status:'Paused'},{app:'QQMusic.exe',title:'晴天',artist:'周杰伦',status:'Playing'}]),{title:'晴天',artist:'周杰伦',app:'QQ音乐',playing:true});
+  assert.equal(appName('cloudmusic.exe'),'网易云音乐');assert.equal(appName('Spotify.exe'),'Spotify');assert.equal(appName('C:\\foo\\Player.exe'),'Player');
+});
+
+test('读歌名的进程：一行一份 JSON，断了会重开，停了就不再重开；不是 Windows 直接说读不到', async t=>{
+  const children=[];
+  const spawnProcess=(cmd,args)=>{const child=Object.assign(new EventEmitter(),{stdout:new PassThrough(),stderr:new PassThrough(),killed:false,kill(){this.killed=true;}});child.args=args;children.push(child);return child;};
+  const np=new NowPlaying({platform:'win32',spawnProcess,retryMs:10});
+  const states=[];np.on('state',s=>states.push(s));
+  np.start();np.start();
+  assert.equal(children.length,1,'重复 start 不开第二个');
+  assert.ok(children[0].args.includes('-EncodedCommand'));
+  children[0].stdout.write('噪音\n[{"app":"QQMusic.exe","title":"晴');
+  children[0].stdout.write('天","artist":"周杰伦","status":"Playing"}]\n');
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(np.state.track,{title:'晴天',artist:'周杰伦',app:'QQ音乐',playing:true});
+  assert.equal(np.state.running,true);
+  children[0].emit('exit',1);
+  assert.equal(np.state.running,false);assert.equal(np.state.track,null);
+  await new Promise(r=>setTimeout(r,40));
+  assert.equal(children.length,2,'断了过一会儿重开');
+  np.stop();
+  assert.ok(children[1].killed);
+  await new Promise(r=>setTimeout(r,40));
+  assert.equal(children.length,2,'停了不再重开');
+  const mac=new NowPlaying({platform:'darwin',spawnProcess});
+  mac.start();
+  assert.equal(mac.state.available,false);assert.match(mac.state.error,/Windows/);
+  assert.equal(children.length,2);
+});

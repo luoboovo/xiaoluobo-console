@@ -4,7 +4,7 @@ import {probe} from './overtime-console.js';
 
 const form=$('#robot-settings'),testForm=$('#robot-test-form');
 // 表单字段与配置路径一一对应；数字字段提交时转成数字。
-const FIELDS=['names','max_length','interval_seconds','welcome.template','welcome.merge_seconds','welcome.user_cooldown_minutes','welcome.back_days','welcome.back_template','gift.ai_all','gift.blind_template','gift.guard_template','gift.merge_seconds','gift.min_value','gift.big_value','follow.template','blindbox.keyword','blindbox.require_mention','blindbox.template','blindbox.empty_template','ai.provider','ai.base_url','ai.model','ai.persona','ai.max_chars','ai.user_cooldown_seconds','cue.interval_minutes','cue.silent_minutes','cue.active_minutes','cue.user_cooldown_minutes','cue.templates','cue.random_templates','cue.use_ai','scene_command.who','scene_command.users','entrance.cooldown_minutes'];
+const FIELDS=['names','max_length','interval_seconds','welcome.template','welcome.merge_seconds','welcome.user_cooldown_minutes','welcome.back_days','welcome.back_template','gift.ai_all','gift.blind_template','gift.guard_template','gift.merge_seconds','gift.min_value','gift.big_value','follow.template','blindbox.keyword','blindbox.require_mention','blindbox.template','blindbox.empty_template','blindbox.today_keyword','blindbox.today_template','blindbox.today_box_template','blindbox.today_empty','ai.provider','ai.base_url','ai.model','ai.persona','ai.max_chars','ai.user_cooldown_seconds','cue.interval_minutes','cue.silent_minutes','cue.active_minutes','cue.user_cooldown_minutes','cue.templates','cue.random_templates','cue.use_ai','scene_command.who','scene_command.users','entrance.cooldown_minutes'];
 const KINDS={welcome:'欢迎',gift:'谢礼',guard:'大航海',follow:'关注',query:'盲盒',ai:'AI',manual:'手动',cue:'点名',scene:'场景',like:'点赞',entrance:'进场',pk:'连麦',visit:'串门'};
 const STATUS={queued:'待发送',sending:'发送中',sent:'已发送',failed:'失败',skipped:'已跳过',preview:'仅显示'};
 const time=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -574,7 +574,7 @@ $('#robot-like-form').addEventListener('submit',run(async event=>{
 testForm.addEventListener('submit',run(async()=>{
   const mode=testForm.elements.mode.value,user=testForm.elements.user.value.trim()||'测试观众',text=testForm.elements.text.value.trim();
   const output=$('#robot-test-result'),button=testForm.querySelector('button');
-  if(!['blindbox','pk'].includes(mode)&&!text)throw new Error('请填写内容');
+  if(!['blindbox','today_blindbox','pk'].includes(mode)&&!text)throw new Error('请填写内容');
   button.disabled=true;output.hidden=false;output.textContent=mode==='ai'?'DeepSeek 思考中…':'处理中…';
   try{
     if(mode==='say'){await action({action:'say',text});output.textContent='已加入发言队列，结果见发言记录。';}
@@ -582,11 +582,11 @@ testForm.addEventListener('submit',run(async()=>{
       const value=Number(text);if(!Number.isFinite(value)||value<0)throw new Error('请填礼物金额（元），比如 52');
       const result=await action({action:'test_gift',user,value});output.textContent=result.reply;
     }
-    else{const result=await action({action:mode==='ai'?'test':mode==='pk'?'test_pk':'test_blindbox',user,text});output.textContent=result.reply;}
+    else{const result=await action({action:mode==='ai'?'test':mode==='pk'?'test_pk':mode==='today_blindbox'?'test_today_blindbox':'test_blindbox',user,text});output.textContent=result.reply;}
   }catch(error){output.textContent=error.message;throw error;}
   finally{button.disabled=false;}
 }));
-testForm.elements.mode.addEventListener('change',()=>{const mode=testForm.elements.mode.value;testForm.elements.text.placeholder=mode==='gift'?'礼物总金额（元），比如 52；按已保存的分档':mode==='blindbox'?'填上面的观众昵称即可，这里可不填':mode==='pk'?'不填就查现在连麦的对象；也可以填一个房间号试试':mode==='say'?'要发到直播间的弹幕':'比如：主播今天吃什么？';});
+testForm.elements.mode.addEventListener('change',()=>{const mode=testForm.elements.mode.value;testForm.elements.text.placeholder=mode==='gift'?'礼物总金额（元），比如 52；按已保存的分档':mode==='blindbox'?'填上面的观众昵称即可，这里可不填':mode==='today_blindbox'?'不用填，按今天的记账总结':mode==='pk'?'不填就查现在连麦的对象；也可以填一个房间号试试':mode==='say'?'要发到直播间的弹幕':'比如：主播今天吃什么？';});
 addEventListener('robot-state',event=>render(event.detail));
 addEventListener('console-state',note);
 async function load(){const room=currentRoom,state=await api(`/api/robot/state?room=${encodeURIComponent(room)}`);if(room===currentRoom)render({...state,room});}

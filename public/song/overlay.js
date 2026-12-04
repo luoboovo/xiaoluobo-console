@@ -1,0 +1,104 @@
+// 点歌台画面：订阅 song-request，画「正在唱」和排队列表；放不下就把列表复制一份循环往上滚。
+// ?preview=1：控制台里的预览，透明时铺棋盘格、不透明时铺灰底，看得出效果。
+const params=new URLSearchParams(location.search),preview=params.has('preview');
+const $=selector=>document.querySelector(selector);
+const board=$('#board'),list=$('#list'),win=$('#win');
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.15 6.38 20.1l1.07-6.25L2.9 9.4l6.3-.9z" fill="#EF9F27" stroke="#BA7517" stroke-width="1" stroke-linejoin="round"/></svg>';
+const NOTE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5.5l11-2V16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="3" fill="currentColor"/><circle cx="17.5" cy="16" r="3" fill="currentColor"/></svg>';
+let game=null,lastToast=0,layoutKey='';
+// CD 唱片机：bars 是 12 根频谱条；heardAt = 上次听到声音的时间；peak 用来把音量自动放大到看得出跳动
+const BAR_COUNT=12,cd=$('#cd'),bars=$('#bars');
+bars.append(...Array.from({length:BAR_COUNT},()=>document.createElement('i')));
+let heardAt=0,audioAt=0,peak=.2;
+
+function text(el,value){el.textContent=value;return el;}
+function mark(style,index,song){
+  const el=document.createElement('span');el.className='mark';
+  if(style==='carrot')el.textContent=String(index+1);
+  else if(style==='bunny')el.textContent=Array.from(song.user||'？')[0]||'？';
+  else el.innerHTML=style==='cloud'?STAR:NOTE;
+  return el;
+}
+function row(style,song,index){
+  const li=document.createElement('li');li.className='row';
+  li.append(mark(style,index,song),text(document.createElement('span'),song.song),text(document.createElement('span'),song.user));
+  li.children[1].className='song';li.children[2].className='who';
+  return li;
+}
+function render(){
+  if(!game)return;
+  const c=game.config,style=c.style;
+  board.className=`style-${style} ${c.transparent?'see':'solid'}`;
+  document.body.classList.toggle('preview',preview);
+  document.body.classList.toggle('see',c.transparent);document.body.classList.toggle('live',!c.transparent);
+  $('#title').textContent=c.title;
+  $('#tip').textContent=`弹幕发「${c.keyword} 歌名」`;
+  document.title=`${c.title} · 小萝卜`;
+  const now=$('#now');
+  now.classList.toggle('empty',!game.current);
+  $('#now-song').textContent=game.current?game.current.song:'还没开始唱';
+  $('#now-user').textContent=game.current?game.current.user:'';
+  renderCd();
+  $('#count').textContent=game.songs.length?`排队 ${game.songs.length} 首`:'';
+  const key=JSON.stringify([style,game.songs.map(s=>[s.id,s.song,s.user])]);
+  if(key!==layoutKey){layoutKey=key;fill();}
+  const add=game.log.find(item=>item.kind==='add');
+  if(add&&add.time>lastToast){
+    if(lastToast)toast(add.text.replace(/，排第\d+首$/,''));
+    lastToast=add.time;
+  }
+}
+// 列表放得下就静止；放不下就再接一份同样的列表，整体往上滚一半（无缝循环），速度按歌数算
+function fill(){
+  const style=game.config.style;
+  list.classList.remove('rolling');list.style.animationDuration='';list.replaceChildren();
+  if(!game.songs.length){const empty=document.createElement('li');empty.className='empty-row';empty.textContent=`排队空空的，快来${game.config.keyword}吧`;list.append(empty);return;}
+  game.songs.forEach((song,i)=>list.append(row(style,song,i)));
+  requestAnimationFrame(()=>{
+    if(list.scrollHeight<=win.clientHeight+2)return;
+    game.songs.forEach((song,i)=>list.append(row(style,song,i)));
+    list.style.animationDuration=`${Math.max(8,game.songs.length*2.2)}s`;
+    list.classList.add('rolling');
+  });
+}
+function renderCd(){
+  const c=game.config,p=game.player||{},t=p.track;
+  cd.hidden=!c.cd;if(!c.cd)return;
+  const now=Date.now(),sound=now-heardAt<1500,frames=now-audioAt<3000;
+  cd.classList.toggle('on',sound||!!t?.playing);
+  // 没收到声音数据：播放器说在放就让频谱条自己跳
+  cd.classList.toggle('fake',!frames);
+  $('#cd-title').textContent=t?t.title:sound?'♪ 音乐中…':'等音乐响起来…';
+  $('#cd-app').textContent=t?[t.artist,t.app].filter(Boolean).join(' · ')||'电脑在放':'电脑在放';
+}
+// 电脑声音一帧（大约每秒 12 次）：频谱条按最近的最大值自动缩放
+function audio(frame){
+  if(!frame){audioAt=0;heardAt=0;for(const bar of bars.children)bar.style.transform='';if(game)renderCd();return;}
+  const values=Array.isArray(frame.bands)?frame.bands:[];
+  const top=Math.max(0,...values);
+  audioAt=Date.now();if(top>.04||frame.level>.02)heardAt=audioAt;
+  peak=Math.max(.15,peak*.985,top);
+  Array.from(bars.children).forEach((bar,i)=>{
+    const v=values.length?values[Math.floor(i*values.length/BAR_COUNT)]||0:0;
+    bar.style.transform=`scaleY(${Math.max(.1,Math.min(1,v/peak)).toFixed(2)})`;
+  });
+  if(game&&!game.config.cd)return;
+  if(game)renderCd();
+}
+// 声音停了以后过一会儿让 CD 停下来
+setInterval(()=>{if(game&&game.config.cd)renderCd();},1000);
+function toast(message){
+  const el=$('#toast');el.hidden=true;el.textContent=message;void el.offsetWidth;el.hidden=false;
+  clearTimeout(toast.timer);toast.timer=setTimeout(()=>{el.hidden=true;},3300);
+}
+addEventListener('resize',()=>{layoutKey='';render();});
+const source=new LuoboEvents('/api/events?song=1');
+source.addEventListener('song-request',event=>{
+  const next=JSON.parse(event.data);
+  // 第一次拿到状态时不弹「谁点了什么」，只记下最新一条
+  if(!game)lastToast=next.log.find(item=>item.kind==='add')?.time||1;
+  game=next;render();
+});
+source.addEventListener('song-audio',event=>audio(JSON.parse(event.data)));
+source.onopen=()=>{$('#connection').hidden=true;};
+source.onerror=()=>{$('#connection').textContent='连接中断，正在重连…';$('#connection').hidden=false;};

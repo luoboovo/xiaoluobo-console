@@ -1,0 +1,141 @@
+/* 点歌台画面：四种风格（萝卜便签 carrot / 粉粉兔兔 bunny / 薄荷唱片 vinyl / 云朵星星 cloud），各有不透明和透明两种。
+   字号跟着直播软件里的画面宽度走（推荐 420 × 600），排队区占满剩下的高度，放不下就自动往上滚。 */
+html{font-size:clamp(12px,3.9vw,34px)}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{font-family:'ZCOOL KuaiLe','YouYuan','幼圆','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased}
+body.preview.see{background-color:#d3d1c7;background-image:linear-gradient(45deg,#b4b2a9 25%,transparent 25%,transparent 75%,#b4b2a9 75%),linear-gradient(45deg,#b4b2a9 25%,transparent 25%,transparent 75%,#b4b2a9 75%);background-size:22px 22px;background-position:0 0,11px 11px}
+body.preview.live{background:#5f5e5a}
+#board{position:relative;box-sizing:border-box;margin:1.6rem .7rem .7rem;height:calc(100% - 2.3rem);display:flex;flex-direction:column;font-size:1rem}
+.deco>*{display:none;position:absolute}
+.head{display:flex;align-items:center;gap:.35rem;position:relative;z-index:1}
+.head-icon svg{display:none;width:1.45rem;height:1.6rem}
+#title{margin:0;font-size:1.5rem;font-weight:400;letter-spacing:.04em;white-space:nowrap}
+.tip{margin-left:auto;font-size:.72rem;padding:.15rem .55rem;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.now{display:flex;align-items:center;gap:.55rem;margin:.55rem 0;padding:.5rem .7rem;position:relative;z-index:1}
+.now-icon>*{display:none}
+.now-icon svg{width:1.45rem;height:1.45rem}
+.now-text{min-width:0;flex:1;line-height:1.25}
+.now-text small{display:block;font-size:.68rem}
+.now-text b{font-weight:400;font-size:1.15rem;word-break:break-all}
+.now-text .who{font-size:.75rem;margin-left:.35rem}
+.now.empty b{font-size:.95rem;opacity:.75}
+.win{flex:1;min-height:3rem;overflow:hidden;position:relative;z-index:1}
+.list{list-style:none;margin:0;padding:0}
+.list.rolling{animation:roll linear infinite}
+@keyframes roll{to{transform:translateY(-50%)}}
+.row{display:flex;align-items:center;gap:.45rem;margin-bottom:.38rem;line-height:1.3}
+.row .song{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .who{font-size:.72rem;max-width:5.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mark{flex:none;display:flex;align-items:center;justify-content:center}
+.mark svg{width:1.05rem;height:1.05rem}
+.empty-row{text-align:center;font-size:.85rem;padding:1rem 0;opacity:.85}
+.count{margin:.2rem 0 0;font-size:.7rem;text-align:right;position:relative;z-index:1}
+.toast{position:absolute;left:50%;bottom:1.8rem;transform:translateX(-50%);z-index:5;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;font-size:.85rem;padding:.35rem .9rem;border-radius:999px;animation:pop 3.2s ease forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,.6rem) scale(.9)}10%,82%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-.4rem)}}
+#connection{position:fixed;left:.5rem;bottom:.5rem;font:12px system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.6);padding:.2rem .6rem;border-radius:999px}
+
+/* CD 唱片机：彩虹光泽的 CD + 中间贴纸（颜色跟风格走）+ 唱臂；有声音就转，频谱条跟着跳 */
+.cd{display:flex;align-items:center;gap:.7rem;margin:.55rem 0 0;padding:.45rem .7rem;position:relative;z-index:1;border-radius:1rem;background:var(--cd-bg);color:var(--cd-ink)}
+.cd[hidden]{display:none}
+.cd-deck{flex:none;position:relative;width:3.6rem;height:3.6rem}
+.cd-disc{position:absolute;inset:0;border-radius:50%;box-sizing:border-box;border:.12rem solid rgba(255,255,255,.9);box-shadow:0 .12rem .35rem rgba(0,0,0,.18);
+  background:radial-gradient(circle,transparent 0 30%,rgba(255,255,255,.35) 31% 33%,transparent 34% 100%),conic-gradient(from 20deg,#f4f4f8,#cfe0ff,#f6d3ff,#fff3c4,#cff5e6,#f4f4f8,#d9d3ff,#ffd6e4,#f4f4f8);
+  animation:spin 2.6s linear infinite;animation-play-state:paused}
+.cd-disc::before{content:'';position:absolute;inset:.35rem;border-radius:50%;border:.05rem solid rgba(255,255,255,.55)}
+.cd-label{position:absolute;inset:28%;border-radius:50%;background:var(--cd-accent);box-shadow:inset 0 0 0 .14rem rgba(255,255,255,.6)}
+.cd-label::before{content:'';position:absolute;left:12%;top:40%;width:28%;height:20%;border-radius:999px;background:rgba(255,255,255,.75)}
+.cd-label::after{content:'';position:absolute;inset:38%;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 .06rem rgba(0,0,0,.15)}
+.cd-arm{position:absolute;right:-.35rem;top:-.25rem;width:.32rem;height:2.3rem;border-radius:.2rem;background:var(--cd-arm,#b4b2a9);transform-origin:50% .2rem;transform:rotate(8deg);transition:transform .6s ease}
+.cd-arm::before{content:'';position:absolute;left:50%;top:-.1rem;width:.7rem;height:.7rem;margin-left:-.35rem;border-radius:50%;background:var(--cd-arm,#b4b2a9);box-shadow:inset 0 0 0 .14rem rgba(255,255,255,.5)}
+.cd-arm::after{content:'';position:absolute;left:-.12rem;bottom:-.2rem;width:.56rem;height:.6rem;border-radius:.15rem;background:var(--cd-accent)}
+.cd.on .cd-disc{animation-play-state:running}
+.cd.on .cd-arm{transform:rotate(26deg)}
+.cd-info{min-width:0;flex:1;line-height:1.25}
+.cd-info small{display:block;font-size:.66rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-info b{display:block;font-weight:400;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars{display:flex;align-items:flex-end;gap:.14rem;height:1.05rem;margin-top:.2rem}
+.bars i{flex:1;max-width:.42rem;height:100%;border-radius:.2rem .2rem .08rem .08rem;background:var(--cd-accent);transform-origin:50% 100%;transform:scaleY(.12);transition:transform .09s linear}
+/* 没有声音数据（网页版、或者读不到声音）但播放器说在放：频谱条自己轻轻跳 */
+.cd.on.fake .bars i{animation:hop .9s ease-in-out infinite alternate}
+.cd.on.fake .bars i:nth-child(3n){animation-duration:.7s}.cd.on.fake .bars i:nth-child(3n+1){animation-duration:1.1s;animation-delay:-.3s}.cd.on.fake .bars i:nth-child(4n){animation-delay:-.6s}
+@keyframes hop{from{transform:scaleY(.15)}to{transform:scaleY(.85)}}
+
+/* 描边字（透明背景时用）：--edge 是描边颜色 */
+#board.see .head,#board.see .now,#board.see .cd,#board.see .row,#board.see .count,#board.see .empty-row{color:#fff;text-shadow:.07rem 0 var(--edge),-.07rem 0 var(--edge),0 .07rem var(--edge),0 -.07rem var(--edge),.05rem .05rem var(--edge),-.05rem -.05rem var(--edge),.05rem -.05rem var(--edge),-.05rem .05rem var(--edge),0 .12rem .2rem rgba(0,0,0,.35)}
+.see .tip{display:none}
+#board.see .cd{background:transparent}
+
+/* 1. 萝卜便签 */
+.style-carrot{--edge:#d85a30;--cd-bg:#ffe3d3;--cd-ink:#712b13;--cd-accent:#f0997b;--cd-arm:#d3a58f}
+.style-carrot.solid{background:#fff6e5;border:.16rem dashed #f0997b;border-radius:1.25rem;padding:1.05rem .8rem .6rem}
+.style-carrot .tape{display:block;top:-.6rem;left:50%;width:4.5rem;height:1.1rem;margin-left:-2.25rem;transform:rotate(-4deg);background:rgba(250,199,117,.85);border-radius:.2rem}
+.style-carrot.see .tape{display:none}
+.style-carrot .i-carrot,.style-carrot .i-mic{display:block}
+.style-carrot .head{color:#d85a30}.style-carrot .tip{background:#faece7;color:#993c1d}
+.style-carrot .now{background:#ffe3d3;border-radius:.9rem;color:#712b13}.style-carrot .now small,.style-carrot .now .who{color:#d85a30}
+.style-carrot .row{background:#fff;border-radius:999px;padding:.25rem .65rem .25rem .25rem;color:#4a1b0c}
+.style-carrot .row .who{color:#d85a30}
+.style-carrot .mark{width:1.35rem;height:1.35rem;border-radius:50%;background:#f0997b;color:#fff;font-size:.72rem}
+.style-carrot .count,.style-carrot .empty-row{color:#d85a30}
+.style-carrot .toast{background:#d85a30;color:#fff}
+.style-carrot.see .now,.style-carrot.see .row{background:transparent}
+.style-carrot.see .now small,.style-carrot.see .who{color:#ffe3d3}
+.style-carrot.see .i-mic{color:#fff}
+
+/* 2. 粉粉兔兔 */
+.style-bunny{--edge:#d4537e;--cd-bg:#fff;--cd-ink:#72243e;--cd-accent:#ed93b1;--cd-arm:#f4c0d1}
+.style-bunny.solid{background:#fbeaf0;border:.2rem solid #fff;border-radius:1.6rem;padding:.9rem .8rem .6rem}
+.style-bunny .ear{display:block;top:-1.9rem;width:1.65rem;height:2.8rem;border-radius:50%;background:#fbeaf0;border:.2rem solid #fff;z-index:0}
+.style-bunny .ear::after{content:'';position:absolute;left:.45rem;top:.5rem;width:.75rem;height:1.65rem;border-radius:50%;background:#f4c0d1}
+.style-bunny .ear-l{left:22%;transform:rotate(-12deg)}.style-bunny .ear-r{right:22%;transform:rotate(12deg)}
+.style-bunny.see .ear{display:none}
+.style-bunny .i-heart,.style-bunny .i-note{display:block}
+.style-bunny .head{color:#d4537e}.style-bunny .tip{background:#fff;color:#993556}
+.style-bunny .now{background:#fff;border-radius:1.1rem 1.1rem 1.1rem .35rem;color:#72243e}.style-bunny .now small,.style-bunny .now .who,.style-bunny .i-note{color:#d4537e}
+.style-bunny .row{background:#fff;border-radius:1rem 1rem 1rem .25rem;padding:.3rem .65rem .3rem .3rem;color:#4b1528}
+.style-bunny .row .who{color:#d4537e}
+.style-bunny .mark{width:1.5rem;height:1.5rem;border-radius:50%;background:#ed93b1;color:#fff;font-size:.75rem;overflow:hidden}
+.style-bunny .count,.style-bunny .empty-row{color:#d4537e}
+.style-bunny .toast{background:#d4537e;color:#fff}
+/* 兔兔透明：底板没了，气泡留着（白气泡在什么画面上都看得清） */
+#board.style-bunny.see .now,#board.style-bunny.see .row,#board.style-bunny.see .cd{text-shadow:none}
+#board.style-bunny.see .cd{background:rgba(255,255,255,.9);color:#72243e}
+.style-bunny.see .now,.style-bunny.see .row{background:rgba(255,255,255,.9)}
+#board.style-bunny.see .now{color:#72243e}#board.style-bunny.see .row{color:#4b1528}
+
+
+/* 3. 薄荷唱片 */
+.style-vinyl{--edge:#085041;--cd-bg:#fff;--cd-ink:#04342c;--cd-accent:#5dcaa5;--cd-arm:#9fe1cb}
+.style-vinyl.solid{background:#e1f5ee;border:.16rem solid #5dcaa5;border-radius:1.25rem;padding:.9rem .8rem .6rem}
+.style-vinyl .i-phones{display:block}
+.style-vinyl .disc{display:block;width:2.3rem;height:2.3rem;border-radius:50%;background:#2c2c2a;border:.2rem solid #444441;position:relative;animation:spin 3s linear infinite;box-sizing:border-box}
+.style-vinyl .disc::after{content:'';position:absolute;inset:.55rem;border-radius:50%;background:#5dcaa5}
+.style-vinyl .disc::before{content:'';position:absolute;inset:.3rem;border-radius:50%;border:.06rem solid #5f5e5a}
+@keyframes spin{to{transform:rotate(360deg)}}
+.style-vinyl .head{color:#0f6e56}.style-vinyl .tip{background:#fff;color:#085041}
+.style-vinyl .now{background:#fff;border-radius:.9rem;color:#04342c}.style-vinyl .now small,.style-vinyl .now .who{color:#1d9e75}
+.style-vinyl .row{border-bottom:.13rem dotted #9fe1cb;padding:.15rem .1rem .3rem;color:#04342c}
+.style-vinyl .row .who{color:#0f6e56}
+.style-vinyl .mark{color:#1d9e75}
+.style-vinyl .count,.style-vinyl .empty-row{color:#0f6e56}
+.style-vinyl .toast{background:#0f6e56;color:#fff}
+.style-vinyl.see .now{background:transparent}
+.style-vinyl.see .row{border-bottom-color:rgba(255,255,255,.65)}
+.style-vinyl.see .mark,.style-vinyl.see .who,.style-vinyl.see .now small{color:#fff}
+
+/* 4. 云朵星星 */
+.style-cloud{--edge:#185fa5;--cd-bg:#fff;--cd-ink:#042c53;--cd-accent:#85b7eb;--cd-arm:#b5d4f4}
+.style-cloud.solid{background:#e6f1fb;border-radius:1.4rem;padding:1.2rem .8rem .6rem;margin-top:2.6rem;height:calc(100% - 3.3rem)}
+.style-cloud .cloud{display:block;border-radius:50%;background:#e6f1fb;z-index:0}
+.style-cloud .c1{top:-1.2rem;left:8%;width:3.4rem;height:3.4rem}.style-cloud .c2{top:-1.9rem;left:24%;width:4.4rem;height:4.4rem}
+.style-cloud .c3{top:-1.3rem;left:44%;width:3.6rem;height:3.6rem}.style-cloud .c4{top:-.8rem;left:60%;width:2.8rem;height:2.8rem}
+.style-cloud.see .cloud{display:none}
+.style-cloud .i-cloud,.style-cloud .i-star{display:block}
+.style-cloud .head{color:#185fa5}.style-cloud .tip{background:#fff;color:#0c447c}
+.style-cloud .now{background:#fff;border-radius:999px;color:#042c53;padding:.4rem .9rem}.style-cloud .now small,.style-cloud .now .who{color:#378add}
+.style-cloud .row{background:rgba(255,255,255,.72);border-radius:.75rem;padding:.25rem .5rem;color:#042c53}
+.style-cloud .row .who{color:#378add}
+.style-cloud .count,.style-cloud .empty-row{color:#185fa5}
+.style-cloud .toast{background:#185fa5;color:#fff}
+.style-cloud.see .now,.style-cloud.see .row{background:transparent}
+.style-cloud.see .who,.style-cloud.see .now small{color:#fff}

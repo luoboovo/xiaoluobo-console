@@ -1,0 +1,35 @@
+.song-workspace{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr) 280px;gap:18px;align-items:start}
+.song-main,.song-side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.song-preview-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted,#6b7785);margin-bottom:10px}
+.song-frame-box{aspect-ratio:7/10;border-radius:14px;overflow:hidden;background:#5f5e5a}
+.song-frame-box iframe{width:100%;height:100%;border:0;display:block}
+.song-now{margin:4px 0 0;font-size:15px}.song-now b{font-size:20px;font-weight:700;margin-right:8px}.song-now span{color:var(--muted,#6b7785);font-size:13px}
+#song-next{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song-queue{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:6px;max-height:420px;overflow:auto}
+.song-queue li:not(.lottery-empty){display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;background:rgba(240,107,143,.08)}
+.song-n{flex:none;width:24px;height:24px;border-radius:50%;background:#f06b8f;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.song-name{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-user{flex:none;max-width:110px;font-size:12px;color:var(--muted,#6b7785);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-ops{flex:none;display:flex;gap:2px}.song-ops .danger{color:#d64545}
+.song-add{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px}
+.song-log{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px;font-size:13px;max-height:260px;overflow:auto}
+.song-log time{font-variant-numeric:tabular-nums;color:var(--muted,#6b7785);margin-right:6px}.song-log .reject{color:#b26a00}
+.song-styles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 12px}
+.lottery-card label.song-style{position:relative;display:flex;margin:0;flex-direction:column;gap:2px;padding:10px;border-radius:14px;border:2px solid transparent;cursor:pointer;background:rgba(127,127,127,.06)}
+.song-style input{position:absolute;opacity:0;pointer-events:none}
+.song-style i{display:block;width:100%;box-sizing:border-box;height:34px;border-radius:10px;margin-bottom:4px;position:relative}
+.song-style b{font-size:13px;display:block}.song-style small{display:block}.song-style small{font-size:11px;color:var(--muted,#6b7785)}
+.song-style:has(input:checked){border-color:#f06b8f;background:rgba(240,107,143,.1)}
+.song-style:has(input:focus-visible){outline:2px solid #f06b8f;outline-offset:2px}
+.s-carrot i{background:#fff6e5;border:2px dashed #f0997b}.s-carrot i::after{content:'';position:absolute;left:50%;top:-5px;width:30px;height:9px;margin-left:-15px;background:#fac775;border-radius:2px;transform:rotate(-4deg)}
+.s-bunny i{background:#fbeaf0;border:2px solid #fff;box-sizing:border-box}.s-bunny i::before,.s-bunny i::after{content:'';position:absolute;top:-9px;width:9px;height:16px;border-radius:50%;background:#f4c0d1}.s-bunny i::before{left:32%}.s-bunny i::after{right:32%}
+.s-vinyl i{background:#e1f5ee;border:2px solid #5dcaa5;box-sizing:border-box}.s-vinyl i::after{content:'';position:absolute;left:8px;top:5px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#5dcaa5 0 30%,#2c2c2a 32%)}
+.s-cloud i{background:#e6f1fb}.s-cloud i::after{content:'';position:absolute;left:10px;top:-7px;width:26px;height:16px;border-radius:50%;background:#e6f1fb}
+.song-transparent{margin:0}
+.song-cd-card .lottery-check{margin:0 0 6px}
+.song-player{margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(240,107,143,.08);font-size:13px;line-height:1.5;word-break:break-all}
+body.dark .song-player{background:rgba(240,107,143,.14)}
+body.dark .song-queue li:not(.lottery-empty){background:rgba(240,107,143,.14)}
+body.dark .song-style{background:rgba(255,255,255,.05)}
+@media (max-width:1180px){.song-workspace{grid-template-columns:minmax(220px,300px) minmax(0,1fr)}.song-side{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}}
+@media (max-width:760px){.song-workspace,.song-side{grid-template-columns:1fr}.song-add{grid-template-columns:1fr}}
