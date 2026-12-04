@@ -7,7 +7,7 @@ const {NowPlaying,pick,appName}=require('../lib/now-playing.cjs');
 test('挑电脑在放的歌：正在放的优先，没歌名的不算，播放器名字换成好认的', ()=>{
   assert.equal(pick([]),null);
   assert.equal(pick([{app:'x',title:'  ',status:'Playing'}]),null);
-  assert.deepEqual(pick([{app:'Chrome',title:'广告',artist:'',status:'Paused'},{app:'QQMusic.exe',title:'晴天',artist:'周杰伦',status:'Playing'}]),{title:'晴天',artist:'周杰伦',app:'QQ音乐',playing:true});
+  assert.deepEqual(pick([{app:'Chrome',title:'广告',artist:'',status:'Paused'},{app:'QQMusic.exe',title:'晴天',artist:'周杰伦',status:'Playing'}]),{title:'晴天',artist:'周杰伦',app:'QQ音乐',playing:true,cover:''});
   assert.equal(appName('cloudmusic.exe'),'网易云音乐');assert.equal(appName('Spotify.exe'),'Spotify');assert.equal(appName('C:\\foo\\Player.exe'),'Player');
 });
 
@@ -22,7 +22,19 @@ test('读歌名的进程：一行一份 JSON，断了会重开，停了就不再
   children[0].stdout.write('噪音\n[{"app":"QQMusic.exe","title":"晴');
   children[0].stdout.write('天","artist":"周杰伦","status":"Playing"}]\n');
   await new Promise(r=>setImmediate(r));
-  assert.deepEqual(np.state.track,{title:'晴天',artist:'周杰伦',app:'QQ音乐',playing:true});
+  assert.deepEqual(np.state.track,{title:'晴天',artist:'周杰伦',app:'QQ音乐',playing:true,cover:''});
+  // 封面单独一行，歌那一行只带编号；换成图片内容的哈希给画面用
+  const png=Buffer.from('89504e470d0a1a0a0000000d49484452','hex');
+  children[0].stdout.write(JSON.stringify({cover:'c1',type:'',data:png.toString('base64')})+'\n');
+  children[0].stdout.write('[{"app":"QQMusic.exe","title":"晴天","artist":"周杰伦","status":"Playing","cover":"c1"}]\n');
+  await new Promise(r=>setImmediate(r));
+  const hash=np.state.track.cover;
+  assert.match(hash,/^[0-9a-f]{32}$/);
+  assert.deepEqual(np.cover(hash),{type:'image/png',bytes:png});
+  children[0].stdout.write(JSON.stringify({cover:'c2',type:'text/html',data:Buffer.from('<html>').toString('base64')})+'\n');
+  children[0].stdout.write('[{"app":"QQMusic.exe","title":"稻香","artist":"周杰伦","status":"Playing","cover":"c2"}]\n');
+  await new Promise(r=>setImmediate(r));
+  assert.equal(np.state.track.cover,'','不是图片的不要');
   assert.equal(np.state.running,true);
   children[0].emit('exit',1);
   assert.equal(np.state.running,false);assert.equal(np.state.track,null);

@@ -33,3 +33,8 @@ body.dark .song-queue li:not(.lottery-empty){background:rgba(240,107,143,.14)}
 body.dark .song-style{background:rgba(255,255,255,.05)}
 @media (max-width:1180px){.song-workspace{grid-template-columns:minmax(220px,300px) minmax(0,1fr)}.song-side{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}}
 @media (max-width:760px){.song-workspace,.song-side{grid-template-columns:1fr}.song-add{grid-template-columns:1fr}}
+.song-scale{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.song-scale input{flex:1 1 100%;margin:4px 0 0}.song-scale output{font-weight:700;color:#f06b8f}
+.song-colors{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.song-colors span{display:flex;align-items:center;gap:6px;margin-top:4px}
+.song-colors input[type=color]{width:44px;height:30px;padding:0 2px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:none;cursor:pointer}
+.song-colors input.song-color-auto{opacity:.55}

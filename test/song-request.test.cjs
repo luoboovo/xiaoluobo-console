@@ -199,3 +199,42 @@ test('服务整合：开了 CD 才去读电脑在放的歌和声音，关掉就�
     assert.equal((await fetch(runtime.url+'/song/meter.js')).status,200);
   }finally{await runtime.close();}
 });
+
+test('字号、字体颜色、鼠标拖的布局：能存能恢复，乱填的不收', async t=>{
+  const {dir,game}=await fixture(t);
+  const c=game.snapshot().config;
+  assert.equal(c.font_scale,100);assert.equal(c.text_color,'');assert.equal(c.sub_color,'');assert.deepEqual(c.layout,{});
+  await game.action({action:'configure',config:{font_scale:140,text_color:'#FF6699',sub_color:'#123abc'}});
+  await game.action({action:'layout',layout:{cd:{x:12.345,y:-8},now:{x:0,y:0},list:{x:-300,y:5}}});
+  const saved=game.snapshot().config;
+  assert.equal(saved.font_scale,140);assert.equal(saved.text_color,'#ff6699');
+  assert.deepEqual(saved.layout,{cd:{x:12.3,y:-8},list:{x:-100,y:5}},'没动的不存，超出画面的收回来');
+  await game.action({action:'configure',config:{title:'唱歌啦'}});
+  assert.deepEqual(game.snapshot().config.layout,saved.layout,'改别的设置布局不丢');
+  for(const bad of [{font_scale:30},{font_scale:300},{text_color:'red'},{sub_color:'#12345'},{layout:{cd:{x:'1',y:0}}},{layout:[]}])assert.throws(()=>normalizeConfig(bad));
+  await assert.rejects(game.action({action:'layout',layout:{now:{x:NaN,y:1}}}),/布局无效/);
+  await game.close();
+  const again=await new SongRequest(dir).init();
+  assert.equal(again.snapshot().config.sub_color,'#123abc');assert.deepEqual(again.snapshot().config.layout,saved.layout);
+  await again.action({action:'layout',layout:{}});await again.action({action:'configure',config:{text_color:''}});
+  assert.deepEqual(again.snapshot().config.layout,{});assert.equal(again.snapshot().config.text_color,'');
+});
+
+test('CD 唱片上的歌曲封面：画面按哈希地址取图，没有的 404', async t=>{
+  const {EventEmitter}=require('node:events');
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'luobo-song-cover-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const png=Buffer.from('89504e470d0a1a0a','hex'),hash='0123456789abcdef0123456789abcdef';
+  const nowPlaying=Object.assign(new EventEmitter(),{state:{available:true,running:false,track:null,error:''},start(){},stop(){},cover:h=>h===hash?{type:'image/png',bytes:png}:null});
+  const runtime=await startServer({dataDir:dir,seedDir:path.join(__dirname,'..','data'),nowPlaying});
+  try{
+    const ok=await fetch(runtime.url+'/api/song/cover/'+hash);
+    assert.equal(ok.status,200);assert.equal(ok.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await ok.arrayBuffer()),png);
+    assert.equal((await fetch(runtime.url+'/api/song/cover/'+'f'.repeat(32))).status,404);
+    assert.equal((await fetch(runtime.url+'/api/song/cover/../../x')).status,404);
+    await runtime.song.setPlayer({available:true,running:true,track:{title:'晴天',artist:'',app:'QQ音乐',playing:true,cover:hash},error:''});
+    assert.equal(runtime.song.snapshot().player.track.cover,hash);
+    await runtime.song.setPlayer({available:true,running:true,track:{title:'晴天',cover:'../evil'},error:''});
+    assert.equal(runtime.song.snapshot().player.track.cover,'','不像哈希的不要');
+  }finally{await runtime.close();}
+});

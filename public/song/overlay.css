@@ -1,6 +1,7 @@
 /* 点歌台画面：四种风格（萝卜便签 carrot / 粉粉兔兔 bunny / 薄荷唱片 vinyl / 云朵星星 cloud），各有不透明和透明两种。
    字号跟着直播软件里的画面宽度走（推荐 420 × 600），排队区占满剩下的高度，放不下就自动往上滚。 */
-html{font-size:clamp(12px,3.9vw,34px)}
+/* 字号：默认比以前大一号，控制台「字号」再按百分比放大缩小（--scale） */
+html{font-size:calc(clamp(14px,4.6vw,42px) * var(--scale,1))}
 html,body{margin:0;height:100%;background:transparent;overflow:hidden}
 body{font-family:'ZCOOL KuaiLe','YouYuan','幼圆','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased}
 body.preview.see{background-color:#d3d1c7;background-image:linear-gradient(45deg,#b4b2a9 25%,transparent 25%,transparent 75%,#b4b2a9 75%),linear-gradient(45deg,#b4b2a9 25%,transparent 25%,transparent 75%,#b4b2a9 75%);background-size:22px 22px;background-position:0 0,11px 11px}
@@ -37,7 +38,7 @@ body.preview.live{background:#5f5e5a}
 /* CD 唱片机：彩虹光泽的 CD + 中间贴纸（颜色跟风格走）+ 唱臂；有声音就转，频谱条跟着跳 */
 .cd{display:flex;align-items:center;gap:.7rem;margin:.55rem 0 0;padding:.45rem .7rem;position:relative;z-index:1;border-radius:1rem;background:var(--cd-bg);color:var(--cd-ink)}
 .cd[hidden]{display:none}
-.cd-deck{flex:none;position:relative;width:3.6rem;height:3.6rem}
+.cd-deck{flex:none;position:relative;width:4.2rem;height:4.2rem}
 .cd-disc{position:absolute;inset:0;border-radius:50%;box-sizing:border-box;border:.12rem solid rgba(255,255,255,.9);box-shadow:0 .12rem .35rem rgba(0,0,0,.18);
   background:radial-gradient(circle,transparent 0 30%,rgba(255,255,255,.35) 31% 33%,transparent 34% 100%),conic-gradient(from 20deg,#f4f4f8,#cfe0ff,#f6d3ff,#fff3c4,#cff5e6,#f4f4f8,#d9d3ff,#ffd6e4,#f4f4f8);
   animation:spin 2.6s linear infinite;animation-play-state:paused}
@@ -49,6 +50,11 @@ body.preview.live{background:#5f5e5a}
 .cd-arm::before{content:'';position:absolute;left:50%;top:-.1rem;width:.7rem;height:.7rem;margin-left:-.35rem;border-radius:50%;background:var(--cd-arm,#b4b2a9);box-shadow:inset 0 0 0 .14rem rgba(255,255,255,.5)}
 .cd-arm::after{content:'';position:absolute;left:-.12rem;bottom:-.2rem;width:.56rem;height:.6rem;border-radius:.15rem;background:var(--cd-accent)}
 .cd.on .cd-disc{animation-play-state:running}
+/* 有歌曲封面：封面贴满唱片中间一大圈，跟着唱片一起转，中间留个小孔 */
+.cd-cover{position:absolute;left:13%;top:13%;width:74%;height:74%;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .12rem rgba(255,255,255,.7)}
+.cd-cover[hidden]{display:none}
+.cd.has-cover .cd-label{inset:42%;background:#fff;box-shadow:inset 0 0 0 .08rem rgba(0,0,0,.25)}
+.cd.has-cover .cd-label::before,.cd.has-cover .cd-label::after{display:none}
 .cd.on .cd-arm{transform:rotate(26deg)}
 .cd-info{min-width:0;flex:1;line-height:1.25}
 .cd-info small{display:block;font-size:.66rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -139,3 +145,14 @@ body.preview.live{background:#5f5e5a}
 .style-cloud .toast{background:#185fa5;color:#fff}
 .style-cloud.see .now,.style-cloud.see .row{background:transparent}
 .style-cloud.see .who,.style-cloud.see .now small{color:#fff}
+
+/* 自己设的字体颜色（控制台「歌名颜色」「小字颜色」），比风格自带的颜色优先 */
+#board[data-text] :is(#title,#now-song,#cd-title,.row .song,.empty-row){color:var(--text-color)}
+#board[data-sub] :is(.now-text small,#now-user,#cd-app,.row .who,.count){color:var(--sub-color)}
+
+/* 鼠标拖动布局：标题、CD、正在唱、排队四块可以拖，偏移按画面宽高的百分比存（缩放画面也不乱） */
+[data-part]{transform:translate(calc(var(--dx,0) * 1vw),calc(var(--dy,0) * 1vh))}
+.editable [data-part]{cursor:move}
+.editable [data-part]:hover{outline:.12rem dashed rgba(240,107,143,.7);outline-offset:.15rem;border-radius:.6rem}
+.dragging-layout,.dragging-layout *{cursor:grabbing!important;user-select:none}
+.dragging-layout [data-part].dragging{outline:.14rem solid #f06b8f;outline-offset:.15rem;z-index:6}

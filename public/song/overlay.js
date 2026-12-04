@@ -29,6 +29,11 @@ function render(){
   if(!game)return;
   const c=game.config,style=c.style;
   board.className=`style-${style} ${c.transparent?'see':'solid'}`;
+  document.documentElement.style.setProperty('--scale',String((c.font_scale||100)/100));
+  for(const [key,prop,attr] of [['text_color','--text-color','text'],['sub_color','--sub-color','sub']]){
+    if(c[key]){board.style.setProperty(prop,c[key]);board.dataset[attr]='';}else{board.style.removeProperty(prop);delete board.dataset[attr];}
+  }
+  if(!pending)layout=c.layout||{};applyLayout();
   document.body.classList.toggle('preview',preview);
   document.body.classList.toggle('see',c.transparent);document.body.classList.toggle('live',!c.transparent);
   $('#title').textContent=c.title;
@@ -68,6 +73,8 @@ function renderCd(){
   cd.classList.toggle('on',sound||!!t?.playing);
   // 没收到声音数据：播放器说在放就让频谱条自己跳
   cd.classList.toggle('fake',!frames);
+  const cover=$('#cd-cover'),src=t?.cover?`/api/song/cover/${t.cover}`:'';
+  if(cover.dataset.src!==src){cover.dataset.src=src;cover.hidden=true;cd.classList.remove('has-cover');if(src)cover.src=src;else cover.removeAttribute('src');}
   $('#cd-title').textContent=t?t.title:sound?'♪ 音乐中…':'等音乐响起来…';
   $('#cd-app').textContent=t?[t.artist,t.app].filter(Boolean).join(' · ')||'电脑在放':'电脑在放';
 }
@@ -87,6 +94,44 @@ function audio(frame){
 }
 // 声音停了以后过一会儿让 CD 停下来
 setInterval(()=>{if(game&&game.config.cd)renderCd();},1000);
+const cover=$('#cd-cover');
+cover.addEventListener('load',()=>{if(cover.dataset.src){cover.hidden=false;cd.classList.add('has-cover');}});
+cover.addEventListener('error',()=>{cover.hidden=true;cd.classList.remove('has-cover');});
+// ---- 自由布局：鼠标按住标题、CD、正在唱、排队拖到想要的位置，松手自动保存（OBS 里不能拖） ----
+const PARTS=['head','cd','now','list'];
+let layout={},press=null,pending=0;
+function applyLayout(){
+  for(const key of PARTS){
+    const el=document.querySelector(`[data-part="${key}"]`),p=(press?.moved&&press.key===key?press.pos:layout[key])||{x:0,y:0};
+    el.style.setProperty('--dx',String(p.x));el.style.setProperty('--dy',String(p.y));
+  }
+}
+if(!window.obsstudio)document.body.classList.add('editable');
+addEventListener('dragstart',event=>event.preventDefault());
+board.addEventListener('pointerdown',event=>{
+  if(event.button!==0||!game||window.obsstudio)return;
+  const part=event.target.closest('[data-part]');if(!part)return;
+  const key=part.dataset.part;press={key,id:event.pointerId,x:event.clientX,y:event.clientY,start:layout[key]||{x:0,y:0},moved:false};
+});
+addEventListener('pointermove',event=>{
+  if(!press||event.pointerId!==press.id)return;
+  const dx=event.clientX-press.x,dy=event.clientY-press.y;
+  if(!press.moved){if(Math.hypot(dx,dy)<5)return;press.moved=true;document.body.classList.add('dragging-layout');document.querySelector(`[data-part="${press.key}"]`).classList.add('dragging');}
+  const round=v=>Math.round(Math.max(-100,Math.min(100,v))*10)/10;
+  press.pos={x:round(press.start.x+dx/innerWidth*100),y:round(press.start.y+dy/innerHeight*100)};applyLayout();
+});
+async function finishDrag(event){
+  if(!press||event.pointerId!==press.id)return;
+  const done=press;press=null;document.body.classList.remove('dragging-layout');document.querySelector('.dragging')?.classList.remove('dragging');
+  if(!done.moved||!game)return;
+  layout={...layout,[done.key]:done.pos};applyLayout();pending++;
+  try{
+    const response=await fetch('/api/song/action',{method:'POST',headers:{'Content-Type':'application/json','X-Luobo-Platform':game.platform},body:JSON.stringify({action:'layout',layout})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'布局保存失败');
+    if(!--pending){game=data.state;render();}
+  }catch(error){if(!--pending){layout=game.config.layout||{};applyLayout();}toast(error.message);}
+}
+addEventListener('pointerup',finishDrag);addEventListener('pointercancel',finishDrag);
 function toast(message){
   const el=$('#toast');el.hidden=true;el.textContent=message;void el.offsetWidth;el.hidden=false;
   clearTimeout(toast.timer);toast.timer=setTimeout(()=>{el.hidden=true;},3300);

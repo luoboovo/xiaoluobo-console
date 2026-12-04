@@ -610,6 +610,12 @@ async function startServer(options = {}) {
   };
   // Pattern routes for files addressed by id; captures are passed after `res`.
   const getPatterns = [
+    // 点歌台 CD 唱片上的歌曲封面（Windows 播放器给的那张图，按内容哈希命名）
+    [/^\/api\/song\/cover\/([a-f0-9]{32})$/, (res,req,hash) => {
+      const cover=nowPlaying?.cover(hash);
+      if(!cover){res.statusCode=404;return {error:'没有这张封面'};}
+      res.writeHead(200,{'Content-Type':cover.type,'Content-Length':cover.bytes.length,'Cache-Control':'public, max-age=86400, immutable','X-Content-Type-Options':'nosniff'});res.end(cover.bytes);
+    }],
     [/^\/api\/overtime\/media\/([a-f0-9]{64}\.(?:png|jpg|gif|webp|mp4|webm))$/, (res,req,name) => serveMedia(req,res,games[services.platform].dir,name)],
     [/^\/api\/feeding\/assets\/([a-f0-9]{64}\.(?:png|jpg|gif|webp|bmp|wav|mp3|ogg|m4a))$/, (res,req,name) => serveAsset(res,games[services.platform].dir,name)],
     [/^\/api\/feeding\/thumb\/([a-f0-9]{64}\.png)$/, async(res,req,name)=>{

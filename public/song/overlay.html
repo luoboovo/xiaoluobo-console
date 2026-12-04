@@ -8,7 +8,7 @@
     <span class="ear ear-l"></span><span class="ear ear-r"></span>
     <span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span><span class="cloud c4"></span>
   </div>
-  <header class="head">
+  <header class="head" data-part="head">
     <span class="head-icon" aria-hidden="true">
       <svg class="i-carrot" viewBox="0 0 22 26"><path d="M8 7 L14 7 L11 25 Z" fill="#EF9F27" stroke="#D85A30" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.6 12.5h2.2M10.4 17h1.6" stroke="#D85A30" stroke-width="1" stroke-linecap="round"/><path d="M11 7 C9 3 7 2 5 2 C6 4 8 6 11 7 C10 3 11 1 13 0 C13 3 12 5 11 7 C13 4 15 3 18 3 C16 5 14 6 11 7 Z" fill="#639922"/></svg>
       <svg class="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9.1C1.7 7.6 3.9 4.5 7.1 4.5c2 0 3.4 1.1 4.9 2.9 1.5-1.8 2.9-2.9 4.9-2.9 3.2 0 5.4 3.1 4.1 6.4C19 15.6 12 20 12 20z" fill="currentColor"/></svg>
@@ -18,11 +18,11 @@
     <h1 id="title">点歌台</h1>
     <span class="tip" id="tip">弹幕发「点歌 歌名」</span>
   </header>
-  <section class="cd" id="cd" hidden aria-label="电脑在放的歌">
-    <div class="cd-deck" aria-hidden="true"><span class="cd-disc" id="cd-disc"><span class="cd-label"></span></span><span class="cd-arm"></span></div>
+  <section class="cd" id="cd" data-part="cd" hidden aria-label="电脑在放的歌">
+    <div class="cd-deck" aria-hidden="true"><span class="cd-disc" id="cd-disc"><img class="cd-cover" id="cd-cover" alt="" hidden><span class="cd-label"></span></span><span class="cd-arm"></span></div>
     <div class="cd-info"><small id="cd-app">电脑在放</small><b id="cd-title">等音乐响起来…</b><span class="bars" id="bars" aria-hidden="true"></span></div>
   </section>
-  <section class="now" id="now">
+  <section class="now" id="now" data-part="now">
     <span class="now-icon" aria-hidden="true">
       <svg class="i-mic" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <svg class="i-note" viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="3" fill="currentColor"/><circle cx="17.5" cy="16" r="3" fill="currentColor"/></svg>
@@ -31,7 +31,7 @@
     </span>
     <div class="now-text"><small>正在唱</small><b id="now-song">还没开始唱</b><span class="who" id="now-user"></span></div>
   </section>
-  <section class="win" id="win" aria-label="排队的歌"><ol class="list" id="list"></ol></section>
+  <section class="win" id="win" data-part="list" aria-label="排队的歌"><ol class="list" id="list"></ol></section>
   <p class="count" id="count"></p>
   <div class="toast" id="toast" hidden></div>
 </main>

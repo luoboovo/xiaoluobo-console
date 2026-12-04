@@ -14,6 +14,8 @@ async function act(body,done){
   finally{pending=false;render();}
 }
 function note(){$('#song-live-note').textContent=dirty?'设置未保存':consoleState?.live?.status==='connected'?'':'请先连接直播间，观众的点歌弹幕才进得来';}
+// 每种风格自带的歌名 / 小字颜色（颜色框没自己设时显示这个）
+const defaultColors={carrot:{text:'#4a1b0c',sub:'#d85a30'},bunny:{text:'#4b1528',sub:'#d4537e'},vinyl:{text:'#04342c',sub:'#0f6e56'},cloud:{text:'#042c53',sub:'#378add'}};
 // CD 唱片机的状态：电脑在放什么、读不到的原因
 function playerText(c,p){
   if(!c.cd)return '没开：画面上不显示唱片机，也不读电脑在放的歌。';
@@ -45,6 +47,14 @@ function render(next){
   }
   for(const radio of document.querySelectorAll('[name="song-style"]')){radio.checked=radio.value===c.style;radio.disabled=pending;}
   $('#song-transparent').checked=c.transparent;$('#song-transparent').disabled=pending;
+  if(document.activeElement!==$('#song-scale')){$('#song-scale').value=c.font_scale;$('#song-scale-value').textContent=c.font_scale+'%';}
+  $('#song-scale').disabled=pending;
+  for(const [key,id] of [['text_color','text'],['sub_color','sub']]){
+    const input=$(`#song-${id}-color`);if(document.activeElement!==input)input.value=c[key]||defaultColors[c.style][id];
+    input.classList.toggle('song-color-auto',!c[key]);input.disabled=pending;
+    $(`#song-${id}-reset`).hidden=!c[key];$(`#song-${id}-reset`).disabled=pending;
+  }
+  $('#song-layout-reset').disabled=pending||!Object.keys(c.layout||{}).length;
   $('#song-cd').checked=c.cd;$('#song-cd').disabled=pending;
   $('#song-auto').checked=c.auto_match;$('#song-auto').disabled=pending||!c.cd;
   $('#song-player').textContent=playerText(c,game.player||{});
@@ -66,6 +76,13 @@ $('#song-add').addEventListener('submit',event=>{
   act({action:'add',song,user},`已加入《${song}》`).then(()=>{if(game?.songs.some(s=>s.song===song))f.elements.song.value='';});
 });
 $('#song-styles').addEventListener('change',event=>{if(event.target.name==='song-style')act({action:'configure',config:{style:event.target.value}},'画面风格已切换');});
+$('#song-scale').addEventListener('input',event=>{$('#song-scale-value').textContent=event.target.value+'%';});
+$('#song-scale').addEventListener('change',event=>act({action:'configure',config:{font_scale:Number(event.target.value)}},`字号改成 ${event.target.value}%`));
+for(const [key,id,label] of [['text_color','text','歌名颜色'],['sub_color','sub','小字颜色']]){
+  $(`#song-${id}-color`).addEventListener('change',event=>act({action:'configure',config:{[key]:event.target.value}},`${label}已修改`));
+  $(`#song-${id}-reset`).onclick=()=>act({action:'configure',config:{[key]:''}},`${label}恢复成风格自带的`);
+}
+$('#song-layout-reset').onclick=()=>act({action:'layout',layout:{}},'布局已恢复默认');
 $('#song-cd').addEventListener('change',event=>act({action:'configure',config:{cd:event.target.checked}},event.target.checked?'CD 唱片机已打开':'CD 唱片机已关闭'));
 $('#song-auto').addEventListener('change',event=>act({action:'configure',config:{auto_match:event.target.checked}},event.target.checked?'对上队里的歌会自动开始唱':'不自动换歌了'));
 $('#song-transparent').addEventListener('change',event=>act({action:'configure',config:{transparent:event.target.checked}},event.target.checked?'背景已改成透明':'背景已改成带底板'));
