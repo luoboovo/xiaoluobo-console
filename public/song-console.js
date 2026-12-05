@@ -22,8 +22,20 @@ function playerText(c,p){
   if(!p.available)return p.error||'这台电脑读不到播放器的歌名（只有 Windows 能读），CD 还是会跟着声音转。';
   if(p.error)return p.error;
   if(!p.running)return '正在连接 Windows 的播放器信息…';
-  const t=p.track;if(!t)return '电脑现在没在放歌。';
+  const t=p.track;if(!t)return c.source?`「${c.source_name||'选的播放器'}」现在没在放歌（没打开或没报歌名）。`:'电脑现在没在放歌。';
   return `电脑${t.playing?'在放':'暂停了'}：${t.title}${t.artist?' - '+t.artist:''}（${t.app}）`;
+}
+// 音源下拉：自动 + 此刻报了歌名的播放器；选过的播放器没打开也留着一项。下拉打开时不重画，免得一直跳
+let sourceKey='';
+function renderSources(c,p){
+  const select=$('#song-source'),list=(p.sources||[]).map(x=>({id:x.id,text:`${x.app}${x.playing?' ▶ 在放':' · 暂停'}：${x.title}`}));
+  if(c.source&&!list.some(x=>x.id===c.source))list.push({id:c.source,text:`${c.source_name||'选过的播放器'}（现在没打开）`});
+  const options=[{id:'',text:'自动（谁在放跟谁）'},...list],key=JSON.stringify([c.source,options]);
+  select.disabled=pending||!c.cd;
+  if(key===sourceKey||document.activeElement===select)return;
+  sourceKey=key;
+  select.replaceChildren(...options.map(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.text;return o;}));
+  select.value=c.source;
 }
 function render(next){
   if(next)game=next;if(!game)return;
@@ -58,6 +70,7 @@ function render(next){
   $('#song-cd').checked=c.cd;$('#song-cd').disabled=pending;
   $('#song-auto').checked=c.auto_match;$('#song-auto').disabled=pending||!c.cd;
   $('#song-player').textContent=playerText(c,game.player||{});
+  renderSources(c,game.player||{});
   if(!dirty)for(const key of ['title','keyword','cooldown_seconds','per_user','max_queue','control_next'])if(document.activeElement!==form.elements[key])form.elements[key].value=c[key];
   for(const el of form.elements)el.disabled=pending;
   note();
@@ -84,6 +97,12 @@ for(const [key,id,label] of [['text_color','text','歌名颜色'],['sub_color','
 }
 $('#song-layout-reset').onclick=()=>act({action:'layout',layout:{}},'布局已恢复默认');
 $('#song-cd').addEventListener('change',event=>act({action:'configure',config:{cd:event.target.checked}},event.target.checked?'CD 唱片机已打开':'CD 唱片机已关闭'));
+$('#song-source').addEventListener('change',event=>{
+  const id=event.target.value,source=(game?.player?.sources||[]).find(x=>x.id===id);
+  sourceKey='';
+  act({action:'configure',config:{source:id,source_name:source?source.app:id?game?.config.source_name||'':''}},id?`音源换成「${source?.app||game?.config.source_name||'选的播放器'}」`:'音源改成自动');
+});
+$('#song-source').addEventListener('blur',()=>{sourceKey='';render();});
 $('#song-auto').addEventListener('change',event=>act({action:'configure',config:{auto_match:event.target.checked}},event.target.checked?'对上队里的歌会自动开始唱':'不自动换歌了'));
 $('#song-transparent').addEventListener('change',event=>act({action:'configure',config:{transparent:event.target.checked}},event.target.checked?'背景已改成透明':'背景已改成带底板'));
 form.addEventListener('input',()=>{dirty=true;note();});

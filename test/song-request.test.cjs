@@ -262,3 +262,27 @@ test('点歌的人带头像：只收 B站/抖音 图床地址，晚到的头像�
   const again=await new SongRequest(dir).init();
   assert.equal(again.snapshot().songs.find(x=>x.user==='晚到').face,late);
 });
+
+test('音源：好几个播放器同时放时可以只跟其中一个，没打开就当没在放；换音源马上按新音源对排队', async t=>{
+  const {game}=await fixture(t);
+  await game.action({action:'configure',config:{cooldown_seconds:0,cd:true}});
+  for(const [u,song] of [[1,'晴天'],[2,'稻香']])await game.receiveChat(chat(u,'观众'+u,'点歌 '+song));
+  await game.action({action:'next'});
+  const qq={id:'QQMusic.exe',title:'稻香',artist:'周杰伦',app:'QQ音乐',playing:true},chrome={id:'chrome.exe',title:'背景音乐',artist:'',app:'Chrome',playing:true},chrome2={...chrome,title:'另一个标签',playing:false};
+  await game.setPlayer({available:true,running:true,tracks:[chrome,chrome2,qq]});
+  let s=game.snapshot();
+  assert.equal(s.player.track.app,'Chrome','自动：排第一个正在放的');
+  assert.deepEqual(s.player.sources.map(x=>[x.id,x.app,x.title]),[['chrome.exe','Chrome','背景音乐'],['QQMusic.exe','QQ音乐','稻香']],'一个播放器一项');
+  assert.equal(s.current.song,'晴天','Chrome 放的不在队里，不换');
+  s=await game.action({action:'configure',config:{source:'QQMusic.exe',source_name:'QQ音乐'}});
+  assert.equal(s.player.track.title,'稻香');
+  assert.equal(s.current.song,'稻香','换成 QQ音乐 马上对上队里的稻香');
+  await game.setPlayer({available:true,running:true,tracks:[chrome]});
+  s=game.snapshot();
+  assert.equal(s.player.track,null,'选的播放器关了：当没在放，不拿 Chrome 顶上');
+  assert.equal(s.player.sources.length,1);
+  assert.equal(s.config.source_name,'QQ音乐');
+  s=await game.action({action:'configure',config:{source:''}});
+  assert.equal(s.player.track.app,'Chrome');assert.equal(s.config.source_name,'');
+  await assert.rejects(game.action({action:'configure',config:{source:'x'.repeat(201)}}));
+});

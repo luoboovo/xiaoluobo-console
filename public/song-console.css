@@ -27,6 +27,7 @@
 .s-cloud i{background:#e6f1fb}.s-cloud i::after{content:'';position:absolute;left:10px;top:-7px;width:26px;height:16px;border-radius:50%;background:#e6f1fb}
 .song-transparent{margin:0}
 .song-cd-card .lottery-check{margin:0 0 6px}
+.song-cd-card .song-source{margin-top:8px}.song-cd-card .song-source select{margin:4px 0 0}
 .song-player{margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(240,107,143,.08);font-size:13px;line-height:1.5;word-break:break-all}
 body.dark .song-player{background:rgba(240,107,143,.14)}
 body.dark .song-queue li:not(.lottery-empty){background:rgba(240,107,143,.14)}

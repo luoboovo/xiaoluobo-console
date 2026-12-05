@@ -75,20 +75,23 @@ function renderCd(){
   const c=game.config,p=game.player||{},t=p.track;
   cd.hidden=!c.cd;if(!c.cd)return;
   const now=Date.now(),sound=now-heardAt<1500,frames=now-audioAt<3000;
-  cd.classList.toggle('on',sound||!!t?.playing);
+  // 选定了音源：只有它在放才转（电脑声音是整体录的，别的软件出声不算）
+  cd.classList.toggle('on',c.source?!!t?.playing:sound||!!t?.playing);
   // 没收到声音数据：播放器说在放就让频谱条自己跳
   cd.classList.toggle('fake',!frames);
   const cover=$('#cd-cover'),src=t?.cover?`/api/song/cover/${t.cover}`:'';
   if(cover.dataset.src!==src){cover.dataset.src=src;cover.hidden=true;cd.classList.remove('has-cover');if(src)cover.src=src;else cover.removeAttribute('src');}
-  $('#cd-title').textContent=t?t.title:sound?'♪ 音乐中…':'等音乐响起来…';
+  $('#cd-title').textContent=t?t.title:c.source?`等「${c.source_name||'播放器'}」放歌…`:sound?'♪ 音乐中…':'等音乐响起来…';
   $('#cd-app').textContent=t?[t.artist,t.app].filter(Boolean).join(' · ')||'电脑在放':'电脑在放';
 }
 // 电脑声音一帧（大约每秒 12 次）：频谱条按最近的最大值自动缩放
 function audio(frame){
   if(!frame){audioAt=0;heardAt=0;for(const bar of bars.children)bar.style.transform='';if(game)renderCd();return;}
-  const values=Array.isArray(frame.bands)?frame.bands:[];
+  // 选定了音源但它没在放：频谱条趴着（别的软件的声音不算）
+  const muted=!!game?.config.source&&!game.player?.track?.playing;
+  const values=muted?[]:Array.isArray(frame.bands)?frame.bands:[];
   const top=Math.max(0,...values);
-  audioAt=Date.now();if(top>.04||frame.level>.02)heardAt=audioAt;
+  audioAt=Date.now();if(!muted&&(top>.04||frame.level>.02))heardAt=audioAt;
   peak=Math.max(.15,peak*.985,top);
   Array.from(bars.children).forEach((bar,i)=>{
     const v=values.length?values[Math.floor(i*values.length/BAR_COUNT)]||0:0;
