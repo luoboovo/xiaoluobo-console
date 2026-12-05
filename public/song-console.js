@@ -25,6 +25,21 @@ function playerText(c,p){
   const t=p.track;if(!t)return c.source?`「${c.source_name||'选的播放器'}」现在没在放歌（没打开或没报歌名）。`:'电脑现在没在放歌。';
   return `电脑${t.playing?'在放':'暂停了'}：${t.title}${t.artist?' - '+t.artist:''}（${t.app}）`;
 }
+// 声音来源下拉：电脑扬声器 + 这台电脑的录音设备（机架的虚拟声卡在这里）；选过的设备拔掉了也留着一项
+let audioKey='';
+function renderAudio(c,a){
+  const select=$('#song-audio-device'),note=$('#song-audio-note'),devices=[...(a.devices||[])];
+  if(c.audio_device&&!devices.includes(c.audio_device))devices.push(c.audio_device);
+  const options=[{id:'',text:'电脑扬声器（电脑在放的声音）'},...devices.map(name=>({id:name,text:name===c.audio_device&&!(a.devices||[]).includes(name)?`${name}（现在找不到）`:name}))];
+  select.disabled=pending||!c.cd||!a.available;
+  const text=!a.available?(c.cd?'只有桌面版能选声音来源（网页版跟着播放器状态跳）。':''):a.error?a.error:c.audio_device&&a.device===c.audio_device?`正在听「${c.audio_device}」的声音`:'';
+  note.textContent=text;note.hidden=!text;note.classList.toggle('bad',!!a.error);
+  const key=JSON.stringify([c.audio_device,options]);
+  if(key===audioKey||document.activeElement===select)return;
+  audioKey=key;
+  select.replaceChildren(...options.map(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.text;return o;}));
+  select.value=c.audio_device;
+}
 // 音源下拉：自动 + 此刻报了歌名的播放器；选过的播放器没打开也留着一项。下拉打开时不重画，免得一直跳
 let sourceKey='';
 function renderSources(c,p){
@@ -71,6 +86,7 @@ function render(next){
   $('#song-auto').checked=c.auto_match;$('#song-auto').disabled=pending||!c.cd;
   $('#song-player').textContent=playerText(c,game.player||{});
   renderSources(c,game.player||{});
+  renderAudio(c,game.audio||{});
   if(!dirty)for(const key of ['title','keyword','cooldown_seconds','per_user','max_queue','control_next'])if(document.activeElement!==form.elements[key])form.elements[key].value=c[key];
   for(const el of form.elements)el.disabled=pending;
   note();
@@ -100,8 +116,10 @@ $('#song-cd').addEventListener('change',event=>act({action:'configure',config:{c
 $('#song-source').addEventListener('change',event=>{
   const id=event.target.value,source=(game?.player?.sources||[]).find(x=>x.id===id);
   sourceKey='';
-  act({action:'configure',config:{source:id,source_name:source?source.app:id?game?.config.source_name||'':''}},id?`音源换成「${source?.app||game?.config.source_name||'选的播放器'}」`:'音源改成自动');
+  act({action:'configure',config:{source:id,source_name:source?source.app:id?game?.config.source_name||'':''}},id?`歌名来源换成「${source?.app||game?.config.source_name||'选的播放器'}」`:'歌名来源改成自动');
 });
+$('#song-audio-device').addEventListener('change',event=>{const name=event.target.value;audioKey='';act({action:'configure',config:{audio_device:name}},name?`CD 改成听「${name}」`:'CD 改成听电脑扬声器');});
+$('#song-audio-device').addEventListener('blur',()=>{audioKey='';render();});
 $('#song-source').addEventListener('blur',()=>{sourceKey='';render();});
 $('#song-auto').addEventListener('change',event=>act({action:'configure',config:{auto_match:event.target.checked}},event.target.checked?'对上队里的歌会自动开始唱':'不自动换歌了'));
 $('#song-transparent').addEventListener('change',event=>act({action:'configure',config:{transparent:event.target.checked}},event.target.checked?'背景已改成透明':'背景已改成带底板'));

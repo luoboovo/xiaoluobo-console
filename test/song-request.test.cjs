@@ -286,3 +286,29 @@ test('音源：好几个播放器同时放时可以只跟其中一个，没打�
   assert.equal(s.player.track.app,'Chrome');assert.equal(s.config.source_name,'');
   await assert.rejects(game.action({action:'configure',config:{source:'x'.repeat(201)}}));
 });
+
+test('声音来源：可以选机架的虚拟声卡，录音那边的设备列表和错误给控制台看，乱填的不收', async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'luobo-song-dev-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const devices=[];let watcher=null;
+  const audioMeter={start(){},stop(){},setDevice(name){devices.push(name);},watch(fn){watcher=fn;fn({devices:[],device:'',error:''});}};
+  const runtime=await startServer({dataDir:dir,seedDir:path.join(__dirname,'..','data'),nowPlaying:false,audioMeter});
+  try{
+    const post=(url,body)=>fetch(runtime.url+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const state=async()=>(await fetch(runtime.url+'/api/song/state')).json();
+    const settle=async check=>{for(let i=0;i<50&&!check(await state());i++)await new Promise(r=>setTimeout(r,20));assert.ok(check(await state()));};
+    await post('/api/features',{id:'song_request',enabled:true});
+    await post('/api/song/action',{action:'configure',config:{cd:true}});
+    assert.deepEqual(devices,[''],'默认听电脑扬声器');
+    watcher({devices:['麦克风 (Realtek)','Line 1 (Virtual Audio Cable)'],device:'',error:''});
+    await settle(s=>s.audio.devices.length===2&&s.audio.available);
+    assert.equal((await post('/api/song/action',{action:'configure',config:{audio_device:' Line 1 (Virtual Audio Cable) '}})).status,200);
+    assert.equal(devices.at(-1),'Line 1 (Virtual Audio Cable)');
+    assert.equal((await state()).config.audio_device,'Line 1 (Virtual Audio Cable)');
+    watcher({devices:['麦克风 (Realtek)'],device:'Line 1 (Virtual Audio Cable)',error:'找不到录音设备「Line 1 (Virtual Audio Cable)」'});
+    await settle(s=>/找不到/.test(s.audio.error));
+    assert.equal((await post('/api/song/action',{action:'configure',config:{audio_device:'x'.repeat(101)}})).status,400);
+    await post('/api/song/action',{action:'configure',config:{audio_device:''}});
+    assert.equal(devices.at(-1),'');
+  }finally{await runtime.close();}
+});

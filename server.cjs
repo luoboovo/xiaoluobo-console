@@ -360,9 +360,13 @@ async function startServer(options = {}) {
   // 只有点歌台总开关和当前平台的「CD 唱片机」都开着时才去读，关了就停。
   const nowPlaying=options.nowPlaying===false?null:options.nowPlaying||new NowPlaying();
   const audioMeter=options.audioMeter||null;
-  let listening=false;
+  let listening=false,audioInfo=null;
+  // 录音那边的设备列表和状态（桌面版才有）：给当前平台的点歌台，控制台的「声音来源」下拉用
+  audioMeter?.watch?.(info=>{audioInfo=info;song.setAudio({...info,available:true}).catch(()=>{});});
   const syncListening=()=>{
-    const want=!closed&&features.isOn('song_request')&&!!song.snapshot().config.cd;
+    const config=song.snapshot().config,want=!closed&&features.isOn('song_request')&&!!config.cd;
+    // 声音来源：'' = 电脑扬声器（系统回放），否则录这个录音设备（机架的虚拟声卡）
+    if(want)audioMeter?.setDevice?.(config.audio_device);
     if(want===listening)return;
     listening=want;
     if(want){nowPlaying?.start();if(nowPlaying)song.setPlayer(nowPlaying.state).catch(()=>{});try{audioMeter?.start(frame=>broadcast('song-audio',frame));}catch(error){diagnostics?.log('warn','song.audio_failed',{error});}}
@@ -462,7 +466,7 @@ async function startServer(options = {}) {
         broadcast('draw-guess',drawGuess.snapshot());drawHub.attach();
         broadcast('roulette',roulette.snapshot());
         broadcast('dice',dice.snapshot());
-        await song.setPlayer(nowPlaying?.state||{});syncListening();
+        await song.setPlayer(nowPlaying?.state||{});if(audioInfo)await song.setAudio({...audioInfo,available:true});syncListening();
         broadcast('song-request',song.snapshot());
         broadcast('blackjack',blackjack.snapshot());
         broadcast('mower',mower.snapshot());
