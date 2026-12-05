@@ -15,7 +15,12 @@ function text(el,value){el.textContent=value;return el;}
 function mark(style,index,song){
   const el=document.createElement('span');el.className='mark';
   if(style==='carrot')el.textContent=String(index+1);
-  else if(style==='bunny')el.textContent=Array.from(song.user||'？')[0]||'？';
+  else if(style==='bunny'){
+    // 有头像就放头像（经本机 /api/avatar 代取），取不到再退回名字的第一个字
+    const first=Array.from(song.user||'？')[0]||'？';
+    if(song.face){const img=document.createElement('img');img.alt='';img.dataset.face=first;img.src=`/api/avatar?url=${encodeURIComponent(song.face)}`;el.classList.add('photo');el.append(img);}
+    else el.textContent=first;
+  }
   else el.innerHTML=style==='cloud'?STAR:NOTE;
   return el;
 }
@@ -45,7 +50,7 @@ function render(){
   $('#now-user').textContent=game.current?game.current.user:'';
   renderCd();
   $('#count').textContent=game.songs.length?`排队 ${game.songs.length} 首`:'';
-  const key=JSON.stringify([style,game.songs.map(s=>[s.id,s.song,s.user])]);
+  const key=JSON.stringify([style,game.songs.map(s=>[s.id,s.song,s.user,s.face||''])]);
   if(key!==layoutKey){layoutKey=key;fill();}
   const add=game.log.find(item=>item.kind==='add');
   if(add&&add.time>lastToast){
@@ -96,6 +101,8 @@ function audio(frame){
 setInterval(()=>{if(game&&game.config.cd)renderCd();},1000);
 const cover=$('#cd-cover');
 cover.addEventListener('load',()=>{if(cover.dataset.src){cover.hidden=false;cd.classList.add('has-cover');}});
+// 头像加载失败：换回名字的第一个字
+list.addEventListener('error',event=>{const img=event.target;if(!img?.matches?.('img[data-face]'))return;const mark=img.parentElement;mark.classList.remove('photo');mark.textContent=img.dataset.face;},true);
 cover.addEventListener('error',()=>{cover.hidden=true;cd.classList.remove('has-cover');});
 // ---- 自由布局：鼠标按住标题、CD、正在唱、排队拖到想要的位置，松手自动保存（OBS 里不能拖） ----
 const PARTS=['head','cd','now','list'];

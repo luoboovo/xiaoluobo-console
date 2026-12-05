@@ -279,7 +279,7 @@ async function startServer(options = {}) {
         diagnostics?.context({operation:'gift.batch',batchSize:batch.gifts,pendingGifts});
         try {
         if (giftBatch === batch) giftBatch = null;
-        const faceTargets=[...batch.lotteries,batch.numberBomb,batch.drawGuess,batch.roulette,batch.dice,batch.blackjack];
+        const faceTargets=[...batch.lotteries,batch.numberBomb,batch.drawGuess,batch.roulette,batch.dice,batch.blackjack,batch.song];
         // Number bomb and lottery never take gifts, so they replay avatars and chat in arrival order.
         for(const {event,face} of batch.events){
           if(event.face)for(const target of faceTargets)await target.rememberFace(event).catch(error=>services.addEvent('system','',`游戏头像：${error.message}`));
@@ -291,7 +291,7 @@ async function startServer(options = {}) {
           if(features.isOn('blackjack'))await Promise.resolve().then(()=>batch.blackjack.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`21点：${error.message}`));
           if(features.isOn('lottery'))await Promise.resolve().then(async()=>{for(const target of batch.lotteries)await target.receiveChat({...event,face});}).catch(error=>services.addEvent('system','',`抽奖：${error.message}`));
           if(features.isOn('mower'))await Promise.resolve().then(()=>batch.mower.receiveChat({...event,face})).catch(error=>services.addEvent('system','',`萝卜割草：${error.message}`));
-          if(features.isOn('song_request'))await Promise.resolve().then(()=>batch.song.receiveChat({...event,manager:isAnchor(event)||!!event.admin})).catch(error=>services.addEvent('system','',`点歌台：${error.message}`));
+          if(features.isOn('song_request'))await Promise.resolve().then(()=>batch.song.receiveChat({...event,face,manager:isAnchor(event)||!!event.admin})).catch(error=>services.addEvent('system','',`点歌台：${error.message}`));
           if(features.isOn('battle'))await Promise.resolve().then(()=>batch.battle.receiveChat(event)).catch(error=>services.addEvent('system','',`泽小酱闯关：${error.message}`));
         }
         const events = batch.events.filter(item=>item.event.type==='gift').map(({event:gift}) => ({...gift,face:batch.noodle.faces.get(gift.uid) || gift.face}));

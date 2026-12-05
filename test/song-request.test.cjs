@@ -238,3 +238,27 @@ test('CD 唱片上的歌曲封面：画面按哈希地址取图，没有的 404'
     assert.equal(runtime.song.snapshot().player.track.cover,'','不像哈希的不要');
   }finally{await runtime.close();}
 });
+
+test('点歌的人带头像：只收 B站/抖音 图床地址，晚到的头像补到排队和正在唱上，重启还在', async t=>{
+  const {dir,game}=await fixture(t);
+  await game.action({action:'configure',config:{cooldown_seconds:0}});
+  const face='https://i0.hdslb.com/bfs/face/a.jpg';
+  await game.receiveChat({...chat(1,'小兔','点歌 稻香'),face:'http://i0.hdslb.com/bfs/face/a.jpg'});
+  await game.receiveChat({...chat(2,'路人','点歌 晴天'),face:'https://evil.example.com/x.jpg'});
+  await game.receiveChat(chat(3,'晚到','点歌 七里香'));
+  let s=game.snapshot();
+  assert.equal(s.songs[0].face,face);
+  assert.equal('face' in s.songs[1],false);
+  assert.equal('face' in s.songs[2],false);
+  await game.action({action:'next'});
+  await game.receiveChat({...chat(3,'晚到','点歌 夜曲')});
+  const late='https://p3.douyinpic.com/aweme/100x100/b.jpeg';
+  await game.rememberFace({uid:3,face:late});
+  await game.rememberFace({uid:9,face:late});
+  await game.rememberFace({uid:1,face:'javascript:alert(1)'});
+  s=game.snapshot();
+  assert.equal(s.current.face,face);
+  assert.deepEqual(s.songs.filter(x=>x.user==='晚到').map(x=>x.face),[late,late]);
+  const again=await new SongRequest(dir).init();
+  assert.equal(again.snapshot().songs.find(x=>x.user==='晚到').face,late);
+});
