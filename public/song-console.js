@@ -52,6 +52,23 @@ function renderSources(c,p){
   select.replaceChildren(...options.map(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.text;return o;}));
   select.value=c.source;
 }
+// 连唱挑战卡片：大数字 + ±1、改成第几首、清零；标题、目标、口令、自动 +1 点保存
+const goalForm=$('#song-goal-form');let goalDirty=false;
+function renderGoal(c){
+  const count=game.goal_count||0;
+  $('#song-goal-count').textContent=String(count);
+  $('#song-goal-of').textContent=`/ ${c.goal_target} 首${count>=c.goal_target?' 🎉':''}`;
+  $('#song-goal-on').checked=c.goal;
+  for(const id of ['song-goal-on','song-goal-minus','song-goal-plus','song-goal-apply','song-goal-reset'])$('#'+id).disabled=pending;
+  $('#song-goal-minus').disabled=pending||!count;$('#song-goal-reset').disabled=pending||!count;
+  if(!goalDirty){
+    for(const key of ['goal_title','goal_target','goal_command'])if(document.activeElement!==goalForm.elements[key])goalForm.elements[key].value=c[key];
+    goalForm.elements.goal_auto.checked=c.goal_auto;
+  }
+  for(const el of goalForm.elements)el.disabled=pending;
+  const w=c.goal_command;
+  $('#song-goal-help').textContent=`主播、房管发弹幕也能改：「${w}+1」「${w}-1」「${w}+3」加减几首，「${w} 23」改成第 23 首，「${w}目标 100」改目标，「${w}清零」从头算，「${w}开」「${w}关」显示或隐藏，「${w}标题 生日连唱」改标题。${c.goal_auto?'开着「换下一首自动 +1」时，每换上一首新歌（下一首、唱这首、弹幕切歌、自动换歌）就 +1。':'没开自动 +1：只按上面的按钮或弹幕计数。'}`;
+}
 function render(next){
   if(next)game=next;if(!game)return;
   const c=game.config;
@@ -87,6 +104,7 @@ function render(next){
   $('#song-player').textContent=playerText(c,game.player||{});
   renderSources(c,game.player||{});
   renderAudio(c,game.audio||{});
+  renderGoal(c);
   if(!dirty)for(const key of ['title','keyword','cooldown_seconds','per_user','max_queue','control_next'])if(document.activeElement!==form.elements[key])form.elements[key].value=c[key];
   for(const el of form.elements)el.disabled=pending;
   note();
@@ -128,6 +146,17 @@ form.addEventListener('submit',event=>{
   event.preventDefault();
   const config={title:form.elements.title.value.trim(),keyword:form.elements.keyword.value.trim(),cooldown_seconds:Number(form.elements.cooldown_seconds.value),per_user:Number(form.elements.per_user.value),max_queue:Number(form.elements.max_queue.value),control_next:form.elements.control_next.value.trim()};
   act({action:'configure',config},'点歌设置已保存').then(()=>{if(game&&game.config.keyword===config.keyword&&game.config.title===config.title){dirty=false;render();}});
+});
+$('#song-goal-on').addEventListener('change',event=>act({action:'configure',config:{goal:event.target.checked}},event.target.checked?'画面上显示连唱进度了':'连唱进度已隐藏'));
+$('#song-goal-plus').onclick=()=>act({action:'goal',op:'add',n:1});
+$('#song-goal-minus').onclick=()=>act({action:'goal',op:'add',n:-1});
+$('#song-goal-reset').onclick=()=>{if(confirm('连唱从 0 重新算？'))act({action:'goal',op:'reset'},'连唱清零了');};
+$('#song-goal-apply').onclick=()=>{const n=Number($('#song-goal-set').value);if(!Number.isInteger(n)||n<0||n>9999)return toast('填 0～9999 的整数',true);act({action:'goal',op:'set',n},`连唱改成第 ${n} 首`).then(()=>{$('#song-goal-set').value='';});};
+$('#song-goal-set').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('#song-goal-apply').click();}});
+goalForm.addEventListener('input',()=>{goalDirty=true;});
+goalForm.addEventListener('submit',event=>{
+  event.preventDefault();const f=goalForm.elements;
+  act({action:'configure',config:{goal_title:f.goal_title.value.trim(),goal_target:Number(f.goal_target.value),goal_command:f.goal_command.value.trim(),goal_auto:f.goal_auto.checked}},'连唱设置已保存').then(()=>{if(game&&game.config.goal_command===f.goal_command.value.trim()){goalDirty=false;render();}});
 });
 $('#song-open').onclick=()=>window.open('/song/','_blank');
 $('#song-copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+'/song/');toast('点歌台画面地址已复制，直播软件用浏览器源，宽 420、高 600');}catch{toast('复制失败，请手动复制：'+location.origin+'/song/',true);}};

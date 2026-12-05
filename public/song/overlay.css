@@ -20,6 +20,20 @@ body.preview.live{background:#5f5e5a}
 .now-text b{font-weight:400;font-size:1.15rem;word-break:break-all}
 .now-text .who{font-size:.75rem;margin-left:.35rem}
 .now.empty b{font-size:.95rem;opacity:.75}
+/* 连唱进度：标题 + 大数字 + 进度条（--p = 0～1），各风格配色在下面 */
+.goal{margin:.55rem 0 0;padding:.45rem .75rem .55rem;position:relative;z-index:1;--goal:#f0997b;--goal-track:rgba(0,0,0,.08)}
+.goal-top{display:flex;align-items:baseline;gap:.5rem}
+#goal-title{font-weight:400;font-size:1rem;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal-count{white-space:nowrap;font-size:.8rem}
+#goal-count{font-weight:400;font-size:1.45rem;line-height:1;font-variant-numeric:tabular-nums;display:inline-block}
+.goal-bar{display:block;height:.42rem;margin-top:.3rem;border-radius:999px;background:var(--goal-track);overflow:hidden}
+.goal-bar i{display:block;height:100%;border-radius:inherit;background:var(--goal);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.goal.bump #goal-count{animation:goal-bump .6s ease}
+@keyframes goal-bump{30%{transform:scale(1.45)}}
+.goal.done .goal-bar i{background:linear-gradient(90deg,#f0997b,#fac775,#97c459,#5dcaa5,#85b7eb,#ed93b1);background-size:200% 100%;animation:goal-shine 2.4s linear infinite}
+.goal.done #goal-title::before{content:'🎉 '}
+@keyframes goal-shine{to{background-position:-200% 0}}
+#board.see .goal{--goal-track:rgba(255,255,255,.45)}#board.see .goal-bar{box-shadow:0 0 0 .08rem var(--edge)}#board.style-bunny.see .goal{--goal-track:#fbeaf0}#board.style-bunny.see .goal-bar{box-shadow:none}
 .win{flex:1;min-height:3rem;overflow:hidden;position:relative;z-index:1}
 .list{list-style:none;margin:0;padding:0}
 .list.rolling{animation:roll linear infinite}
@@ -67,7 +81,7 @@ body.preview.live{background:#5f5e5a}
 @keyframes hop{from{transform:scaleY(.15)}to{transform:scaleY(.85)}}
 
 /* 描边字（透明背景时用）：--edge 是描边颜色 */
-#board.see .head,#board.see .now,#board.see .cd,#board.see .row,#board.see .count,#board.see .empty-row{color:#fff;text-shadow:.07rem 0 var(--edge),-.07rem 0 var(--edge),0 .07rem var(--edge),0 -.07rem var(--edge),.05rem .05rem var(--edge),-.05rem -.05rem var(--edge),.05rem -.05rem var(--edge),-.05rem .05rem var(--edge),0 .12rem .2rem rgba(0,0,0,.35)}
+#board.see .head,#board.see .goal,#board.see .now,#board.see .cd,#board.see .row,#board.see .count,#board.see .empty-row{color:#fff;text-shadow:.07rem 0 var(--edge),-.07rem 0 var(--edge),0 .07rem var(--edge),0 -.07rem var(--edge),.05rem .05rem var(--edge),-.05rem -.05rem var(--edge),.05rem -.05rem var(--edge),-.05rem .05rem var(--edge),0 .12rem .2rem rgba(0,0,0,.35)}
 .see .tip{display:none}
 #board.see .cd{background:transparent}
 
@@ -78,14 +92,15 @@ body.preview.live{background:#5f5e5a}
 .style-carrot.see .tape{display:none}
 .style-carrot .i-carrot,.style-carrot .i-mic{display:block}
 .style-carrot .head{color:#d85a30}.style-carrot .tip{background:#faece7;color:#993c1d}
+.style-carrot .goal{background:#ffe3d3;border-radius:.9rem;color:#712b13;--goal:#f0997b}.style-carrot .goal-count{color:#d85a30}
 .style-carrot .now{background:#ffe3d3;border-radius:.9rem;color:#712b13}.style-carrot .now small,.style-carrot .now .who{color:#d85a30}
 .style-carrot .row{background:#fff;border-radius:999px;padding:.25rem .65rem .25rem .25rem;color:#4a1b0c}
 .style-carrot .row .who{color:#d85a30}
 .style-carrot .mark{width:1.35rem;height:1.35rem;border-radius:50%;background:#f0997b;color:#fff;font-size:.72rem}
 .style-carrot .count,.style-carrot .empty-row{color:#d85a30}
 .style-carrot .toast{background:#d85a30;color:#fff}
-.style-carrot.see .now,.style-carrot.see .row{background:transparent}
-.style-carrot.see .now small,.style-carrot.see .who{color:#ffe3d3}
+.style-carrot.see .now,.style-carrot.see .row,.style-carrot.see .goal{background:transparent}
+.style-carrot.see .now small,.style-carrot.see .who{color:#ffe3d3}.style-carrot.see .goal-count{color:#ffe3d3}
 .style-carrot.see .i-mic{color:#fff}
 
 /* 2. 粉粉兔兔 */
@@ -97,6 +112,7 @@ body.preview.live{background:#5f5e5a}
 .style-bunny.see .ear{display:none}
 .style-bunny .i-heart,.style-bunny .i-note{display:block}
 .style-bunny .head{color:#d4537e}.style-bunny .tip{background:#fff;color:#993556}
+.style-bunny .goal{background:#fff;border-radius:1.1rem;color:#72243e;--goal:#ed93b1;--goal-track:#fbeaf0}.style-bunny .goal-count{color:#d4537e}
 .style-bunny .now{background:#fff;border-radius:1.1rem 1.1rem 1.1rem .35rem;color:#72243e}.style-bunny .now small,.style-bunny .now .who,.style-bunny .i-note{color:#d4537e}
 .style-bunny .row{background:#fff;border-radius:1rem 1rem 1rem .25rem;padding:.3rem .65rem .3rem .3rem;color:#4b1528}
 .style-bunny .row .who{color:#d4537e}
@@ -106,7 +122,8 @@ body.preview.live{background:#5f5e5a}
 .style-bunny .count,.style-bunny .empty-row{color:#d4537e}
 .style-bunny .toast{background:#d4537e;color:#fff}
 /* 兔兔透明：底板没了，气泡留着（白气泡在什么画面上都看得清） */
-#board.style-bunny.see .now,#board.style-bunny.see .row,#board.style-bunny.see .cd{text-shadow:none}
+#board.style-bunny.see .now,#board.style-bunny.see .row,#board.style-bunny.see .cd,#board.style-bunny.see .goal{text-shadow:none}
+.style-bunny.see .goal{background:rgba(255,255,255,.9)}#board.style-bunny.see .goal{color:#72243e}
 #board.style-bunny.see .cd{background:rgba(255,255,255,.9);color:#72243e}
 .style-bunny.see .now,.style-bunny.see .row{background:rgba(255,255,255,.9)}
 #board.style-bunny.see .now{color:#72243e}#board.style-bunny.see .row{color:#4b1528}
@@ -121,13 +138,14 @@ body.preview.live{background:#5f5e5a}
 .style-vinyl .disc::before{content:'';position:absolute;inset:.3rem;border-radius:50%;border:.06rem solid #5f5e5a}
 @keyframes spin{to{transform:rotate(360deg)}}
 .style-vinyl .head{color:#0f6e56}.style-vinyl .tip{background:#fff;color:#085041}
+.style-vinyl .goal{background:#fff;border-radius:.9rem;color:#04342c;--goal:#1d9e75;--goal-track:#e1f5ee}.style-vinyl .goal-count{color:#1d9e75}
 .style-vinyl .now{background:#fff;border-radius:.9rem;color:#04342c}.style-vinyl .now small,.style-vinyl .now .who{color:#1d9e75}
 .style-vinyl .row{border-bottom:.13rem dotted #9fe1cb;padding:.15rem .1rem .3rem;color:#04342c}
 .style-vinyl .row .who{color:#0f6e56}
 .style-vinyl .mark{color:#1d9e75}
 .style-vinyl .count,.style-vinyl .empty-row{color:#0f6e56}
 .style-vinyl .toast{background:#0f6e56;color:#fff}
-.style-vinyl.see .now{background:transparent}
+.style-vinyl.see .now,.style-vinyl.see .goal{background:transparent}.style-vinyl.see .goal-count{color:#fff}
 .style-vinyl.see .row{border-bottom-color:rgba(255,255,255,.65)}
 .style-vinyl.see .mark,.style-vinyl.see .who,.style-vinyl.see .now small{color:#fff}
 
@@ -140,17 +158,18 @@ body.preview.live{background:#5f5e5a}
 .style-cloud.see .cloud{display:none}
 .style-cloud .i-cloud,.style-cloud .i-star{display:block}
 .style-cloud .head{color:#185fa5}.style-cloud .tip{background:#fff;color:#0c447c}
+.style-cloud .goal{background:#fff;border-radius:1.2rem;color:#042c53;--goal:#378add;--goal-track:#e6f1fb}.style-cloud .goal-count{color:#378add}
 .style-cloud .now{background:#fff;border-radius:999px;color:#042c53;padding:.4rem .9rem}.style-cloud .now small,.style-cloud .now .who{color:#378add}
 .style-cloud .row{background:rgba(255,255,255,.72);border-radius:.75rem;padding:.25rem .5rem;color:#042c53}
 .style-cloud .row .who{color:#378add}
 .style-cloud .count,.style-cloud .empty-row{color:#185fa5}
 .style-cloud .toast{background:#185fa5;color:#fff}
-.style-cloud.see .now,.style-cloud.see .row{background:transparent}
+.style-cloud.see .now,.style-cloud.see .row,.style-cloud.see .goal{background:transparent}.style-cloud.see .goal-count{color:#fff}
 .style-cloud.see .who,.style-cloud.see .now small{color:#fff}
 
 /* 自己设的字体颜色（控制台「歌名颜色」「小字颜色」），比风格自带的颜色优先 */
-#board[data-text] :is(#title,#now-song,#cd-title,.row .song,.empty-row){color:var(--text-color)}
-#board[data-sub] :is(.now-text small,#now-user,#cd-app,.row .who,.count){color:var(--sub-color)}
+#board[data-text] :is(#title,#goal-title,#goal-count,#now-song,#cd-title,.row .song,.empty-row){color:var(--text-color)}
+#board[data-sub] :is(#goal-target,.now-text small,#now-user,#cd-app,.row .who,.count){color:var(--sub-color)}
 
 /* 鼠标拖动布局：标题、CD、正在唱、排队四块可以拖，偏移按画面宽高的百分比存（缩放画面也不乱） */
 [data-part]{transform:translate(calc(var(--dx,0) * 1vw),calc(var(--dy,0) * 1vh))}

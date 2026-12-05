@@ -549,6 +549,13 @@
         <article class="lottery-card song-preview"><div class="song-preview-top"><span>直播画面预览</span><span id="song-status">读取中…</span></div><div class="song-frame-box"><iframe id="song-frame" data-src="/song/?preview=1" title="点歌台画面"></iframe></div><p class="lottery-help">直播软件里添加「浏览器源」，宽 420、高 600（可以改，字会跟着宽度变大变小）。</p></article>
         <div class="song-main">
           <article class="lottery-card song-now-card"><div class="lottery-card-title"><h2>正在唱</h2><span class="bomb-title-actions"><button class="text-button" id="song-finish">唱完了</button><button class="lottery-spin" id="song-next">下一首</button></span></div><p class="song-now" id="song-now">还没开始唱</p></article>
+          <article class="lottery-card song-goal-card"><div class="lottery-card-title"><h2>连唱挑战</h2><label class="lottery-check song-goal-on"><input type="checkbox" id="song-goal-on">画面上显示</label></div>
+            <div class="song-goal-counter"><button class="button white-button" type="button" id="song-goal-minus" aria-label="减一首">−1</button><p><strong id="song-goal-count">0</strong><span id="song-goal-of">/ 100 首</span></p><button class="lottery-spin" type="button" id="song-goal-plus">+1</button></div>
+            <div class="song-goal-tools"><label>改成第几首<input type="number" id="song-goal-set" min="0" max="9999" step="1" inputmode="numeric"></label><button class="text-button" type="button" id="song-goal-apply">改</button><button class="text-button danger" type="button" id="song-goal-reset">清零</button></div>
+            <form id="song-goal-form"><div class="lottery-field-pair"><label>标题（不填 = 「100首连唱」）<input name="goal_title" maxlength="12" autocomplete="off" placeholder="100首连唱"></label><label>目标几首<input name="goal_target" type="number" min="1" max="9999" step="1" required></label></div>
+              <div class="lottery-field-pair"><label>弹幕口令<input name="goal_command" maxlength="6" required autocomplete="off"></label><label class="lottery-check song-goal-auto"><input type="checkbox" name="goal_auto">换下一首自动 +1</label></div>
+              <button class="button white-button" type="submit">保存连唱设置</button></form>
+            <p class="lottery-help" id="song-goal-help"></p></article>
           <article class="lottery-card"><div class="lottery-card-title"><h2>排队 <span id="song-count">0</span> 首</h2><button class="text-button" id="song-clear">清空排队</button></div>
             <ol class="song-queue" id="song-queue"><li class="lottery-empty">还没有人点歌</li></ol>
             <form class="song-add" id="song-add"><input name="song" maxlength="30" placeholder="歌名" required autocomplete="off" aria-label="歌名"><input name="user" maxlength="40" placeholder="点歌人（可不填）" autocomplete="off" aria-label="点歌人"><button class="button white-button" type="submit">加一首</button></form>

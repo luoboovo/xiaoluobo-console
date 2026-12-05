@@ -312,3 +312,42 @@ test('声音来源：可以选机架的虚拟声卡，录音那边的设备列�
     assert.equal(devices.at(-1),'');
   }finally{await runtime.close();}
 });
+
+test('连唱挑战：换下一首自动 +1，控制台加减改清零，主播房管弹幕能改，观众发没用，重启还在', async t=>{
+  const {dir,game}=await fixture(t);
+  const {goalFrom}=require('../lib/song-request.cjs');
+  assert.deepEqual(goalFrom('连唱＋２！','连唱'),{op:'add',n:2});
+  assert.equal(goalFrom('连唱好听','连唱'),null);
+  await game.action({action:'configure',config:{cooldown_seconds:0}});
+  for(const [u,song] of [[1,'晴天'],[2,'稻香'],[3,'夜曲']])await game.receiveChat(chat(u,'观众'+u,'点歌 '+song));
+  await game.action({action:'next'});
+  assert.equal(game.snapshot().goal_count,0,'没开连唱不计数');
+  await game.action({action:'configure',config:{goal:true}});
+  await game.action({action:'next'});
+  await game.action({action:'play',id:game.snapshot().songs[0].id});
+  await game.action({action:'next'});
+  assert.equal(game.snapshot().goal_count,2,'换上新歌才 +1，队里没歌了不加');
+  await game.action({action:'goal',op:'add',n:5});
+  await game.action({action:'goal',op:'add',n:-1});
+  assert.equal(game.snapshot().goal_count,6);
+  await game.action({action:'goal',op:'set',n:98});
+  await assert.rejects(game.action({action:'goal',op:'set',n:1.5}));
+  const manager=text=>game.receiveChat({...chat(9,'房管',text),manager:true});
+  await manager('连唱+3');assert.equal(game.snapshot().goal_count,101);
+  await game.receiveChat(chat(5,'观众','连唱 0'));assert.equal(game.snapshot().goal_count,101,'观众发没用');
+  await manager('连唱目标 200');await manager('连唱标题 生日连唱');await manager('连唱 50');await manager('连唱关');
+  let s=game.snapshot();
+  assert.deepEqual([s.config.goal_target,s.config.goal_title,s.goal_count,s.config.goal],[200,'生日连唱',50,false]);
+  assert.match(s.log[0].text,/房管：关掉了连唱显示/);
+  await manager('连唱开');await manager('连唱清零');await manager('连唱-1');
+  assert.equal(game.snapshot().goal_count,0,'不会减到负数');
+  await game.action({action:'goal',op:'set',n:12});
+  await game.action({action:'configure',config:{goal_auto:false}});
+  await game.receiveChat(chat(6,'观众6','点歌 七里香'));await game.action({action:'next'});
+  assert.equal(game.snapshot().goal_count,12,'关了自动就不加');
+  for(const bad of [{goal_target:0},{goal_target:10000},{goal_title:'x'.repeat(13)},{goal_command:''},{goal_command:'连 唱'},{goal_command:'点歌'},{goal:'yes'}])await assert.rejects(game.action({action:'configure',config:bad}),String(JSON.stringify(bad)));
+  const again=await new SongRequest(dir).init();
+  s=again.snapshot();
+  assert.deepEqual([s.goal_count,s.config.goal,s.config.goal_target,s.config.goal_title],[12,true,200,'生日连唱']);
+  assert.deepEqual(normalizeConfig({}).goal_command,'连唱');
+});

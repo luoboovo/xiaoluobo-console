@@ -49,6 +49,7 @@ function render(){
   $('#now-song').textContent=game.current?game.current.song:'还没开始唱';
   $('#now-user').textContent=game.current?game.current.user:'';
   renderCd();
+  renderGoal();
   $('#count').textContent=game.songs.length?`排队 ${game.songs.length} 首`:'';
   const key=JSON.stringify([style,game.songs.map(s=>[s.id,s.song,s.user,s.face||''])]);
   if(key!==layoutKey){layoutKey=key;fill();}
@@ -70,6 +71,20 @@ function fill(){
     list.style.animationDuration=`${Math.max(8,game.songs.length*2.2)}s`;
     list.classList.add('rolling');
   });
+}
+// 连唱进度：「100首连唱 23/100」+ 进度条；数字变了跳一下，唱满了变成完成的样子
+let goalShown=-1;
+function renderGoal(){
+  const c=game.config,el=$('#goal');
+  el.hidden=!c.goal;if(!c.goal){goalShown=-1;return;}
+  const count=game.goal_count||0,target=c.goal_target||100;
+  $('#goal-title').textContent=c.goal_title||`${target}首连唱`;
+  $('#goal-count').textContent=String(count);
+  $('#goal-target').textContent=`/${target}`;
+  el.style.setProperty('--p',String(Math.min(1,count/target)));
+  el.classList.toggle('done',count>=target);
+  if(goalShown>=0&&count!==goalShown){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}
+  goalShown=count;
 }
 function renderCd(){
   const c=game.config,p=game.player||{},t=p.track;
@@ -108,7 +123,7 @@ cover.addEventListener('load',()=>{if(cover.dataset.src){cover.hidden=false;cd.c
 list.addEventListener('error',event=>{const img=event.target;if(!img?.matches?.('img[data-face]'))return;const mark=img.parentElement;mark.classList.remove('photo');mark.textContent=img.dataset.face;},true);
 cover.addEventListener('error',()=>{cover.hidden=true;cd.classList.remove('has-cover');});
 // ---- 自由布局：鼠标按住标题、CD、正在唱、排队拖到想要的位置，松手自动保存（OBS 里不能拖） ----
-const PARTS=['head','cd','now','list'];
+const PARTS=['head','goal','cd','now','list'];
 let layout={},press=null,pending=0;
 function applyLayout(){
   for(const key of PARTS){
