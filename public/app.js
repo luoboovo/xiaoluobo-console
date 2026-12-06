@@ -1,6 +1,9 @@
 import { $, giftById, escapeHtml, image, toast, api, setPlatform } from './console-shared.js';
 import './idle-kick-card.js';
 import { openLicense } from './license-console.js';
+// 「小萝卜机器人多开」打开的设置页（/?bot=1）：只留扫码登录、直播间、直播机器人和实时消息，游戏和礼物那些都不显示。
+const BOT_MODE = new URLSearchParams(location.search).has('bot') || sessionStorage.getItem('xlb-bot-mode') === '1';
+if (BOT_MODE) { sessionStorage.setItem('xlb-bot-mode', '1'); document.documentElement.classList.add('bot-mode'); }
 export let state, gifts = [], currentGift;
 let events = [], filter = 'all', coin = 'all', visible = 72, loginTimer, loginRun = 0;
 const eventRows = new Map();
@@ -146,6 +149,7 @@ function syncPreviewFrames(view, open = true) {
   }
 }
 export function switchView(view) {
+  if (BOT_MODE) view = 'console';
   currentView = view;
   history.replaceState(null, '', view === 'console' ? '/' : `/#${view}`);
   $('#console-view').hidden = view !== 'console'; $('#gifts-view').hidden = view !== 'gifts';
@@ -165,7 +169,8 @@ export function switchView(view) {
   $('#battle-view').hidden = view !== 'battle';
   $('#robot-view').hidden = view !== 'robot';
   $('#danmaku-view').hidden = view !== 'danmaku';
-  const loading = loadView(view);
+  if (BOT_MODE) $('#robot-view').hidden = false;
+  const loading = loadView(BOT_MODE ? 'robot' : view);
   syncPreviewFrames(view, !loading);
   loading?.then(() => { if (currentView === view) syncPreviewFrames(view); }, error => { if (currentView === view) toast(`${error.message}，请刷新页面重试`, true); });
   $('#lottery-frame').contentWindow.postMessage({type:'lottery-preview-visibility',visible:view==='lottery'},location.origin);
@@ -332,6 +337,14 @@ document.addEventListener('error', event => {
 try { document.body.classList.toggle('dark', localStorage.getItem('theme') === 'dark'); } catch {}
 $('#theme-button').addEventListener('click', () => { const dark = document.body.classList.toggle('dark'); try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {} });
 if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','draw-guess','roulette','dice','song','blackjack','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
+else if (BOT_MODE) {
+  switchView('console');
+  document.title = '小萝卜机器人 · 设置'; $('.brand-sub').textContent = '机器人';
+  // 配置里和机器人无关的两段（开机启动由多开程序管、公网只读访问）不显示。
+  for (const heading of document.querySelectorAll('#settings-dialog h3')) if (['开机启动', '公网只读访问'].includes(heading.textContent.trim())) {
+    for (let el = heading; el && (el === heading || el.tagName !== 'H3'); el = el.nextElementSibling) el.hidden = true;
+  }
+}
 else syncPreviewFrames('console');
 (async () => {
   try {

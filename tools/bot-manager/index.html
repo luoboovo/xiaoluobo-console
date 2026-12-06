@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+  <title>小萝卜机器人多开</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true">🤖</span><div><h1>小萝卜机器人多开</h1><p id="summary">B站直播机器人 · 一个账号一行</p></div></div>
+    <div class="top-actions">
+      <button class="button ghost" id="start-all" type="button">全部启动</button>
+      <button class="button ghost" id="stop-all" type="button">全部停止</button>
+      <button class="button" id="add" type="button">＋ 添加账号</button>
+    </div>
+  </header>
+  <main>
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" hidden>
+      <b>还没有账号</b>
+      <p>点右上角「添加账号」，再点「打开设置」，用这个机器人账号的 B站 App 扫码登录、填直播间，打开机器人就行。</p>
+    </div>
+  </main>
+  <footer class="foot">
+    <label class="inline"><input type="checkbox" id="autostart"> 开机自动打开，并启动上次开着的账号</label>
+    <span id="memory" class="muted"></span>
+  </footer>
+  <dialog id="name-dialog">
+    <form method="dialog" id="name-form">
+      <h2 id="name-title">添加账号</h2>
+      <label>备注名（自己认得出就行，比如「小明的直播间」）<input id="name-input" maxlength="20" autocomplete="off"></label>
+      <div class="actions"><button class="button ghost" value="cancel" type="submit">取消</button><button class="button" value="ok" type="submit" id="name-ok">确定</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>

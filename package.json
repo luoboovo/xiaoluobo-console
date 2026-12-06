@@ -18,7 +18,9 @@
     "bot": "node bot-server.cjs",
     "license:keygen": "node scripts/license-keygen.cjs",
     "package:license-tool": "node scripts/package-license-tool.cjs",
-    "package:license-android": "node scripts/package-license-android.cjs"
+    "package:license-android": "node scripts/package-license-android.cjs",
+    "package:bot-manager": "node scripts/package-bot-manager.cjs",
+    "license:features": "node scripts/publish-license-features.cjs"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

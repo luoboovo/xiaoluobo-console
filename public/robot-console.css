@@ -232,3 +232,9 @@ body.dark .robot-pk-field:has(input:checked){background:#2d4038;border-color:#47
 .snap-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.snap-viewer{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--muted);min-width:0}.snap-viewer b{font-weight:500;font-size:12px;color:var(--text);padding:8px 0;line-height:1.5}.snap-viewer b[data-status=ready]{color:#2e7d32}.snap-viewer b[data-status=error]{color:#c0533f}
 .snap-panel label.snap-switch{display:flex;flex-direction:row;align-items:flex-start;gap:10px;margin:0;cursor:pointer}.snap-panel .robot-switch{display:block;flex:0 0 34px}.snap-panel .robot-pk-head{display:flex;justify-content:space-between;gap:10px}
 .snap-missed{margin-left:4px;color:#c0533f;font-size:11px}
+
+/* 「小萝卜机器人多开」的设置页（/?bot=1）：只留登录、直播间、直播机器人、实时消息 */
+.bot-mode .nav,.bot-mode #contact-open,.bot-mode .platform-pill,.bot-mode #console-view .hero,.bot-mode .gift-card,.bot-mode #home-tools,.bot-mode #live-platform,.bot-mode #platform-note,.bot-mode #snap-panel{display:none!important}
+.bot-mode .connection-grid{grid-template-columns:1fr}
+.bot-mode #robot-view{margin-top:22px}
+.bot-mode .events-list{max-height:300px}

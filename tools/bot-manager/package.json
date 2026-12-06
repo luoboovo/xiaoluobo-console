@@ -1,0 +1,7 @@
+{
+  "name": "xiaoluobo-bot-manager",
+  "productName": "小萝卜机器人多开",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.cjs"
+}

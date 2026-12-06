@@ -1,0 +1,46 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:13px/1.6 "Microsoft YaHei UI","PingFang SC","Segoe UI",sans-serif;color:#24323f;background:#eef3f8;display:flex;flex-direction:column}
+button,input{font:inherit}
+[hidden]{display:none!important}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px 10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;font-size:22px;background:#fff;border:1px solid #dde6ef}
+h1{margin:0;font-size:18px;font-weight:650}
+.brand p{margin:0;font-size:12px;color:#6c8296}
+.top-actions{display:flex;gap:8px}
+main{flex:1;overflow:auto;padding:6px 24px 16px}
+.list{display:flex;flex-direction:column;gap:10px}
+.row{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(200px,2fr) auto;align-items:center;gap:14px;background:#fff;border:1px solid #e1e9f1;border-radius:14px;padding:12px 16px}
+.who b{font-size:14px;display:block}
+.who small{color:#8a9bab;display:block}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:2px}
+.status i{width:8px;height:8px;border-radius:50%;background:#b8c4cf}
+.status.running i{background:#2fa866}.status.starting i,.status.stopping i{background:#e0a325}.status.error i{background:#d6453d}
+.status.error{color:#b2413a}
+.facts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#51667a}
+.facts span b{color:#24323f;font-weight:600}
+.facts .warn{color:#b26a1c}
+.ops{display:flex;gap:6px;align-items:center}
+.button{border:0;border-radius:10px;padding:7px 14px;font-weight:600;color:#fff;background:#2f3a44;cursor:pointer;white-space:nowrap}
+.button:disabled{opacity:.45;cursor:default}
+.button.ghost{background:#fff;color:#2f3a44;border:1px solid #d3dee8}
+.more{position:relative}
+.more summary{list-style:none;cursor:pointer;padding:6px 10px;border-radius:10px;border:1px solid #d3dee8;background:#fff;color:#2f3a44}
+.more summary::-webkit-details-marker{display:none}
+.menu{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #dde6ef;border-radius:10px;box-shadow:0 10px 26px #0002;padding:4px;z-index:3;min-width:140px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:7px;cursor:pointer;color:#24323f}
+.menu button:hover{background:#f1f5f9}
+.menu .danger{color:#b2413a}
+.empty{background:#fff;border:1px dashed #cfdbe6;border-radius:14px;padding:26px;text-align:center;color:#51667a}
+.empty b{display:block;font-size:15px;color:#24323f;margin-bottom:4px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 24px 14px;border-top:1px solid #dde6ef;background:#f6f9fc}
+.inline{display:flex;align-items:center;gap:6px}
+.muted{color:#7b8d9e;font-size:12px}
+dialog{border:0;border-radius:16px;padding:20px 22px;width:380px;box-shadow:0 20px 50px #0003}
+dialog h2{margin:0 0 12px;font-size:16px}
+dialog label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#6c8296}
+dialog input{border:1px solid #d6e1eb;border-radius:9px;padding:8px 10px;color:#24323f}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);max-width:80%;padding:9px 16px;border-radius:10px;background:#2e3c49;color:#fff;font-size:12px;box-shadow:0 10px 30px #0003}
+.toast.error{background:#8d3f3a}
