@@ -41,7 +41,7 @@ const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics','draw
 // 礼物墙的每一份礼物都要送到，不能被 100ms 合并掉。
 const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance','entrance-assets','gift-wall-gift','gift-wall-try','gift-wall-clear']);
 const accepts = (client, type, data) => client.channel ? CHANNELS[client.channel].has(type)&&(type!=='lottery'||client.lotteryGame===data.game) : !(client.consoleOnly && MOTION.has(type));
-const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000, '/api/gift-wall/image':4*1024*1024 };
+const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000, '/api/gift-wall/image':4*1024*1024, '/api/gift-wall/long-image':42*1024*1024 };
 const CLIENT_EVENTS = ['runtime_error','promise_error','page_stall','resource_error','operation_error'];
 const DRAW_PLAYER_FILES = ['/draw/','/draw-guess/player.js','/draw-guess/player.css','/draw-guess/ink.js'];
 const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/draw-guess/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/','/entrance/','/song/','/gift-record/','/gift-effects/'];
@@ -591,10 +591,13 @@ async function startServer(options = {}) {
       deliver('gift-wall-try',{kind:input.kind,gift:{...giftWall.demoGift(input.gift||{}),count:1}});return {ok:true};
     },
     '/api/gift-wall/image': async input => ({...await giftWall.saveImage({id:String(input?.id||''),count:input?.count,png:input?.png})}),
+    // 一键清屏：只清两个画面上的礼物，已存的图片和历史（长截图用）都还在
     '/api/gift-wall/clear': async () => {giftWall.clear();return {ok:true,state:giftWallState()};},
+    '/api/gift-wall/long-image': async input => {giftWallReady();return giftWall.saveLongImage({from:input?.from,to:input?.to,part:input?.part,total:input?.total,png:input?.png});},
     // 只能打开礼物记录图片的文件夹或记录里的图片，不接受任意路径。
     '/api/gift-wall/open': async input => {
       if(!snapshotTools?.openPath)throw new Error('打开文件夹需要用桌面版');
+      if(input?.long){const dir=giftWall.longFolder();await require('node:fs/promises').mkdir(dir,{recursive:true});await snapshotTools.openPath(input.file&&path.dirname(input.file)===dir?input.file:dir);return {ok:true};}
       const record=input?.id?giftWall.records.find(r=>r.id===input.id):null;
       if(input?.id&&!record?.file)throw new Error('这条记录还没有存图');
       if(!record)await require('node:fs/promises').mkdir(giftWall.folder(),{recursive:true});
@@ -643,6 +646,7 @@ async function startServer(options = {}) {
     '/api/battle/state': () => battle.snapshot(),
     '/api/danmaku/state': () => danmakuState(),
     '/api/gift-wall/state': () => giftWallState(),
+    '/api/gift-wall/history': (_res,url) => {giftWallReady();return giftWall.history({from:url.searchParams.get('from'),to:url.searchParams.get('to'),demo:url.searchParams.get('demo')==='1'});},
     '/api/robot/state': (_res,url) => {const room=url.searchParams.get('room')||'main';return {...robotRooms.robotFor(room).snapshot(),room};},
     '/api/robot/blindbox/export': (res,url) => {
       const robot=robotRooms.robotFor(url.searchParams.get('room')||'main'),d=new Date(),day=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;

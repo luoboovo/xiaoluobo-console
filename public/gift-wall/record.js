@@ -26,16 +26,21 @@
   const tierOf = yuan => { let t = TIERS[0]; for (const x of TIERS) if (yuan >= x.min) t = x; return t; };
 
   // 图片（头像 / 礼物图）只加载一次；加载不了就当没有，用文字或表情代替。
+  // 最多记 150 张，最久没用的先扔：控制台开一整天、几千个观众送礼，内存也不会一直涨。
   const images = new Map();
   function loadImage(src) {
     if (!src) return Promise.resolve(null);
-    if (!images.has(src)) images.set(src, new Promise(resolve => {
+    let p = images.get(src);
+    if (p) { images.delete(src); images.set(src, p); return p; }
+    p = new Promise(resolve => {
       const img = new Image(); img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
       const timer = setTimeout(() => resolve(null), 4000);
-      img.onload = () => { clearTimeout(timer); resolve(img); }; img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.onload = () => { clearTimeout(timer); resolve(img); }; img.onerror = () => { clearTimeout(timer); images.delete(src); resolve(null); };
       img.src = src;
-    }));
-    return images.get(src);
+    });
+    images.set(src, p);
+    if (images.size > 150) images.delete(images.keys().next().value);
+    return p;
   }
 
   function cardPath(ctx, w, h) {

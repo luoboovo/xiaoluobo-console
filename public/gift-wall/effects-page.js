@@ -10,18 +10,18 @@
     const state = JSON.parse(event.data);
     fx.rules = state.settings.fx;
     enabled = !!state.enabled;
-    if (!enabled) fx.clear();
+    if (!enabled) { fx.clear(); GiftEffects.forget(); }
   });
   source.addEventListener('gift-wall-gift', async event => {
     if (!enabled) return;
     const rec = JSON.parse(event.data), add = rec.add || { count: rec.count, yuan: rec.yuan };
+    // rec.fx：服务器按专属规则 / 起送金额挑好的特效
     fx.play(await withImages({ ...rec, count: add.count, yuan: add.yuan }));
   });
   source.addEventListener('gift-wall-try', async event => {
+    // 单独试一种：按「送了几个」的规则放，上升按 1 个、堆满按 25 个、烟花按 10 个算
     const { kind, gift } = JSON.parse(event.data), full = await withImages(gift);
-    if (kind === 'rise') fx.rise(full, 8);
-    if (kind === 'pile') fx.pile(full, 80);
-    if (kind === 'fireworks') fx.fireworks(full, Math.round(6 * (fx.rules.fireworks.amount || 1)));
+    fx.play({ ...full, fx: [kind], count: kind === 'pile' ? 25 : kind === 'fireworks' ? 10 : 1 });
   });
   source.addEventListener('gift-wall-clear', () => fx.clear());
 })();

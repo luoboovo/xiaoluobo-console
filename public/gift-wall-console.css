@@ -3,7 +3,8 @@
 .gift-wall-links{flex-wrap:wrap;justify-content:flex-end}
 .gift-wall-workspace{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 .gift-wall-preview{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
-.gift-wall-preview-top{padding:14px 20px;font-size:11px;color:var(--muted)}
+.gift-wall-preview-top{padding:14px 20px;font-size:11px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gift-wall-wipe{flex:none;padding:6px 14px;font-size:12px}
 .gift-wall-stage{position:relative;margin:0 20px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#3a2f6b,#6b4aa8 45%,#f08bb6)}
 .gift-wall-stage::before{content:"🥕";position:absolute;left:62%;top:50%;transform:translate(-50%,-50%);font-size:clamp(50px,8vw,120px);opacity:.85;filter:drop-shadow(0 8px 16px rgba(0,0,0,.25))}
 .gift-wall-stage iframe{border:0;background:transparent;color-scheme:normal}
@@ -21,7 +22,7 @@
 .gift-wall-gift img{width:20px;height:20px;object-fit:contain}
 .gift-wall-empty{color:var(--muted);font-size:12px}
 .gift-wall-gift small{color:var(--muted);font-size:10px}
-.gift-wall-chips{display:flex;gap:6px}
+.gift-wall-chips{display:flex;gap:6px;flex-wrap:wrap}
 .gift-wall-chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 10px;cursor:pointer;font:inherit;font-size:12px;color:var(--text)}
 .gift-wall-chip.on{background:#f0734f;border-color:#f0734f;color:#fff}
 .gift-wall-sidebar{display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -42,3 +43,21 @@
 .gift-wall-tiers img{width:100%;display:block}
 #gift-wall-view.gift-wall-locked .gift-wall-workspace{opacity:.55;pointer-events:none}
 @media(max-width:1000px){.gift-wall-workspace{grid-template-columns:1fr}}
+
+/* 专属规则 */
+.gift-wall-custom{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.gift-wall-custom-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.gift-wall-custom-head span{display:flex;gap:8px}
+.gift-wall-custom-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.gift-wall-custom-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);font-size:12px}
+.gift-wall-custom-list li em{font-style:normal;color:var(--muted);font-size:11px;min-width:3.5em}
+.gift-wall-custom-list input[type=text]{flex:1;min-width:90px;font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text)}
+.gift-wall-custom-list input[type=number]{width:62px;font:inherit;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text)}
+.gift-wall-custom-list label{display:inline-flex;align-items:center;gap:2px;cursor:pointer}
+.gift-wall-custom-list .gift-wall-fx-pick{display:flex;gap:8px;flex-basis:100%;padding-left:3.5em}
+.gift-wall-custom-list button{margin-left:auto}
+/* 长截图 */
+.gift-wall-long{display:flex;flex-direction:column;gap:8px}
+.gift-wall-long-dates{display:flex;gap:8px;flex-wrap:wrap}
+.gift-wall-long-dates label{display:flex;align-items:center;gap:4px;font-size:12px}
+.gift-wall-long-dates input{font:inherit;font-size:12px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text)}

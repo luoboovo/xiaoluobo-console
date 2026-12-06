@@ -42,7 +42,12 @@ function giftButton(g) {
   return b;
 }
 async function loadDemoGifts() {
-  try { demoGifts = chooseGifts(await api('/api/gifts')); } catch (error) { demoGifts = []; toast(error.message, true); }
+  try {
+    const list = await api('/api/gifts');
+    demoGifts = chooseGifts(list);
+    // 专属规则「指定礼物」输入框的候选：当前平台礼物库里的礼物名
+    $('#gift-wall-gift-names').replaceChildren(...[...new Set(list.map(g => g.name))].map(name => Object.assign(document.createElement('option'), { value: name })));
+  } catch (error) { demoGifts = []; toast(error.message, true); }
   $('#gift-wall-gifts').replaceChildren(...(demoGifts.length ? demoGifts.map(giftButton) : [Object.assign(document.createElement('span'), { className: 'gift-wall-empty', textContent: '礼物库还是空的，先到「礼物库」点刷新' })]));
 }
 loadDemoGifts();
@@ -65,9 +70,47 @@ function readSettings() {
   const s = structuredClone(current.settings);
   for (const el of fields(recordForm)) s.record[el.name] = el.type === 'checkbox' ? el.checked : Number(el.value);
   for (const el of fields(fxForm)) { const [group, key] = el.name.split('.'); s.fx[group][key] = el.type === 'checkbox' ? el.checked : Number(el.value); }
+  s.fx.custom = readCustom();
   return s;
 }
-const showOutput = el => { const out = el.nextElementSibling; if (out?.tagName === 'OUTPUT') out.textContent = Number(el.value) === 0 ? '关' : Number(el.value).toFixed(1) + '×'; };
+const showOutput = el => { const out = el.nextElementSibling; if (out?.tagName === 'OUTPUT') out.textContent = el.dataset.unit ? el.value + ' ' + el.dataset.unit : Number(el.value) === 0 ? '关' : Number(el.value).toFixed(1) + '×'; };
+
+// —— 专属规则：指定礼物 / 价格范围 → 放哪几种特效 ——
+const FX_NAMES = [['rise', '🎈 上升'], ['pile', '🧺 堆满'], ['fireworks', '🎆 烟花']];
+const customList = $('#gift-wall-custom-list');
+function ruleRow(rule) {
+  const li = document.createElement('li');
+  li.dataset.type = rule.type;
+  li.innerHTML = (rule.type === 'gift'
+    ? `<em>指定礼物</em><input type="text" data-k="gift" list="gift-wall-gift-names" maxlength="40" placeholder="礼物名，比如 小花花">`
+    : `<em>价格范围</em><input type="number" data-k="min" min="0" max="1000000" step="0.1">元 ～<input type="number" data-k="max" min="0" max="1000000" step="0.1">元<small class="lottery-help">（0 = 不限）</small>`)
+    + `<button type="button" class="text-button" data-remove title="删掉这条">删除</button><span class="gift-wall-fx-pick">${FX_NAMES.map(([k, n]) => `<label><input type="checkbox" data-fx="${k}">${n}</label>`).join('')}</span>`;
+  if (rule.type === 'gift') li.querySelector('[data-k=gift]').value = rule.gift || '';
+  else { li.querySelector('[data-k=min]').value = rule.min ?? 0; li.querySelector('[data-k=max]').value = rule.max ?? 0; }
+  for (const box of li.querySelectorAll('[data-fx]')) box.checked = (rule.fx || []).includes(box.dataset.fx);
+  return li;
+}
+function readCustom() {
+  return [...customList.children].map(li => {
+    const fx = [...li.querySelectorAll('[data-fx]:checked')].map(b => b.dataset.fx);
+    if (li.dataset.type === 'gift') return { type: 'gift', gift: li.querySelector('[data-k=gift]').value.trim(), fx };
+    const num = k => { const v = Number(li.querySelector(`[data-k=${k}]`).value); return Number.isFinite(v) && v >= 0 ? v : 0; };
+    return { type: 'range', min: num('min'), max: num('max'), fx };
+  });
+}
+function renderCustom(rules) {
+  // 正在输入的时候不重画（会把光标弄丢）；内容一样也不重画
+  if (customList.contains(document.activeElement) || JSON.stringify(readCustom()) === JSON.stringify(rules)) return;
+  customList.replaceChildren(...rules.map(ruleRow));
+}
+function addRule(rule) {
+  if (customList.children.length >= 30) return toast('专属规则最多 30 条', true);
+  const li = ruleRow(rule); customList.append(li); li.querySelector('input').focus();
+  changed({ target: li.querySelector('input') });
+}
+$('#gift-wall-add-gift').addEventListener('click', () => addRule({ type: 'gift', gift: '', fx: ['fireworks'] }));
+$('#gift-wall-add-range').addEventListener('click', () => addRule({ type: 'range', min: 0, max: 0, fx: ['rise'] }));
+customList.addEventListener('click', event => { const b = event.target.closest('[data-remove]'); if (!b) return; b.closest('li').remove(); changed({ target: b }); });
 function changed(event) {
   if (event.target.type === 'range') showOutput(event.target);
   if (event.target.type === 'number' && (!event.target.checkValidity() || event.target.value === '')) return;
@@ -82,7 +125,105 @@ recordForm.addEventListener('submit', e => e.preventDefault()); fxForm.addEventL
 
 $('#gift-wall-choose').addEventListener('click', async () => { try { const { state } = await api('/api/gift-wall/folder', {}); render(state); } catch (error) { toast(error.message, true); } });
 $('#gift-wall-open-folder').addEventListener('click', async () => { try { await api('/api/gift-wall/open', {}); } catch (error) { toast(error.message, true); } });
-$('#gift-wall-clear').addEventListener('click', async () => { try { const { state } = await api('/api/gift-wall/clear', {}); render(state); toast('已清空礼物记录（已存的图片还在文件夹里）'); } catch (error) { toast(error.message, true); } });
+// 一键清屏：只清两个画面上的礼物（和正在放的特效）；存好的图片、长截图要用的历史都还在
+async function wipe() { try { const { state } = await api('/api/gift-wall/clear', {}); render(state); toast('已清屏：画面上的礼物清掉了，存的图片和长截图记录都还在'); } catch (error) { toast(error.message, true); } }
+$('#gift-wall-clear').addEventListener('click', wipe);
+$('#gift-wall-wipe').addEventListener('click', wipe);
+
+// —— 长截图：选几天，把这几天所有礼物按时间拼成长图（礼物多就分几张），一张画好传一张，不一次占太多内存 ——
+const longFrom = $('#gift-wall-long-from'), longTo = $('#gift-wall-long-to'), longStatus = $('#gift-wall-long-status');
+const dayText = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function quickRange(days) {
+  const to = new Date(), from = new Date(to.getFullYear(), to.getMonth(), to.getDate() - days + 1);
+  longFrom.value = dayText(from); longTo.value = dayText(to);
+  for (const c of $('#gift-wall-long-quick').children) c.classList.toggle('on', Number(c.dataset.days) === days);
+}
+quickRange(1);
+$('#gift-wall-long-quick').addEventListener('click', event => { const c = event.target.closest('[data-days]'); if (c) quickRange(Number(c.dataset.days)); });
+for (const input of [longFrom, longTo]) input.addEventListener('input', () => { for (const c of $('#gift-wall-long-quick').children) c.classList.remove('on'); });
+let lastLong = '';
+$('#gift-wall-long-open').addEventListener('click', async () => { try { await api('/api/gift-wall/open', { long: true, file: lastLong }); } catch (error) { toast(error.message, true); } });
+$('#gift-wall-long-make').addEventListener('click', async event => {
+  const button = event.currentTarget, from = longFrom.value, to = longTo.value;
+  if (!from || !to || from > to) return toast('请选好开始和结束日期（开始不能晚于结束）', true);
+  button.disabled = true;
+  try {
+    longStatus.textContent = '正在读取礼物记录…';
+    const data = await api(`/api/gift-wall/history?from=${from}&to=${to}${$('#gift-wall-long-demo').checked ? '&demo=1' : ''}`);
+    if (!data.records.length) throw new Error('选的这几天还没有礼物记录');
+    const files = await makeLongImages(data, (part, total) => { longStatus.textContent = `正在画第 ${part} 张，共 ${total} 张…`; });
+    lastLong = files[files.length - 1];
+    $('#gift-wall-long-open').hidden = !current?.desktop;
+    longStatus.textContent = `好了：${data.total.count} 份礼物、合计 ${data.total.yuan} 元，存成 ${files.length} 张长图${current?.desktop ? '，点右上角「打开文件夹」看' : ''}。`;
+    toast(`长截图已保存（${files.length} 张）`);
+  } catch (error) { longStatus.textContent = error.message; toast(error.message, true); }
+  finally { button.disabled = false; }
+});
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+async function makeLongImages(data, progress) {
+  const R = GiftRecord, S = 2, PAD = 20, TIME = 52, CARD_W = R.WIDTH, PAGE_W = (PAD + TIME + CARD_W + PAD) * S;
+  const MAX_H = 10000, HEAD = 96 * S, DAY = 40 * S, CONT = 36 * S, FOOT = 16 * S;
+  const cardH = rec => (R.tierOf(rec.yuan || 0).h + 24) * S;
+  // 先排版：每天一个日期条，下面是那天的礼物；超过一页的高度就换下一张
+  const rows = []; let lastDay = '';
+  for (const rec of data.records) {
+    const day = dayText(new Date(rec.time));
+    if (day !== lastDay) { lastDay = day; rows.push({ day, info: data.days.find(d => d.day === day) }); }
+    rows.push({ rec, h: cardH(rec) });
+  }
+  const pages = []; let page = [], height = HEAD;
+  for (const row of rows) {
+    const h = row.rec ? row.h : DAY;
+    if (page.length && height + h + FOOT > MAX_H) { pages.push({ rows: page, height }); page = []; height = CONT; }
+    page.push(row); height += h;
+  }
+  pages.push({ rows: page, height });
+  const files = [], card = document.createElement('canvas'), showAvatar = current?.settings?.record?.showAvatar !== false;
+  for (let i = 0; i < pages.length; i++) {
+    progress(i + 1, pages.length);
+    const p = pages[i], out = document.createElement('canvas');
+    out.width = PAGE_W; out.height = p.height + FOOT;
+    const ctx = out.getContext('2d'), bg = ctx.createLinearGradient(0, 0, PAGE_W, out.height);
+    bg.addColorStop(0, '#2f2760'); bg.addColorStop(1, '#5a3a8f');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    let y;
+    if (i === 0) {
+      ctx.font = `bold ${26 * S}px "Microsoft YaHei",sans-serif`; ctx.fillText('小萝卜礼物记录', PAD * S, 34 * S);
+      ctx.font = `${13 * S}px "Microsoft YaHei",sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.fillText(`${data.from === data.to ? data.from : data.from + ' ～ ' + data.to} · 共 ${data.total.count} 份礼物 · 合计 ${data.total.yuan} 元${pages.length > 1 ? ` · 共 ${pages.length} 张` : ''}`, PAD * S, 70 * S);
+      y = HEAD;
+    } else {
+      ctx.font = `${12 * S}px "Microsoft YaHei",sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.7)';
+      ctx.fillText(`小萝卜礼物记录（续）第 ${i + 1} 张 / 共 ${pages.length} 张`, PAD * S, CONT / 2);
+      y = CONT;
+    }
+    // 这一张要用的头像和礼物图一起先准备好（同时最多 12 张，别一下子把网卡死）
+    const recs = p.rows.filter(r => r.rec), ready = new Map();
+    for (let k = 0; k < recs.length; k += 12) await Promise.all(recs.slice(k, k + 12).map(async r => ready.set(r.rec, await R.prepare(R.proxied(r.rec)))));
+    for (const row of p.rows) {
+      if (!row.rec) {
+        const d = new Date(row.day + 'T00:00:00');
+        ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(PAD * S, y + 8 * S, PAGE_W - PAD * 2 * S, DAY - 14 * S);
+        ctx.fillStyle = '#fff'; ctx.font = `bold ${14 * S}px "Microsoft YaHei",sans-serif`;
+        ctx.fillText(`${d.getMonth() + 1}月${d.getDate()}日 周${WEEK[d.getDay()]} · ${row.info?.count || 0} 份 · ${row.info?.yuan || 0} 元`, (PAD + 10) * S, y + DAY / 2 + 1 * S);
+        y += DAY; continue;
+      }
+      const t = new Date(row.rec.time);
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `${12 * S}px "Microsoft YaHei",sans-serif`;
+      ctx.fillText(`${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`, PAD * S, y + row.h / 2);
+      R.drawCard(ready.get(row.rec), card, { showAvatar });
+      ctx.drawImage(card, (PAD + TIME) * S, y);
+      y += row.h;
+    }
+    const png = out.toDataURL('image/png');
+    out.width = out.height = 0; // 马上放掉这张大画布
+    const saved = await api('/api/gift-wall/long-image', { from: data.from, to: data.to, part: i + 1, total: pages.length, png });
+    files.push(saved.file);
+  }
+  card.width = card.height = 0;
+  return files;
+}
 $('#gift-wall-records').addEventListener('click', async event => {
   const button = event.target.closest('[data-open-id]'); if (!button) return;
   try { await api('/api/gift-wall/open', { id: button.dataset.openId }); } catch (error) { toast(error.message, true); }
@@ -96,6 +237,7 @@ function render(state) {
     const active = document.activeElement;
     for (const el of fields(recordForm)) if (el !== active) { const v = state.settings.record[el.name]; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
     for (const el of fields(fxForm)) if (el !== active) { const [group, key] = el.name.split('.'); const v = state.settings.fx[group][key]; if (el.type === 'checkbox') el.checked = v; else el.value = v; showOutput(el); }
+    renderCustom(state.settings.fx.custom || []);
   }
   $('#gift-wall-folder').textContent = state.folder;
   $('#gift-wall-choose').hidden = $('#gift-wall-open-folder').hidden = !state.desktop;

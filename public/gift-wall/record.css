@@ -4,15 +4,22 @@
 .gift-record canvas { display: block; }
 .gift-record.leaving { animation: gr-out .4s ease-in both; }
 .gift-record.bump canvas { animation: gr-bump .35s ease-out; }
+.gift-record { isolation: isolate; }
+/* 扫光：只在刚出现时扫两遍就停（一直扫会让电脑一直重画） */
 .gift-record.shine::after {
-  content: ""; position: absolute; inset: 10px 12px 10px 4px; border-radius: 40px 0 0 40px; pointer-events: none;
-  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.65) 48%, transparent 60%) no-repeat;
-  background-size: 220% 100%; mix-blend-mode: overlay; animation: gr-shine 2.6s ease-in-out infinite;
-  -webkit-mask: linear-gradient(#000, #000); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  content: ""; position: absolute; inset: 10px 12px 10px 4px; border-radius: 40px 0 0 40px; pointer-events: none; overflow: hidden;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.38) 48%, transparent 60%) no-repeat;
+  background-size: 220% 100%; animation: gr-shine 2.6s ease-in-out 2;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
 }
-.gift-record.tier-legend canvas { filter: drop-shadow(0 0 6px rgba(255, 120, 160, .8)) drop-shadow(0 0 12px rgba(255, 210, 80, .6)); animation: gr-glow 1.6s ease-in-out infinite alternate; }
+/* 传说档的彩虹光：光是一层单独画好的，只让它变亮变暗（不用每帧重新算模糊，省电脑） */
+.gift-record.tier-legend::before {
+  content: ""; position: absolute; inset: 14px 18px 14px 6px; border-radius: 40px; z-index: -1; pointer-events: none;
+  box-shadow: 0 0 10px 3px rgba(255, 120, 160, .85), 0 0 22px 8px rgba(255, 210, 80, .55);
+  will-change: opacity; animation: gr-glow 1.6s ease-in-out infinite alternate;
+}
 @keyframes gr-in { from { opacity: 0; transform: translateX(-60px) scale(.85); } to { opacity: 1; transform: none; } }
 @keyframes gr-out { to { opacity: 0; transform: translateX(-40px); height: 0; } }
 @keyframes gr-bump { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
 @keyframes gr-shine { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
-@keyframes gr-glow { from { filter: drop-shadow(0 0 4px rgba(255, 120, 160, .7)) drop-shadow(0 0 8px rgba(255, 210, 80, .4)); } to { filter: drop-shadow(0 0 9px rgba(255, 120, 160, .95)) drop-shadow(0 0 16px rgba(255, 210, 80, .75)); } }
+@keyframes gr-glow { from { opacity: .45; } to { opacity: 1; } }

@@ -487,7 +487,7 @@
       <div class="lottery-heading"><div><div class="eyebrow"><span></span>EVERY GIFT, A LITTLE SHOW</div><h1>礼物墙<span>。</span></h1><p>礼物记录卡片越贵越华丽、每条自动存图；礼物特效放烟花、堆满屏、上升抖动。</p></div><div class="lottery-output gift-wall-links"><button class="button white-button" data-gw-open="/gift-record/">打开礼物记录 ↗</button><button class="button white-button" data-gw-copy="/gift-record/">复制记录地址</button><button class="button white-button" data-gw-open="/gift-effects/">打开礼物特效 ↗</button><button class="button white-button" data-gw-copy="/gift-effects/">复制特效地址</button></div></div>
       <div class="gift-wall-workspace">
         <article class="gift-wall-preview">
-          <div class="gift-wall-preview-top"><span>预览把两个画面叠在一起看 · 直播软件里是两个浏览器源：礼物记录 420 × 800，礼物特效和直播画面一样大（比如 1920 × 1080）放最上面</span></div>
+          <div class="gift-wall-preview-top"><span>预览把两个画面叠在一起看 · 直播软件里是两个浏览器源：礼物记录 420 × 800，礼物特效和直播画面一样大（比如 1920 × 1080）放最上面</span><button type="button" class="button dark-button gift-wall-wipe" id="gift-wall-wipe" title="只清掉两个画面上正在显示的礼物；已存的图片和长截图要用的记录都还在">🧹 一键清屏</button></div>
           <div class="gift-wall-stage"><iframe id="gift-record-frame" class="gift-wall-record-frame" data-src="/gift-record/?preview=1" title="礼物记录预览"></iframe><iframe id="gift-effects-frame" class="gift-wall-effects-frame" data-src="/gift-effects/?preview=1" title="礼物特效预览"></iframe></div>
           <div class="gift-wall-try">
             <div class="gift-wall-try-row"><b>送个礼物试试</b><div id="gift-wall-gifts" class="gift-wall-gifts"></div></div>
@@ -507,6 +507,7 @@
           <article class="lottery-card"><div class="lottery-card-title"><h2>礼物特效</h2></div><form id="gift-wall-fx">
             <div class="gift-wall-rule"><label class="danmaku-check"><input type="checkbox" name="rise.on">🎈 上升抖动</label><label class="gift-wall-min">礼物 ≥<input name="rise.min" type="number" min="0" max="1000000" step="1">元</label></div>
             <div class="gift-wall-sliders">
+              <label class="danmaku-range">每次飘几个<input type="range" name="rise.amount" min="1" max="10" step="1" data-unit="个"><output></output></label>
               <label class="danmaku-range">上升速度<input type="range" name="rise.speed" min="0.3" max="3" step="0.1"><output></output></label>
               <label class="danmaku-range">左右摇摆<input type="range" name="rise.sway" min="0" max="2.5" step="0.1"><output></output></label>
               <label class="danmaku-range">果冻弹跳<input type="range" name="rise.jelly" min="0.3" max="3" step="0.1"><output></output></label>
@@ -518,9 +519,24 @@
             <div class="gift-wall-sliders">
               <label class="danmaku-range">烟花数量<input type="range" name="fireworks.amount" min="0.5" max="3" step="0.1"><output></output></label>
             </div>
-            <p class="lottery-help">一份礼物的总价到了几个门槛就放几种。B站金瓜子 1000 = 1 元，抖音 1 抖币 = 0.1 元，免费礼物算 0 元。</p>
+            <p class="lottery-help">一份礼物的总价到了几个门槛就放几种。上升和烟花都是送得越多放得越多。B站金瓜子 1000 = 1 元，抖音 1 抖币 = 0.1 元，免费礼物算 0 元。</p>
+            <div class="gift-wall-custom">
+              <div class="gift-wall-custom-head"><b>专属规则</b><span><button type="button" class="text-button" id="gift-wall-add-gift">+ 指定礼物</button><button type="button" class="text-button" id="gift-wall-add-range">+ 价格范围</button></span></div>
+              <p class="lottery-help">先看「指定礼物」，再看「价格范围」（从上往下第一条），命中了就只放勾选的特效，不看上面的起送金额；一个都不勾 = 这种礼物不放特效。</p>
+              <ol id="gift-wall-custom-list" class="gift-wall-custom-list"></ol>
+              <datalist id="gift-wall-gift-names"></datalist>
+            </div>
           </form></article>
-          <article class="lottery-card"><div class="lottery-card-title"><h2>最近的记录</h2><button type="button" class="text-button" id="gift-wall-clear">清空</button></div>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>长截图</h2><button type="button" class="text-button" id="gift-wall-long-open" hidden>打开文件夹</button></div>
+            <div class="gift-wall-long">
+              <div id="gift-wall-long-quick" class="gift-wall-chips"><button type="button" class="gift-wall-chip on" data-days="1">今天</button><button type="button" class="gift-wall-chip" data-days="2">昨天到今天</button><button type="button" class="gift-wall-chip" data-days="7">最近 7 天</button><button type="button" class="gift-wall-chip" data-days="30">最近 30 天</button></div>
+              <div class="gift-wall-long-dates"><label>从<input type="date" id="gift-wall-long-from"></label><label>到<input type="date" id="gift-wall-long-to"></label></div>
+              <label class="danmaku-check"><input type="checkbox" id="gift-wall-long-demo">包含「试试」送的</label>
+              <button type="button" class="button dark-button" id="gift-wall-long-make">生成长截图</button>
+              <p id="gift-wall-long-status" class="lottery-help">把选的这几天所有礼物按时间拼成长图，存到礼物记录文件夹的「长截图」里（礼物多会分成几张）。一键清屏不影响。</p>
+            </div>
+          </article>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>最近的记录</h2><button type="button" class="text-button" id="gift-wall-clear" title="和「一键清屏」一样：只清画面，图片和长截图记录还在">清屏</button></div>
             <ul id="gift-wall-records" class="gift-wall-records"></ul>
           </article>
           <article class="lottery-card"><div class="lottery-card-title"><h2>价值档位</h2></div><p class="lottery-help">一份礼物的总价（单价 × 数量，连刷累加）到哪一档就用哪一档的卡片。</p><div id="gift-wall-tiers" class="gift-wall-tiers"></div></article>

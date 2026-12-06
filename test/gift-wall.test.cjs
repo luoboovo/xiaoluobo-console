@@ -132,3 +132,51 @@ test('礼物墙：试试用礼物库里的礼物——名字、单价、礼物�
   // 真礼物也用礼物库的图
   assert.equal(w.receive(gift()).iconUrl, '/api/gifts/31036/image');
 });
+
+test('礼物墙：专属规则——指定礼物优先，其次价格范围，都没命中按起送金额；特效跟着记录一起推', async t => {
+  const { w } = await wall(t);
+  const sent = []; w.on('gift', rec => sent.push(rec.fx));
+  w.receive(gift({ count: 1 }));            // 0.1 元：默认只有上升
+  w.receive(gift({ uid: 2, count: 2000 }));  // 200 元：上升 + 堆满 + 烟花
+  assert.deepEqual(sent, [['rise'], ['rise', 'pile', 'fireworks']]);
+  await w.configure({ fx: { custom: [{ type: 'range', min: 50, max: 0, fx: ['fireworks'] }, { type: 'gift', gift: '小花花', fx: ['pile', 'rise'] }, { type: 'range', min: 0, max: 1, fx: [] }] } });
+  assert.deepEqual(w.settings.fx.custom[1], { type: 'gift', gift: '小花花', fx: ['rise', 'pile'] }, '特效按固定顺序存');
+  sent.length = 0;
+  w.receive(gift({ uid: 3, count: 1 }));      // 指定礼物命中（虽然也在 0~1 元范围里）
+  w.receive({ type: 'gift', user: '晚风', uid: 9, guardName: '提督', guard: 2, guardPrice: 1998000, count: 1 }); // 1998 元 → 价格范围 ≥50
+  w.receive({ type: 'gift', user: '小企鹅', uid: 10, giftId: 31164, giftName: '粉丝团灯牌', count: 1, giftPrice: 100 }); // 0.1 元 → 0~1 元：不放
+  assert.deepEqual(sent, [['rise', 'pile'], ['fireworks'], []]);
+  // 盲盒：按盒子名也能指定
+  await w.configure({ fx: { custom: [{ type: 'gift', gift: '心动盲盒', fx: ['fireworks'] }] } });
+  sent.length = 0; w.receive(gift({ uid: 11, blindGiftName: '心动盲盒', blindGiftPrice: 15000 }));
+  assert.deepEqual(sent, [['fireworks']]);
+  await assert.rejects(w.configure({ fx: { custom: [{ type: 'range', min: 10, max: 5, fx: [] }] } }), /最高要比最低大/);
+  await assert.rejects(w.configure({ fx: { custom: [{ type: 'gift', gift: 'a', fx: ['boom'] }] } }), /特效无效/);
+  await assert.rejects(w.configure({ fx: { custom: Array(31).fill({ type: 'range', fx: [] }) } }), /最多 30 条/);
+  await assert.rejects(w.configure({ fx: { rise: { amount: 11 } } }), /超出范围/);
+});
+
+test('礼物墙：清屏只清画面，历史按天留着；长截图按日期范围取、默认不带测试礼物；长图存到「长截图」文件夹', async t => {
+  const { w, dir, clock } = await wall(t);
+  clock.t = new Date('2026-12-05T21:00:00').getTime();
+  w.receive(gift({ count: 3 })); clock.t += 1000; w.receive(gift({ count: 2 })); // 合并成一条 x5
+  w.demo({ giftId: 31036, user: '测试' });
+  clock.t = new Date('2026-12-06T10:00:00').getTime();
+  w.receive(gift({ uid: 8, user: '小企鹅', count: 10 }));
+  w.clear();
+  assert.equal(w.records.length, 0, '画面清空了');
+  const both = await w.history({ from: '2026-12-05', to: '2026-12-06' });
+  assert.deepEqual(both.records.map(r => [r.user, r.count]), [['萝卜头', 5], ['小企鹅', 10]], '历史还在，连刷是合并后的最终数量，测试的不带');
+  assert.deepEqual(both.days.map(d => [d.day, d.count, d.yuan]), [['2026-12-05', 1, 0.5], ['2026-12-06', 1, 1]]);
+  assert.deepEqual(both.total, { count: 2, yuan: 1.5 });
+  assert.equal((await w.history({ from: '2026-12-05', to: '2026-12-05', demo: true })).records.length, 2);
+  // 写到硬盘了：重新打开还能查到
+  const again = await new GiftWall(dir).init();
+  assert.equal((await again.history({ from: '2026-12-06', to: '2026-12-06' })).records[0].user, '小企鹅');
+  await assert.rejects(w.history({ from: '2026-12-06', to: '2026-12-05' }), /日期无效/);
+  await assert.rejects(w.history({ from: '2026-10-01', to: '2026-12-06' }), /最多选 31 天/);
+  const one = await w.saveLongImage({ from: '2026-12-05', to: '2026-12-06', part: 1, total: 2, png: PNG });
+  assert.equal(path.dirname(one.file), path.join(dir, 'pics', '长截图'));
+  assert.equal(path.basename(one.file), '礼物长图_2026-12-05至2026-12-06_第1张共2张.png');
+  await assert.rejects(w.saveLongImage({ from: '2026-12-05', to: '2026-12-06', part: 3, total: 2, png: PNG }), /张数无效/);
+});
