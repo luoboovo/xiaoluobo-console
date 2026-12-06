@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('licenseTool', {
   setRevoked: call('set-revoked'),
   deleteRecord: call('delete-record'),
   onlinePolicy: call('online-policy'),
+  refreshFeatures: call('refresh-features'),
   saveDraft: call('save-draft'),
   saveCredentials: call('save-credentials'),
   clearCredentials: call('clear-credentials'),

@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { LICENSE_FEATURES, POLICY_KEY } = require('../lib/license.cjs');
+const { LICENSE_FEATURES, POLICY_KEY, FEATURES_KEY } = require('../lib/license.cjs');
 const { LICENSE_PUBLIC_KEY } = require('../lib/license-key.cjs');
 const { UPDATE_BASE_URL } = require('../lib/updater.cjs');
 
@@ -34,7 +34,7 @@ fs.writeFileSync(path.join(assets, 'index.html'), html);
 fs.writeFileSync(path.join(assets, 'app.js'), phone(fs.readFileSync(path.join(tool, 'app.js'), 'utf8')));
 fs.copyFileSync(path.join(tool, 'app.css'), path.join(assets, 'app.css'));
 for (const file of ['license-core.js', 'android-bridge.js']) fs.copyFileSync(path.join(project, 'web', file), path.join(assets, file));
-fs.writeFileSync(path.join(assets, 'config.js'), `window.XLB_CONFIG = ${JSON.stringify({ features: LICENSE_FEATURES, publicKey: LICENSE_PUBLIC_KEY, baseUrl: UPDATE_BASE_URL, policyKey: POLICY_KEY })};\n`);
+fs.writeFileSync(path.join(assets, 'config.js'), `window.XLB_CONFIG = ${JSON.stringify({ features: LICENSE_FEATURES, publicKey: LICENSE_PUBLIC_KEY, baseUrl: UPDATE_BASE_URL, policyKey: POLICY_KEY, featuresKey: FEATURES_KEY })};\n`);
 
 // 2. 安卓签名钥匙（没有就生成一把，之后一直用它）
 const secrets = path.join(os.homedir(), '.xiaoluobo-release');

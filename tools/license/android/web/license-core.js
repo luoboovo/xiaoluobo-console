@@ -96,6 +96,7 @@
 
   return function XLBCore({ features, publicKey }) {
     const FEATURE_IDS = new Set(features.map(f => f.id)), PUBLIC = rawFromSpki(publicKey);
+    const FEATURE_ID = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31})?$/;
     const DATE = /^\d{4}-\d{2}-\d{2}$/, MACHINE = /^XLB-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/, ID = /^[A-Za-z0-9_-]{6,40}$/;
     const expiresAt = date => Date.parse(`${date}T23:59:59.999+08:00`);
     const today = (now = Date.now()) => new Date(now + 8 * 3600e3).toISOString().slice(0, 10);
@@ -106,30 +107,31 @@
       return code;
     }
     // 和 lib/license.cjs 的 cleanLicense / cleanPolicy 一模一样（字段顺序也一样，签出来才能逐字节相同）。
-    function cleanLicense(data) {
+    // known：签发时传能授权的功能（Set）；不传只看编号的样子（和 lib/license.cjs 一样）。
+    function cleanLicense(data, known = null) {
       if (!data || typeof data !== 'object') throw new Error('授权内容无效');
       const id = String(data.id || ''), customer = String(data.customer ?? '').trim().slice(0, 40);
       if (!ID.test(id)) throw new Error('授权编号无效');
       const machine = normalizeMachineCode(data.machine);
       if (!Array.isArray(data.features) || !data.features.length) throw new Error('至少要开一个功能');
       const list = data.features.includes('*') ? ['*'] : [...new Set(data.features.map(String))];
-      if (list[0] !== '*' && list.some(f => !FEATURE_IDS.has(f))) throw new Error('授权里有不认识的功能');
+      if (list[0] !== '*' && list.some(f => known ? !known.has(f) : !FEATURE_ID.test(f))) throw new Error('授权里有不认识的功能');
       const expires = data.expires == null ? null : String(data.expires);
       if (expires !== null && (!DATE.test(expires) || Number.isNaN(expiresAt(expires)))) throw new Error('到期日期格式不对');
       const issued = String(data.issued || '');
       if (!DATE.test(issued)) throw new Error('签发日期无效');
       return { v: 1, id, customer, machine, features: list, expires, issued };
     }
-    function cleanPolicy(policy) {
+    function cleanPolicy(policy, known = FEATURE_IDS) {
       if (!policy || policy.app !== 'xiaoluobo-license-policy') throw new Error('收费清单无效');
-      const paid = Array.isArray(policy.paid) ? [...new Set(policy.paid.map(String))].filter(id => FEATURE_IDS.has(id)) : [];
+      const paid = Array.isArray(policy.paid) ? [...new Set(policy.paid.map(String))].filter(id => known.has(id)) : [];
       const revoked = Array.isArray(policy.revoked) ? [...new Set(policy.revoked.map(String))].filter(id => ID.test(id)) : [];
       const updated = Number(policy.updated);
       if (!Number.isFinite(updated) || updated < 0) throw new Error('收费清单时间无效');
       return { app: 'xiaoluobo-license-policy', paid, revoked, updated };
     }
-    async function signLicense(data, seed) {
-      const payload = enc(JSON.stringify(cleanLicense(data)));
+    async function signLicense(data, seed, known = null) {
+      const payload = enc(JSON.stringify(cleanLicense(data, known)));
       return `XLB1.${b64u(payload)}.${b64u(await sign(seed, payload))}`;
     }
     async function verifyLicense(code) {
@@ -141,22 +143,47 @@
       let data; try { data = JSON.parse(new TextDecoder().decode(payload)); } catch { throw new Error('激活码内容无效'); }
       return cleanLicense(data);
     }
-    async function signPolicy(policy, seed) {
-      const payload = JSON.stringify(cleanPolicy(policy));
+    async function signPolicy(policy, seed, known = FEATURE_IDS) {
+      const payload = JSON.stringify(cleanPolicy(policy, known));
       return { payload, signature: b64(await sign(seed, enc(payload))) };
     }
-    async function verifyPolicy(document) {
+    async function verifyPolicy(document, known = FEATURE_IDS) {
       if (!document || typeof document.payload !== 'string' || typeof document.signature !== 'string') throw new Error('收费清单格式无效');
       let signature; try { signature = unb64(document.signature); } catch { signature = new Uint8Array(0); }
       if (!await verify(PUBLIC, enc(document.payload), signature)) throw new Error('收费清单签名不对，已忽略');
-      return cleanPolicy(JSON.parse(document.payload));
+      return cleanPolicy(JSON.parse(document.payload), known);
+    }
+    // 能授权的功能列表（腾讯云上的 license-features.json）：和 lib/license.cjs 的 cleanFeatureList / verifyFeatureList / mergeFeatures 一样。
+    function cleanFeatureList(list) {
+      if (!list || list.app !== 'xiaoluobo-license-features') throw new Error('功能列表无效');
+      const seen = new Set(), out = [];
+      for (const item of Array.isArray(list.features) ? list.features : []) {
+        const id = String(item?.id || '');
+        if (!FEATURE_ID.test(id) || seen.has(id)) continue;
+        seen.add(id);
+        out.push({ id, name: String(item.name || id).slice(0, 40), ...(item.hint ? { hint: String(item.hint).slice(0, 80) } : {}), group: String(item.group || '其他').slice(0, 20) });
+      }
+      const updated = Number(list.updated);
+      if (!out.length || !Number.isFinite(updated) || updated < 0) throw new Error('功能列表无效');
+      return { app: 'xiaoluobo-license-features', version: String(list.version || '').slice(0, 20), updated, features: out };
+    }
+    async function verifyFeatureList(document) {
+      if (!document || typeof document.payload !== 'string' || typeof document.signature !== 'string') throw new Error('功能列表格式无效');
+      let signature; try { signature = unb64(document.signature); } catch { signature = new Uint8Array(0); }
+      if (!await verify(PUBLIC, enc(document.payload), signature)) throw new Error('功能列表签名不对，已忽略');
+      return cleanFeatureList(JSON.parse(document.payload));
+    }
+    function mergeFeatures(online, builtin = features) {
+      const list = [...(online || [])], ids = new Set(list.map(f => f.id));
+      for (const f of builtin) if (!ids.has(f.id)) list.push(f);
+      return list;
     }
     // 导入的私钥：算出它的公钥，和控制台里的公钥比对。
     async function keyInfo(pem) {
       const seed = seedFromPem(pem), raw = (await expand(seed)).publicKey, pub = spkiFromRaw(raw);
       return { seed, publicKey: pub, fingerprint: await fingerprint(pub), match: pub === publicKey };
     }
-    return { cleanLicense, cleanPolicy, signLicense, verifyLicense, signPolicy, verifyPolicy, keyInfo, normalizeMachineCode, expiresAt, today, newLicenseId,
+    return { cleanLicense, cleanPolicy, cleanFeatureList, verifyFeatureList, mergeFeatures, signLicense, verifyLicense, signPolicy, verifyPolicy, keyInfo, normalizeMachineCode, expiresAt, today, newLicenseId,
       expectedFingerprint: () => fingerprint(publicKey), cosAuthorization };
   };
 

@@ -113,12 +113,26 @@
     $('#publish').title = !state.key.saved ? '先导入授权私钥' : !state.cos.saved ? '先在「钥匙」里保存腾讯云上传密钥' : '';
   }
   $('#paid-list').addEventListener('change', guard(async () => { paidDraft = (await api.saveDraft($$('#paid-list input:checked').map(i => i.value))).paid; renderPolicy(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*')); }));
+  // 功能列表从腾讯云读（新功能不用重装授权助手），和收费清单一起刷新。
+  function renderFeaturesSource() {
+    const info = state.features_info || {}, when = info.updated ? new Date(info.updated).toLocaleDateString('zh-CN') : '';
+    if (info.source !== 'online' && !info.error) { $('#features-source').textContent = '功能列表：正在读线上最新的…'; return; }
+    $('#features-source').textContent = info.source === 'online' ? `功能列表：线上最新（控制台 v${info.version}，${when} 更新），共 ${state.features.length} 个`
+      : info.source === 'cache' ? `功能列表：没读到线上的（${info.error}），先用上次读到的（控制台 v${info.version}）`
+      : `功能列表：没读到线上的${info.error ? `（${info.error}）` : ''}，先用自带的`;
+  }
+  async function loadFeatures() {
+    const result = await api.refreshFeatures();
+    state.features = result.features; state.features_info = result.features_info;
+    renderFeaturesSource();
+  }
   async function loadOnline() {
+    await loadFeatures().catch(() => {});
     try { online = await api.onlinePolicy(); } catch (error) { online = undefined; toast(message(error), true); }
     if (!state.draft && online) paidDraft = online.paid;
     renderPolicy();
   }
-  $('#policy-reload').addEventListener('click', guard(loadOnline));
+  $('#policy-reload').addEventListener('click', guard(async () => { await loadOnline(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*')); }));
   $('#publish').addEventListener('click', guard(async () => {
     const paid = $$('#paid-list input:checked').map(i => i.value);
     if (!confirm(paid.length ? `发布后这些功能要授权才能用：\n${paid.map(nameOf).join('、')}\n\n确定发布？` : '发布后所有功能都免费，确定？')) return;
@@ -147,7 +161,7 @@
   async function reload() {
     state = await api.state();
     if (state.draft) paidDraft = state.draft.paid;
-    renderSetup(); renderRecords(); renderPolicy();
+    renderSetup(); renderRecords(); renderPolicy(); renderFeaturesSource();
   }
   guard(async () => {
     await reload();

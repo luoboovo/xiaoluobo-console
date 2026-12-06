@@ -40,7 +40,12 @@ test('安卓版：激活码和电脑版逐字节一样，控制台能验过', as
   await assert.rejects(core.verifyLicense(tampered), /被改过/);
   await assert.rejects(core.verifyLicense(L.signLicense(lic(), keys().priv)), /被改过/);
   await assert.rejects(core.verifyLicense('XLB1.abc'), /格式不对/);
-  assert.throws(() => core.cleanLicense(lic({ features: ['nope'] })), /不认识/);
+  const known = new Set(L.LICENSE_FEATURES.map(f => f.id));
+  assert.throws(() => core.cleanLicense(lic({ features: ['nope'] }), known), /不认识/);
+  const future = lic({ features: ['robot', 'new_game'] });
+  assert.equal(await core.signLicense(future, seed, new Set([...known, 'new_game'])), L.signLicense(future, K.priv));
+  assert.deepEqual(await core.verifyLicense(L.signLicense(future, K.priv)), L.cleanLicense(future));
+  assert.throws(() => core.cleanLicense(lic({ features: ['Bad Id'] })), /不认识/);
   assert.throws(() => core.cleanLicense(lic({ machine: 'x' })), /机器码格式/);
 });
 
@@ -51,6 +56,23 @@ test('安卓版：收费清单签名和电脑版一样', async () => {
   assert.deepEqual(doc, L.signPolicy(policy, K.priv));
   assert.deepEqual(L.verifyPolicy(doc, K.pub), await core.verifyPolicy(doc));
   await assert.rejects(core.verifyPolicy({ ...doc, payload: doc.payload.replace('mower', 'dance') }), /签名不对/);
+});
+
+test('安卓版：线上功能列表验签、合并和电脑版一样', async () => {
+  const list = { app: 'xiaoluobo-license-features', version: '4.3.0', updated: 7, features: [{ id: 'new_game', name: '新玩法', group: '玩法' }, { id: 'robot', name: '机器人', hint: '新说明', group: '直播机器人' }, { id: 'x y', name: '坏', group: '玩法' }] };
+  const doc = L.signFeatureList(list, K.priv);
+  const mine = await core.verifyFeatureList(doc);
+  assert.deepEqual(mine, L.verifyFeatureList(doc, K.pub));
+  assert.deepEqual(core.cleanFeatureList(list), L.cleanFeatureList(list));
+  assert.deepEqual(core.mergeFeatures(mine.features), L.mergeFeatures(mine.features));
+  await assert.rejects(core.verifyFeatureList(L.signFeatureList(list, keys().priv)), /签名不对/);
+  const { seed } = await core.keyInfo(K.priv);
+  const known = new Set(core.mergeFeatures(mine.features).map(f => f.id));
+  const policy = { app: 'xiaoluobo-license-policy', paid: ['robot', 'new_game'], revoked: [], updated: 9 };
+  const signed = await core.signPolicy(policy, seed, known);
+  assert.deepEqual(signed, L.signPolicy(policy, K.priv, known));
+  assert.deepEqual((await core.verifyPolicy(signed, known)).paid, ['robot', 'new_game']);
+  assert.deepEqual((await core.verifyPolicy(signed)).paid, ['robot']);
 });
 
 test('安卓版：腾讯云上传签名和电脑版一样', async () => {

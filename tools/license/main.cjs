@@ -43,11 +43,35 @@ const saveRecords = list => writeJson('licenses.json', { version: 1, list });
 // 本机记着的收费清单草稿：{ paid, updated }；第一次打开时用线上的那份。
 const draft = () => readJson('policy-draft.json', null);
 
+// —— 能授权的功能列表 ——
+// 腾讯云上的 license-features.json 为主（控制台加了新功能，发版时传上去，授权助手不用重装）；
+// 读不到就用上次读到的（features-cache.json），再没有就用安装包自带的。
+let featureList, featureSource = 'builtin', featureError = '';
+function cachedList() {
+  if (featureList === undefined) { try { featureList = L.cleanFeatureList(readJson('features-cache.json', null)); featureSource = 'cache'; } catch { featureList = null; } }
+  return featureList;
+}
+const features = () => L.mergeFeatures(cachedList()?.features);
+const known = () => new Set(features().map(f => f.id));
+const featuresInfo = () => ({ source: featureSource, version: cachedList()?.version || '', updated: cachedList()?.updated || 0, error: featureError });
+async function refreshFeatures() {
+  cachedList();
+  try {
+    const response = await fetch(`${UPDATE_BASE_URL}/${L.FEATURES_KEY}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    if (response.status === 404) throw new Error('线上还没有功能列表');
+    if (!response.ok) throw new Error(`读取线上功能列表失败（${response.status}）`);
+    const list = L.verifyFeatureList(await response.json(), LICENSE_PUBLIC_KEY);
+    if (!featureList || list.updated >= featureList.updated) { featureList = list; writeJson('features-cache.json', list); }
+    featureSource = 'online'; featureError = '';
+  } catch (error) { featureSource = featureList ? 'cache' : 'builtin'; featureError = error.message; }
+  return { features: features(), features_info: featuresInfo() };
+}
+
 async function onlinePolicy() {
   const response = await fetch(`${UPDATE_BASE_URL}/${L.POLICY_KEY}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`读取线上收费清单失败（${response.status}）`);
-  return L.verifyPolicy(await response.json(), LICENSE_PUBLIC_KEY);
+  return L.verifyPolicy(await response.json(), LICENSE_PUBLIC_KEY, known());
 }
 
 ipcMain.handle('state', () => {
@@ -58,7 +82,7 @@ ipcMain.handle('state', () => {
     catch { key = { saved: false, error: '保存的私钥读不出来了，请重新导入' }; }
   }
   const cos = credentials();
-  return { key, cos: cos ? { saved: true, id: `${cos.secretId.slice(0, 6)}…${cos.secretId.slice(-4)}` } : { saved: false }, features: L.LICENSE_FEATURES, records: records(), draft: draft(), encryption: safeStorage.isEncryptionAvailable(), version: app.getVersion(), today: L.today(), expected: fingerprint(LICENSE_PUBLIC_KEY) };
+  return { key, cos: cos ? { saved: true, id: `${cos.secretId.slice(0, 6)}…${cos.secretId.slice(-4)}` } : { saved: false }, features: features(), features_info: featuresInfo(), records: records(), draft: draft(), encryption: safeStorage.isEncryptionAvailable(), version: app.getVersion(), today: L.today(), expected: fingerprint(LICENSE_PUBLIC_KEY) };
 });
 
 ipcMain.handle('import-key', async () => {
@@ -75,9 +99,9 @@ ipcMain.handle('import-key', async () => {
 ipcMain.handle('clear-key', () => { fs.rmSync(file('license-key.bin'), { force: true }); return { saved: false }; });
 
 ipcMain.handle('issue', (_event, input) => {
-  const data = L.cleanLicense({ id: L.newLicenseId(), customer: input?.customer, machine: input?.machine, features: input?.features, expires: input?.expires || null, issued: L.today() });
+  const data = L.cleanLicense({ id: L.newLicenseId(), customer: input?.customer, machine: input?.machine, features: input?.features, expires: input?.expires || null, issued: L.today() }, known());
   if (data.expires && data.expires < data.issued) throw new Error('到期日期不能早于今天');
-  const code = L.signLicense(data, privateKey());
+  const code = L.signLicense(data, privateKey(), known());
   const record = { ...data, note: String(input?.note || '').slice(0, 200), code, revoked: false, created: Date.now(), ...(input?.replaces ? { replaces: String(input.replaces) } : {}) };
   saveRecords([record, ...records()]);
   return record;
@@ -93,7 +117,8 @@ ipcMain.handle('set-revoked', (_event, { id, revoked }) => {
 ipcMain.handle('delete-record', (_event, id) => { saveRecords(records().filter(r => r.id !== id)); return true; });
 
 ipcMain.handle('online-policy', () => onlinePolicy());
-ipcMain.handle('save-draft', (_event, paid) => { const next = { paid: L.cleanPolicy({ app: 'xiaoluobo-license-policy', paid, updated: 0 }).paid }; writeJson('policy-draft.json', next); return next; });
+ipcMain.handle('refresh-features', () => refreshFeatures());
+ipcMain.handle('save-draft', (_event, paid) => { const next = { paid: L.cleanPolicy({ app: 'xiaoluobo-license-policy', paid, updated: 0 }, known()).paid }; writeJson('policy-draft.json', next); return next; });
 ipcMain.handle('save-credentials', async (_event, input) => {
   const value = { secretId: String(input?.secretId || '').trim(), secretKey: String(input?.secretKey || '').trim() };
   await checkCredentials(value);
@@ -109,7 +134,7 @@ ipcMain.handle('publish', async (_event, paid) => {
   const revoked = [...new Set([...(online?.revoked || []), ...records().filter(r => r.revoked).map(r => r.id)])];
   const restored = new Set(records().filter(r => !r.revoked && r.unrevoked).map(r => r.id));
   const policy = { app: 'xiaoluobo-license-policy', paid, revoked: revoked.filter(id => !restored.has(id)), updated: Math.max(Date.now(), (online?.updated || 0) + 1) };
-  const document = L.signPolicy(policy, privateKey());
+  const document = L.signPolicy(policy, privateKey(), known());
   await putObject(cos, L.POLICY_KEY, { body: JSON.stringify(document), contentType: 'application/json' });
   const check = await onlinePolicy();
   if (!check || check.updated !== policy.updated) throw new Error('上传了，但回读核对没对上，请稍后点刷新看看');

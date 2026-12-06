@@ -22,7 +22,7 @@ function render(next){
     status.textContent=paid.length?`还没有授权：有 ${state.locked.length} 个功能需要授权才能用。把上面的机器码发给小萝卜购买授权。`:'现在所有功能都能直接用。要购买授权时，把上面的机器码发给小萝卜。';
   }else status.textContent=`${l.error}。可以粘贴新的激活码。`;
   if(l.status==='ok'&&l.days_left!=null&&l.days_left<=7)status.textContent+=' · 快到期了，记得续费';
-  const shown=[...new Set([...paid,...(l.status==='ok'&&l.features[0]!=='*'?l.features:[])])];
+  const shown=[...new Set([...paid,...(l.status==='ok'&&l.features[0]!=='*'?l.features:[])])].filter(id=>state.features.some(f=>f.id===id));
   $('#license-features').innerHTML=l.status==='ok'&&l.features[0]==='*'?'<span class="license-chip open">全部功能已解锁</span>'
     :shown.map(id=>{const open=!state.locked.includes(id);return `<span class="license-chip ${open?'open':''}">${open?'✓':'🔒'} ${escapeHtml(nameOf(id))}</span>`;}).join('');
   $('#license-remove').hidden=l.status==='none';

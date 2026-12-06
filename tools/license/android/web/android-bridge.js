@@ -39,12 +39,35 @@
     headers.authorization = await core.cosAuthorization({ ...cos, method, pathname, headers: signed });
     return call('http', { method, url: `https://${HOST}${pathname}`, headers, body });
   }
+  // —— 能授权的功能列表：腾讯云上的为主，读不到用上次读到的，再没有用安装包自带的（和电脑版一样）——
+  let featureList, featureSource = 'builtin', featureError = '';
+  function cachedList() {
+    if (featureList === undefined) { try { featureList = core.cleanFeatureList(readJson('features-cache.json', null)); featureSource = 'cache'; } catch { featureList = null; } }
+    return featureList;
+  }
+  const features = () => core.mergeFeatures(cachedList()?.features);
+  const known = () => new Set(features().map(f => f.id));
+  const featuresInfo = () => ({ source: featureSource, version: cachedList()?.version || '', updated: cachedList()?.updated || 0, error: featureError });
+  async function refreshFeatures() {
+    cachedList();
+    try {
+      const response = await call('http', { method: 'GET', url: `${config.baseUrl}/${config.featuresKey}?t=${Date.now()}` });
+      if (response.status === 404) throw new Error('线上还没有功能列表');
+      if (response.status < 200 || response.status >= 300) throw new Error(`读取线上功能列表失败（${response.status}）`);
+      let doc; try { doc = JSON.parse(response.text); } catch { throw new Error('线上功能列表内容坏了'); }
+      const list = await core.verifyFeatureList(doc);
+      if (!featureList || list.updated >= featureList.updated) { featureList = list; writeJson('features-cache.json', list); }
+      featureSource = 'online'; featureError = '';
+    } catch (error) { featureSource = featureList ? 'cache' : 'builtin'; featureError = error.message; }
+    return { features: features(), features_info: featuresInfo() };
+  }
+
   async function onlinePolicy() {
     const response = await call('http', { method: 'GET', url: `${config.baseUrl}/${config.policyKey}?t=${Date.now()}` });
     if (response.status === 404) return null;
     if (response.status < 200 || response.status >= 300) throw new Error(`读取线上收费清单失败（${response.status}）`);
     let doc; try { doc = JSON.parse(response.text); } catch { throw new Error('线上收费清单内容坏了'); }
-    return core.verifyPolicy(doc);
+    return core.verifyPolicy(doc, known());
   }
 
   window.licenseTool = {
@@ -56,7 +79,7 @@
         catch { key = { saved: false, error: '保存的私钥读不出来了，请重新导入' }; }
       }
       const cos = credentials();
-      return { key, cos: cos ? { saved: true, id: `${cos.secretId.slice(0, 6)}…${cos.secretId.slice(-4)}` } : { saved: false }, features: config.features, records: records(), draft: draft(),
+      return { key, cos: cos ? { saved: true, id: `${cos.secretId.slice(0, 6)}…${cos.secretId.slice(-4)}` } : { saved: false }, features: features(), features_info: featuresInfo(), records: records(), draft: draft(),
         encryption: true, version: sync('version'), today: core.today(), expected: await core.expectedFingerprint() };
     },
     async importKey() {
@@ -70,9 +93,9 @@
     },
     async clearKey() { sync('remove', 'license-key'); return { saved: false }; },
     async issue(input) {
-      const data = core.cleanLicense({ id: core.newLicenseId(), customer: input?.customer, machine: input?.machine, features: input?.features, expires: input?.expires || null, issued: core.today() });
+      const data = core.cleanLicense({ id: core.newLicenseId(), customer: input?.customer, machine: input?.machine, features: input?.features, expires: input?.expires || null, issued: core.today() }, known());
       if (data.expires && data.expires < data.issued) throw new Error('到期日期不能早于今天');
-      const code = await core.signLicense(data, await seed());
+      const code = await core.signLicense(data, await seed(), known());
       const record = { ...data, note: String(input?.note || '').slice(0, 200), code, revoked: false, created: Date.now(), ...(input?.replaces ? { replaces: String(input.replaces) } : {}) };
       saveRecords([record, ...records()]);
       return record;
@@ -86,7 +109,8 @@
     },
     async deleteRecord(id) { saveRecords(records().filter(r => r.id !== id)); return true; },
     onlinePolicy,
-    async saveDraft(paid) { const next = { paid: core.cleanPolicy({ app: 'xiaoluobo-license-policy', paid, updated: 0 }).paid }; writeJson('policy-draft.json', next); return next; },
+    refreshFeatures,
+    async saveDraft(paid) { const next = { paid: core.cleanPolicy({ app: 'xiaoluobo-license-policy', paid, updated: 0 }, known()).paid }; writeJson('policy-draft.json', next); return next; },
     async saveCredentials(input) {
       const value = { secretId: String(input?.secretId || '').trim(), secretKey: String(input?.secretKey || '').trim() };
       if (!/^AKID[\w-]{8,}$/.test(value.secretId) || !value.secretKey) throw new Error('请填写 SecretId（AKID 开头）和 SecretKey');
@@ -106,7 +130,7 @@
       const revoked = [...new Set([...(online?.revoked || []), ...list.filter(r => r.revoked).map(r => r.id)])];
       const restored = new Set(list.filter(r => !r.revoked && r.unrevoked).map(r => r.id));
       const policy = { app: 'xiaoluobo-license-policy', paid, revoked: revoked.filter(id => !restored.has(id)), updated: Math.max(Date.now(), (online?.updated || 0) + 1) };
-      const document = await core.signPolicy(policy, await seed());
+      const document = await core.signPolicy(policy, await seed(), known());
       const result = await cosRequest(cos, 'PUT', config.policyKey, JSON.stringify(document));
       if (result.status !== 200) throw cosError(result.status, result.text);
       const check = await onlinePolicy();

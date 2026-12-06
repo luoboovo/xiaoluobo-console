@@ -50,9 +50,39 @@ test('激活码：签发后能验证；改一个字、换钥匙都不行', () =>
   assert.throws(() => L.verifyLicense(code.slice(0, -3), K.pub), /激活码不对/);
   assert.throws(() => L.verifyLicense('hello', K.pub), /格式不对/);
   assert.equal(L.verifyLicense(` ${code.slice(0, 20)}\n${code.slice(20)} `, K.pub).id, 'lic_abcdef1');
-  assert.throws(() => L.signLicense(lic({ features: ['nope'] }), K.priv), /不认识的功能/);
+  // 授权助手签发时按「能授权的功能列表」查；控制台验激活码只看编号样子（比它新的版本加的功能也能带）。
+  const known = new Set(L.LICENSE_FEATURES.map(f => f.id));
+  assert.throws(() => L.signLicense(lic({ features: ['nope'] }), K.priv, known), /不认识的功能/);
+  const future = L.signLicense(lic({ features: ['robot', 'new_game', 'robot.new_thing'] }), K.priv);
+  assert.deepEqual(L.verifyLicense(future, K.pub).features, ['robot', 'new_game', 'robot.new_thing']);
+  assert.throws(() => L.signLicense(lic({ features: ['Bad Id!'] }), K.priv), /不认识的功能/);
+  assert.throws(() => L.signLicense(lic({ features: ['a.b.c'] }), K.priv), /不认识的功能/);
   assert.throws(() => L.signLicense(lic({ features: [] }), K.priv), /至少/);
   assert.throws(() => L.signLicense(lic({ expires: '2027/1/1' }), K.priv), /到期日期/);
+});
+
+test('能授权的功能列表：签名、验签、合并自带的', () => {
+  const list = { app: 'xiaoluobo-license-features', version: '4.3.0', updated: 5, features: [
+    { id: 'robot', name: '直播机器人（新名字）', group: '直播机器人' },
+    { id: 'new_game', name: '新玩法', hint: '以后加的', group: '玩法' },
+    { id: 'new_game', name: '重复的', group: '玩法' },
+    { id: 'Bad Id', name: '坏的', group: '玩法' },
+  ] };
+  const doc = L.signFeatureList(list, K.priv);
+  const back = L.verifyFeatureList(doc, K.pub);
+  assert.deepEqual(back.features.map(f => f.id), ['robot', 'new_game']);
+  assert.equal(back.version, '4.3.0');
+  assert.throws(() => L.verifyFeatureList(doc, keys().pub), /签名不对/);
+  assert.throws(() => L.verifyFeatureList({ ...doc, payload: doc.payload.replace('新玩法', '旧玩法') }, K.pub), /签名不对/);
+  assert.throws(() => L.signFeatureList({ ...list, features: [] }, K.priv), /无效/);
+  const merged = L.mergeFeatures(back.features);
+  assert.equal(merged[0].name, '直播机器人（新名字）');
+  assert.ok(merged.some(f => f.id === 'noodle'));
+  assert.equal(merged.filter(f => f.id === 'robot').length, 1);
+  // 收费清单：控制台丢掉不认识的收费功能，授权助手按线上列表保留。
+  const policy = L.signPolicy({ app: 'xiaoluobo-license-policy', paid: ['robot', 'new_game'], updated: 1 }, K.priv, new Set(merged.map(f => f.id)));
+  assert.deepEqual(L.verifyPolicy(policy, K.pub).paid, ['robot']);
+  assert.deepEqual(L.verifyPolicy(policy, K.pub, new Set(merged.map(f => f.id))).paid, ['robot', 'new_game']);
 });
 
 test('收费清单为空时什么都不锁（发新版不影响现有用户）', async () => {
