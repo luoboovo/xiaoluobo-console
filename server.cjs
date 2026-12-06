@@ -12,6 +12,7 @@ const {createImageRenderer,imageEdge}=require('./lib/render-images.cjs');
 const { TemplateLibrary, MAX_PACKAGE_BYTES } = require('./lib/templates.cjs');
 const { ObsIntegration } = require('./lib/obs.cjs');
 const { GiftSnapshot } = require('./lib/gift-snapshot.cjs');
+const { GiftWall } = require('./lib/gift-wall.cjs');
 const { HimeIntegration } = require('./lib/hime.cjs');
 const { uploadMedia, serveMedia } = require('./lib/overtime-media.cjs');
 const { createPlatformGames } = require('./lib/platform-games.cjs');
@@ -34,15 +35,16 @@ const { LicenseManager, readMachineId, formatMachine, readDefaultPolicy } = requ
 const { LICENSE_PUBLIC_KEY } = require('./lib/license-key.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
-const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink','draw-qr']), roulette:new Set(['roulette']), dice:new Set(['dice']), song:new Set(['song-request','song-audio']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']) };
+const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink','draw-qr']), roulette:new Set(['roulette']), dice:new Set(['dice']), song:new Set(['song-request','song-audio']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']), giftwall:new Set(['gift-wall','gift-wall-gift','gift-wall-try','gift-wall-clear']) };
 const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics','draw-ink','song-audio']);
 // High-frequency frames bypass the 100ms state coalescing.
-const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance','entrance-assets']);
+// 礼物墙的每一份礼物都要送到，不能被 100ms 合并掉。
+const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance','entrance-assets','gift-wall-gift','gift-wall-try','gift-wall-clear']);
 const accepts = (client, type, data) => client.channel ? CHANNELS[client.channel].has(type)&&(type!=='lottery'||client.lotteryGame===data.game) : !(client.consoleOnly && MOTION.has(type));
-const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000 };
+const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000, '/api/gift-wall/image':4*1024*1024 };
 const CLIENT_EVENTS = ['runtime_error','promise_error','page_stall','resource_error','operation_error'];
 const DRAW_PLAYER_FILES = ['/draw/','/draw-guess/player.js','/draw-guess/player.css','/draw-guess/ink.js'];
-const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/draw-guess/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/','/entrance/','/song/'];
+const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/draw-guess/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/','/entrance/','/song/','/gift-record/','/gift-effects/'];
 
 // 机器码每次启动只读一次系统（测试里会反复启动）。
 let machineOnce;
@@ -130,6 +132,11 @@ async function startServer(options = {}) {
   const snapshotFor=room=>{const record=snapshotRooms.get(room||'main');if(!record)throw new Error('没有这个直播间，可能已经删掉了');return record.snap;};
   const snapshotState=room=>({...snapshotFor(room).snapshot(),room:room||'main'});
   const features=await new FeatureSwitches(services.dataDir,{defaultOn:options.featuresOn,allows}).init();
+  // 礼物墙：礼物记录卡片（控制台画好图传回来存到电脑上）+ 礼物特效。默认上锁，激活码带了才能用。
+  const giftValue=event=>GiftSnapshot.prototype.valueOf.call({platform:()=>services.platform,gifts:()=>services.gifts},event);
+  const giftWall=await new GiftWall(services.dataDir,{platform:()=>services.platform,gifts:()=>services.gifts,valueOf:giftValue,...(snapshotTools?.defaultFolder?{defaultFolder:path.join(path.dirname(snapshotTools.defaultFolder),'小萝卜礼物记录')}:{})}).init();
+  const giftWallState=()=>({...giftWall.snapshot(),enabled:features.isOn('gift_wall'),locked:!license.allows('gift_wall'),desktop:!!snapshotTools?.openPath});
+  const giftWallReady=()=>{if(!license.allows('gift_wall'))throw Object.assign(new Error('「礼物墙」需要授权，请到 配置 → 授权 里激活'),{code:'LICENSE'});};
   // 授权变了：玩法开关重画；机器人把没授权还开着的功能关掉，并在实时消息里说一声。
   license.on('change',async state=>{
     broadcast('license',state);features.relicense();
@@ -267,11 +274,15 @@ async function startServer(options = {}) {
   let danmakuDemo=[], danmakuClearedAt=0, danmakuWasOn=features.isOn('danmaku');
   const danmakuFeed=()=>[...services.events, ...danmakuDemo].filter(event=>event.time>danmakuClearedAt).sort((a,b)=>b.time-a.time).slice(0,100);
   features.on('change',list=>{
-    broadcast('features',list);broadcast('danmaku',danmakuState());
+    broadcast('features',list);broadcast('danmaku',danmakuState());broadcast('gift-wall',giftWallState());
     // 总开关重新打开：所有画面一起补上最近的消息（和 danmaku 状态同一批送出，画面先知道已打开再收历史）。
     const on=features.isOn('danmaku');if(on&&!danmakuWasOn)broadcast('danmaku-history',danmakuFeed());danmakuWasOn=on;
   });
   services.on('event', event => robot.receive(event));
+  services.on('event', event => {if(event.type==='gift'&&features.isOn('gift_wall'))giftWall.receive(event);});
+  giftWall.on('gift',rec=>broadcast('gift-wall-gift',rec));
+  giftWall.on('state',()=>broadcast('gift-wall',giftWallState()));
+  giftWall.on('clear',()=>broadcast('gift-wall-clear',{}));
   pushSnapshot=room=>{if(snapshotRooms.has(room))broadcast('gift-snapshot',snapshotState(room));};
   services.on('event', event => {
     if(event.type==='system')diagnostics?.log('warn','system.message',{message:event.text,platform:services.platform});
@@ -423,6 +434,7 @@ async function startServer(options = {}) {
       return;
     }
     if(client.channel==='danmaku'){send(client,'danmaku',danmakuState());return send(client,'danmaku-history',danmakuFeed());}
+    if(client.channel==='giftwall')return send(client,'gift-wall',giftWallState());
     if(client.channel==='feeding')return send(client,'feeding',feeding.snapshot());
     if(client.channel==='lottery'){
       const key=url.searchParams.get('game')||'wheel';
@@ -434,7 +446,7 @@ async function startServer(options = {}) {
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
     sendNoodle(client,noodleFrames(noodle.snapshot()));
-    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'license',license.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'idle-kick',idleKick.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'song-request',song.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
+    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'license',license.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'idle-kick',idleKick.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'song-request',song.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());send(client,'gift-wall',giftWallState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
     if(!client.consoleOnly)send(client,'noodle-motion',noodle.motionSnapshot());
   };
   const download=(res,filename,data)=>{res.setHeader('Content-Disposition',`attachment; filename=${filename}`);return data;};
@@ -569,6 +581,30 @@ async function startServer(options = {}) {
       const snap=snapshotFor(input.room),folder=await snapshotTools.chooseFolder(snap.folder());if(!folder)return {ok:true,state:snapshotState(input.room)};
       await snap.configure({folder});return {ok:true,state:snapshotState(input.room)};
     },
+    '/api/gift-wall/config': async input => {giftWallReady();await giftWall.configure(input?.settings);return {ok:true,state:giftWallState()};},
+    // 试一下：kind = gift 假观众送礼（走完整流程）/ rise / pile / fireworks 单独放一种特效
+    '/api/gift-wall/test': async input => {
+      giftWallReady();
+      if(!features.isOn('gift_wall'))throw new Error('请先打开礼物墙最上面的总开关');
+      if(input?.kind==='gift')return {ok:true,record:giftWall.demo(input.gift||{})};
+      if(!['rise','pile','fireworks'].includes(input?.kind))throw new Error('礼物墙试一下的类型无效');
+      const gift=input.gift||{};deliver('gift-wall-try',{kind:input.kind,gift:{icon:String(gift.icon||'🎁').slice(0,8),gift:String(gift.gift||'礼物').slice(0,40),yuan:Number(gift.yuan)||0,count:1}});return {ok:true};
+    },
+    '/api/gift-wall/image': async input => ({...await giftWall.saveImage({id:String(input?.id||''),count:input?.count,png:input?.png})}),
+    '/api/gift-wall/clear': async () => {giftWall.clear();return {ok:true,state:giftWallState()};},
+    // 只能打开礼物记录图片的文件夹或记录里的图片，不接受任意路径。
+    '/api/gift-wall/open': async input => {
+      if(!snapshotTools?.openPath)throw new Error('打开文件夹需要用桌面版');
+      const record=input?.id?giftWall.records.find(r=>r.id===input.id):null;
+      if(input?.id&&!record?.file)throw new Error('这条记录还没有存图');
+      if(!record)await require('node:fs/promises').mkdir(giftWall.folder(),{recursive:true});
+      await snapshotTools.openPath(record?record.file:giftWall.folder());return {ok:true};
+    },
+    '/api/gift-wall/folder': async () => {
+      if(!snapshotTools?.chooseFolder)throw new Error('选择文件夹需要用桌面版');
+      const folder=await snapshotTools.chooseFolder(giftWall.folder());if(!folder)return {ok:true,state:giftWallState()};
+      await giftWall.configure({folder});return {ok:true,state:giftWallState()};
+    },
     '/api/obs/virtual-camera': async input => ({ok:true,...await obs.run(input,true)}),
     '/api/live/connect': async input => { liveMemory.stop(); await services.connectLive(input.room); await liveMemory.remember(true); return {ok:true}; },
     '/api/live/disconnect': async () => { services.disconnectLive(); await liveMemory.remember(false); return {ok:true}; },
@@ -606,6 +642,7 @@ async function startServer(options = {}) {
     '/api/mower/state': () => mower.snapshot(),
     '/api/battle/state': () => battle.snapshot(),
     '/api/danmaku/state': () => danmakuState(),
+    '/api/gift-wall/state': () => giftWallState(),
     '/api/robot/state': (_res,url) => {const room=url.searchParams.get('room')||'main';return {...robotRooms.robotFor(room).snapshot(),room};},
     '/api/robot/blindbox/export': (res,url) => {
       const robot=robotRooms.robotFor(url.searchParams.get('room')||'main'),d=new Date(),day=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;

@@ -120,6 +120,7 @@ const LAZY_VIEWS = {
   mower: { modules: ['/mower-console.js'] },
   battle: { modules: ['/battle-console.js'] },
   danmaku: { scripts: ['/danmaku/skins.js'], modules: ['/danmaku-console.js'] },
+  'gift-wall': { modules: ['/gift-wall-console.js'] },
   robot: { modules: ['/robot-console.js', '/gift-snapshot-console.js'] }
 };
 const viewLoads = new Map();
@@ -142,7 +143,7 @@ function loadView(view) {
 }
 // 离开的页面马上卸载预览；要打开的页面等它的脚本加载好再开预览（抽奖的预览地址由它的脚本决定）。
 function syncPreviewFrames(view, open = true) {
-  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['draw-frame','draw-guess'],['roulette-frame','roulette'],['dice-frame','dice'],['song-frame','song'],['blackjack-frame','blackjack'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku']]) {
+  for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['draw-frame','draw-guess'],['roulette-frame','roulette'],['dice-frame','dice'],['song-frame','song'],['blackjack-frame','blackjack'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku'],['gift-record-frame','gift-wall'],['gift-effects-frame','gift-wall']]) {
     const frame=$('#'+id);
     if(view===target){if(open&&frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
     else if(frame.hasAttribute('src'))frame.removeAttribute('src');
@@ -169,6 +170,7 @@ export function switchView(view) {
   $('#battle-view').hidden = view !== 'battle';
   $('#robot-view').hidden = view !== 'robot';
   $('#danmaku-view').hidden = view !== 'danmaku';
+  $('#gift-wall-view').hidden = view !== 'gift-wall';
   if (BOT_MODE) $('#robot-view').hidden = false;
   const loading = loadView(BOT_MODE ? 'robot' : view);
   syncPreviewFrames(view, !loading);
@@ -336,7 +338,7 @@ document.addEventListener('error', event => {
 }, true);
 try { document.body.classList.toggle('dark', localStorage.getItem('theme') === 'dark'); } catch {}
 $('#theme-button').addEventListener('click', () => { const dark = document.body.classList.toggle('dark'); try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {} });
-if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','draw-guess','roulette','dice','song','blackjack','mower','battle','robot','danmaku'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
+if (['noodle', 'presets', 'gifts', 'overtime', 'gift-rules','feeding','lottery','number-bomb','draw-guess','roulette','dice','song','blackjack','mower','battle','robot','danmaku','gift-wall'].includes(location.hash.slice(1))) switchView(location.hash.slice(1));
 else if (BOT_MODE) {
   switchView('console');
   document.title = '小萝卜机器人 · 设置'; $('.brand-sub').textContent = '机器人';
@@ -366,6 +368,8 @@ else syncPreviewFrames('console');
     source.addEventListener('mower', event => window.dispatchEvent(new CustomEvent('mower-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('battle', event => window.dispatchEvent(new CustomEvent('battle-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('danmaku', event => window.dispatchEvent(new CustomEvent('danmaku-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('gift-wall', event => window.dispatchEvent(new CustomEvent('gift-wall-state', {detail:JSON.parse(event.data)})));
+    source.addEventListener('gift-wall-gift', event => window.dispatchEvent(new CustomEvent('gift-wall-gift', {detail:JSON.parse(event.data)})));
     source.addEventListener('gift-snapshot', event => window.dispatchEvent(new CustomEvent('gift-snapshot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('robot', event => window.dispatchEvent(new CustomEvent('robot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('features', event => renderFeatureBars(JSON.parse(event.data)));
@@ -379,7 +383,7 @@ else syncPreviewFrames('console');
 })();
 
 // —— 玩法总开关：每个玩法页面最上面一个，默认关着；关着时这个玩法不接直播间的礼物和弹幕 ——
-const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', draw_guess: 'draw-view', roulette: 'roulette-view', dice: 'dice-view', song_request: 'song-view', blackjack: 'blackjack-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view' };
+const FEATURE_VIEWS = { noodle: 'noodle-view', feeding: 'feeding-view', lottery: 'lottery-view', number_bomb: 'bomb-view', draw_guess: 'draw-view', roulette: 'roulette-view', dice: 'dice-view', song_request: 'song-view', blackjack: 'blackjack-view', mower: 'mower-view', battle: 'battle-view', overtime: 'overtime-view', danmaku: 'danmaku-view', gift_wall: 'gift-wall-view' };
 const featureBusy = new Set();
 function featureBar(id) {
   let bar = document.querySelector(`[data-feature-bar="${id}"]`);

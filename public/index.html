@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/robot-console.css">
   <link rel="stylesheet" href="/update-console.css"><script src="/update-console.js" type="module"></script><link rel="stylesheet" href="/license-console.css"><script src="/license-console.js" type="module"></script><link rel="stylesheet" href="/contact-console.css"><script src="/contact-console.js" type="module"></script>
   <link rel="stylesheet" href="/danmaku-console.css">
+  <link rel="stylesheet" href="/gift-wall/record.css"><link rel="stylesheet" href="/gift-wall-console.css"><script src="/gift-wall/record.js" defer></script><script src="/gift-wall/saver.js" defer></script>
 </head>
 <body>
 <datalist id="panel-fonts"><option value="Microsoft YaHei">微软雅黑</option><option value="SimHei">黑体</option><option value="SimSun">宋体</option><option value="KaiTi">楷体</option><option value="FangSong">仿宋</option><option value="YouYuan">幼圆</option><option value="Arial"></option><option value="Segoe UI"></option></datalist>
@@ -56,11 +57,12 @@
   <symbol id="t-presets" viewBox="0 0 48 48"><g stroke="none"><rect x="8" y="23" width="32" height="19" rx="2.5" fill="currentColor" opacity=".78"/><rect x="20" y="29" width="8" height="13" rx="1.5" style="fill:var(--ink)" opacity=".55"/><path d="M8 8h32l4 13H4z" fill="currentColor"/><path d="M4 21a5 5 0 0 0 10 0 5 5 0 0 0 10 0 5 5 0 0 0 10 0 5 5 0 0 0 10 0z" fill="currentColor"/></g><path d="M16 8.5 14 20M24 8.5V20M32 8.5 34 20" style="stroke:var(--ink)" stroke-width="2.6" opacity=".3"/></symbol>
   <symbol id="t-gift-rules" viewBox="0 0 48 48"><g stroke="none"><rect x="5" y="7" width="38" height="34" rx="7" fill="currentColor"/><rect x="10.5" y="13" width="10" height="9" rx="2" style="fill:var(--ink)"/><rect x="10.5" y="26" width="10" height="9" rx="2" style="fill:var(--ink)" opacity=".7"/><rect x="14.5" y="13" width="2" height="9" fill="currentColor" opacity=".6"/><rect x="14.5" y="26" width="2" height="9" fill="currentColor" opacity=".6"/></g><path d="M25 15.5h12M25 20h7M25 28.5h12M25 33h7" style="stroke:var(--ink)" stroke-width="2.5" stroke-linecap="round" opacity=".5"/></symbol>
   <symbol id="t-gifts" viewBox="0 0 48 48"><g stroke="none"><path d="M24 18c-3.5-8-13-9.5-13-3.5 0 3 6 3.5 13 3.5zm0 0c3.5-8 13-9.5 13-3.5 0 3-6 3.5-13 3.5z" fill="currentColor" opacity=".85"/><rect x="6" y="18" width="36" height="9" rx="2.5" fill="currentColor"/><rect x="9" y="28.5" width="30" height="14" rx="2.5" fill="currentColor"/><rect x="21.5" y="18" width="5" height="24.5" style="fill:var(--ink)" opacity=".45"/></g></symbol>
+  <symbol id="t-gift-wall" viewBox="0 0 48 48"><g stroke="none"><rect x="6" y="8" width="36" height="9" rx="4.5" fill="currentColor"/><rect x="6" y="20" width="30" height="9" rx="4.5" fill="currentColor" opacity=".72"/><rect x="6" y="32" width="24" height="9" rx="4.5" fill="currentColor" opacity=".5"/><circle cx="10.5" cy="12.5" r="2.6" style="fill:var(--ink)"/><circle cx="10.5" cy="24.5" r="2.6" style="fill:var(--ink)"/><circle cx="10.5" cy="36.5" r="2.6" style="fill:var(--ink)"/><path d="M38 26l1.4 3.2 3.4.4-2.6 2.3.8 3.4-3-1.8-3 1.8.8-3.4-2.6-2.3 3.4-.4z" fill="currentColor"/></g></symbol>
 </defs></svg>
 <div class="shell">
   <header class="topbar">
     <div class="brand-wrap"><a class="brand" href="/"><img loading="lazy" src="/app-icon.png?v=cat-1" alt=""><span>小萝卜<span class="brand-sub">游戏控制台</span></span></a><button id="contact-open" class="contact-button" type="button"><span aria-hidden="true">💬</span>联系我</button></div>
-    <nav class="nav" aria-label="主导航"><button class="nav-item active" data-view="console"><svg><use href="#i-grid"/></svg>控制台</button><details class="nav-group" data-group="live"><summary class="nav-group-toggle"><svg><use href="#i-live"/></svg><span class="nav-group-label">直播工具</span><span class="nav-group-current"></span><svg class="nav-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="nav-menu" role="group" aria-label="直播工具"><button class="nav-item nav-tile tone-robot" data-view="robot"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-robot"/></svg></span><span class="nav-tile-label">直播机器人</span></button><button class="nav-item nav-tile tone-danmaku" data-view="danmaku"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-danmaku"/></svg></span><span class="nav-tile-label">弹幕姬</span></button><button class="nav-item nav-tile tone-lottery" data-view="lottery"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-lottery"/></svg></span><span class="nav-tile-label">抽奖工具</span></button><button class="nav-item nav-tile tone-overtime" data-view="overtime"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-overtime"/></svg></span><span class="nav-tile-label">加班机</span></button><button class="nav-item nav-tile tone-song" data-view="song"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-song"/></svg></span><span class="nav-tile-label">点歌台</span></button></div></details><details class="nav-group" data-group="games"><summary class="nav-group-toggle"><svg><use href="#i-pad"/></svg><span class="nav-group-label">互动游戏</span><span class="nav-group-current"></span><svg class="nav-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="nav-menu" role="group" aria-label="互动游戏"><button class="nav-item nav-tile tone-noodle" data-view="noodle"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-noodle"/></svg></span><span class="nav-tile-label">弹幕面馆</span></button><button class="nav-item nav-tile tone-feeding" data-view="feeding"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-feeding"/></svg></span><span class="nav-tile-label">小萝卜吃吃吃</span></button><button class="nav-item nav-tile tone-number-bomb" data-view="number-bomb"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-bomb"/></svg></span><span class="nav-tile-label">数字炸弹</span></button><button class="nav-item nav-tile tone-draw-guess" data-view="draw-guess"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-draw"/></svg></span><span class="nav-tile-label">你画我猜</span></button><button class="nav-item nav-tile tone-roulette" data-view="roulette"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-roulette"/></svg></span><span class="nav-tile-label">西部轮盘</span></button><button class="nav-item nav-tile tone-dice" data-view="dice"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-dice"/></svg></span><span class="nav-tile-label">摇骰子</span></button><button class="nav-item nav-tile tone-blackjack" data-view="blackjack"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-blackjack"/></svg></span><span class="nav-tile-label">21点</span></button><button class="nav-item nav-tile tone-mower" data-view="mower"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-mower"/></svg></span><span class="nav-tile-label">萝卜割草</span></button><button class="nav-item nav-tile tone-battle" data-view="battle"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-battle"/></svg></span><span class="nav-tile-label">泽小酱闯关</span></button><hr class="nav-sep"><button class="nav-item nav-tile tone-presets" data-view="presets"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-presets"/></svg></span><span class="nav-tile-label">店铺模板</span></button></div></details><details class="nav-group" data-group="gift"><summary class="nav-group-toggle"><svg><use href="#i-gift"/></svg><span class="nav-group-label">礼物</span><span class="nav-group-current"></span><svg class="nav-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="nav-menu" role="group" aria-label="礼物"><button class="nav-item nav-tile tone-gift-rules" data-view="gift-rules"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-gift-rules"/></svg></span><span class="nav-tile-label">礼物面板</span></button><button class="nav-item nav-tile tone-gifts" data-view="gifts"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-gifts"/></svg></span><span class="nav-tile-label">礼物库</span></button></div></details><div id="nav-recent" class="nav-recent" aria-label="最近用过"></div></nav>
+    <nav class="nav" aria-label="主导航"><button class="nav-item active" data-view="console"><svg><use href="#i-grid"/></svg>控制台</button><details class="nav-group" data-group="live"><summary class="nav-group-toggle"><svg><use href="#i-live"/></svg><span class="nav-group-label">直播工具</span><span class="nav-group-current"></span><svg class="nav-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="nav-menu" role="group" aria-label="直播工具"><button class="nav-item nav-tile tone-robot" data-view="robot"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-robot"/></svg></span><span class="nav-tile-label">直播机器人</span></button><button class="nav-item nav-tile tone-danmaku" data-view="danmaku"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-danmaku"/></svg></span><span class="nav-tile-label">弹幕姬</span></button><button class="nav-item nav-tile tone-lottery" data-view="lottery"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-lottery"/></svg></span><span class="nav-tile-label">抽奖工具</span></button><button class="nav-item nav-tile tone-overtime" data-view="overtime"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-overtime"/></svg></span><span class="nav-tile-label">加班机</span></button><button class="nav-item nav-tile tone-song" data-view="song"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-song"/></svg></span><span class="nav-tile-label">点歌台</span></button></div></details><details class="nav-group" data-group="games"><summary class="nav-group-toggle"><svg><use href="#i-pad"/></svg><span class="nav-group-label">互动游戏</span><span class="nav-group-current"></span><svg class="nav-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="nav-menu" role="group" aria-label="互动游戏"><button class="nav-item nav-tile tone-noodle" data-view="noodle"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-noodle"/></svg></span><span class="nav-tile-label">弹幕面馆</span></button><button class="nav-item nav-tile tone-feeding" data-view="feeding"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-feeding"/></svg></span><span class="nav-tile-label">小萝卜吃吃吃</span></button><button class="nav-item nav-tile tone-number-bomb" data-view="number-bomb"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-bomb"/></svg></span><span class="nav-tile-label">数字炸弹</span></button><button class="nav-item nav-tile tone-draw-guess" data-view="draw-guess"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-draw"/></svg></span><span class="nav-tile-label">你画我猜</span></button><button class="nav-item nav-tile tone-roulette" data-view="roulette"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-roulette"/></svg></span><span class="nav-tile-label">西部轮盘</span></button><button class="nav-item nav-tile tone-dice" data-view="dice"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-dice"/></svg></span><span class="nav-tile-label">摇骰子</span></button><button class="nav-item nav-tile tone-blackjack" data-view="blackjack"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-blackjack"/></svg></span><span class="nav-tile-label">21点</span></button><button class="nav-item nav-tile tone-mower" data-view="mower"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-mower"/></svg></span><span class="nav-tile-label">萝卜割草</span></button><button class="nav-item nav-tile tone-battle" data-view="battle"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-battle"/></svg></span><span class="nav-tile-label">泽小酱闯关</span></button><hr class="nav-sep"><button class="nav-item nav-tile tone-presets" data-view="presets"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-presets"/></svg></span><span class="nav-tile-label">店铺模板</span></button></div></details><details class="nav-group" data-group="gift"><summary class="nav-group-toggle"><svg><use href="#i-gift"/></svg><span class="nav-group-label">礼物</span><span class="nav-group-current"></span><svg class="nav-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="nav-menu" role="group" aria-label="礼物"><button class="nav-item nav-tile tone-gift-rules" data-view="gift-rules"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-gift-rules"/></svg></span><span class="nav-tile-label">礼物面板</span></button><button class="nav-item nav-tile tone-gifts" data-view="gifts"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-gifts"/></svg></span><span class="nav-tile-label">礼物库</span></button><button class="nav-item nav-tile tone-gift-wall" data-view="gift-wall"><span class="tool-icon"><svg viewBox="0 0 48 48"><use href="#t-gift-wall"/></svg></span><span class="nav-tile-label">礼物墙</span></button></div></details><div id="nav-recent" class="nav-recent" aria-label="最近用过"></div></nav>
     <div class="top-actions"><span class="platform-pill"><span class="pink-dot"></span><span id="platform-pill-label">B 站直播</span></span><button id="theme-button" class="icon-button" aria-label="切换深浅色" title="切换深浅色"><svg><use href="#i-sun"/></svg></button><button id="settings-button" class="icon-button" aria-label="配置" title="配置"><svg><use href="#i-settings"/></svg></button></div>
   </header>
   <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden></div>
@@ -88,13 +90,21 @@
     </section>
     <section id="robot-view" hidden>
       <div class="lottery-heading"><div><div class="eyebrow">LIVE ROOM ASSISTANT</div><h1>直播间机器人<span>。</span></h1><p>欢迎进场、感谢礼物；观众 @ 它可以查盲盒记录，也能按人设聊天。</p></div><div class="lottery-output robot-power"><span id="robot-status" class="robot-status">已关闭</span><button class="button dark-button" id="robot-toggle" type="button">启动机器人</button></div></div>
-      <section class="robot-features" id="robot-features" aria-labelledby="robot-features-title">
+      <div class="robot-rooms-card">
       <div class="robot-rooms-bar">
         <div class="robot-rooms-row"><span class="robot-top-label">直播间</span><div id="robot-rooms" class="robot-rooms" role="tablist" aria-label="直播间"></div></div>
         <form id="robot-room-add" class="robot-room-add"><input name="room" maxlength="200" autocomplete="off" placeholder="再加一个 B站直播间：房间号或链接" aria-label="要添加的 B站直播间"><button class="button dark-button" type="submit">＋ 添加直播间</button></form>
         <p id="robot-room-tools" class="lottery-help robot-room-tools" role="status"></p>
         <p class="lottery-help robot-room-help">每个直播间一套设置（人设、表情、话术都分开），都用控制台登录的账号发言。新加的直播间照抄当前直播间的设置、机器人先关着，表情包要在那边重新读取。最多再加 5 个。</p>
       </div>
+      </div>
+      <div class="robot-tabs" role="tablist" aria-label="机器人页面">
+        <button type="button" role="tab" class="robot-tab-button active" data-robot-tab="switches" aria-selected="true">功能开关</button>
+        <button type="button" role="tab" class="robot-tab-button" data-robot-tab="settings" aria-selected="false">话术设置</button>
+        <button type="button" role="tab" class="robot-tab-button" data-robot-tab="records" aria-selected="false">记录和数据 <span id="robot-tab-outbox" class="robot-tab-count" hidden></span></button>
+      </div>
+      <div class="robot-tab-panel" data-robot-panel="switches" role="tabpanel">
+      <section class="robot-features" id="robot-features" aria-labelledby="robot-features-title">
         <div class="robot-features-head"><h2 id="robot-features-title">这个直播间的功能 <span id="robot-features-count">全部关着</span></h2><p class="lottery-help">默认全关，打开哪个机器人才做哪个；点一下马上生效。</p></div>
         <div class="robot-feature-grid">
           <label class="robot-feature"><input type="checkbox" data-feature="welcome"><i class="robot-switch" aria-hidden="true"></i><span><b>欢迎进场</b><small>欢迎进直播间的观众，好久没来的单独打招呼</small></span></label>
@@ -137,14 +147,7 @@
           <ol id="snap-records" class="snap-records" aria-label="最近的送礼截图"></ol>
         </div>
       </section>
-      <div class="lottery-workspace robot-workspace">
-        <div class="lottery-main">
-          <article class="lottery-card robot-persona-card" id="robot-persona"><div class="lottery-card-title"><h2>人设 <span id="robot-persona-count">0 / 2000</span></h2><button class="button dark-button" type="submit" form="robot-settings">保存人设</button></div>
-            <p class="lottery-help">机器人是谁、用什么语气说话。AI 聊天、AI 谢礼物、AI 点名和 AI 现编打call 都按这里说话；每个直播间分开设。</p>
-            <textarea name="ai.persona" form="robot-settings" rows="6" maxlength="2000" required aria-label="人设" placeholder="比如：你是主播的小助手「小萝卜」，说话软萌、爱用语气词，不聊政治，不骂人。"></textarea>
-            <p class="lottery-help robot-note" id="robot-persona-note" role="status"></p>
-          </article>
-          <article class="lottery-card"><div class="lottery-card-title"><h2>发言记录 <span id="robot-outbox">0 条待发</span></h2><button class="text-button" id="robot-clear-log" type="button">清空记录</button></div><p id="robot-note" class="lottery-help robot-note" role="status"></p><ol id="robot-log" class="robot-log"><li class="lottery-empty">还没有发言。启动后，欢迎、感谢和回复都会记在这里。</li></ol></article>
+        <div class="robot-tools-row">
           <article class="lottery-card"><div class="lottery-card-title"><h2>试一试</h2><span class="lottery-step">TEST</span></div>
             <form id="robot-test-form"><div class="lottery-field-pair"><label>观众昵称<input name="user" maxlength="40" value="测试观众" autocomplete="off"></label><label>测试内容<select name="mode"><option value="ai">AI 回复（不发到直播间）</option><option value="blindbox">盲盒查询（不发到直播间）</option><option value="today_blindbox">今日盲盒总结（不发到直播间）</option><option value="pk">连麦查对手（不发到直播间）</option><option value="gift">礼物感谢（不发到直播间）</option><option value="say">让机器人发一条弹幕</option></select></label></div><label>内容<input name="text" maxlength="300" placeholder="比如：主播今天吃什么？" autocomplete="off"></label><button class="button white-button" type="submit">试一下</button></form>
             <p id="robot-test-result" class="robot-test-result" role="status" hidden></p>
@@ -154,23 +157,15 @@
             <form id="robot-like-form" class="robot-like"><label>点几下<input name="count" type="number" min="1" max="1000" step="1" value="10" required></label><button class="button dark-button" type="submit">👍 点赞</button></form>
             <p id="robot-like-note" class="lottery-help" role="status">今天还没点赞。</p>
           </article>
-          <article class="lottery-card"><div class="lottery-card-title"><h2>表情包</h2><button class="text-button" id="robot-emo-load" type="button">读取直播间表情</button></div>
-            <p class="lottery-help">机器人每次说完话，会按情景从对应的表情组里挑一个接着发（尽量不连着重复）。每组可放多个表情；某个情景没配就用后备的，最后用「通用」。AI 回复会让 DeepSeek 按语气自己挑。</p>
-            <label class="robot-emo-target">编辑<select id="robot-emo-target"><option value="default">通用（其他情景没配时用）</option><option value="welcome">欢迎进场</option><option value="gift">谢礼物</option><option value="gift_big">谢大礼物</option><option value="guard">谢大航海</option><option value="follow">谢关注</option><option value="query_profit">盲盒查询 · 赚了</option><option value="query_loss">盲盒查询 · 亏了</option><option value="query_empty">盲盒查询 · 没记录</option><option value="ai">AI 回复（由 AI 按语气挑）</option><option value="cue">点名冒泡</option><option value="send">不编辑，点表情直接发到直播间</option></select></label>
-            <p class="lottery-help" id="robot-emo-hint"></p>
-            <div id="robot-emo-slots" class="robot-emo-slots"></div>
-            <div id="robot-emo-grid" class="robot-emo-grid"><p class="lottery-empty">连接直播间后，点「读取直播间表情」。</p></div>
-          </article>
-          <article class="lottery-card"><div class="lottery-card-title"><h2>直播场景</h2><button class="text-button" id="robot-scene-add" type="button">新增场景 ＋</button></div>
-            <p class="lottery-help">切到某个场景后，机器人按间隔发一句应援话术，再接着发这个场景的表情，直到点「停止」。比如唱歌时开「唱歌」，自动刷打call。勾上「AI 现编话术」每次让模型现写一句；「AI 写几句」帮你生成话术填进来。房管也可以 @机器人 开关场景（见设置里的「@ 切换场景」）。场景的表情在上面「表情包」的「编辑」里选「场景 · 名字」来配。</p>
-            <div id="robot-scenes" class="robot-scenes"></div>
-            <div class="robot-scene-actions"><button class="button white-button" id="robot-scenes-save" type="button">保存场景</button><span id="robot-scenes-note" class="lottery-help"></span></div>
-          </article>
-          <article class="lottery-card"><div class="lottery-card-title"><h2>盲盒记录 <span id="robot-blind-count">0</span></h2><span class="robot-blind-tools"><a class="text-button" id="robot-blind-export" href="/api/robot/blindbox/export" download>导出 CSV</a><button class="text-button" id="robot-blind-import" type="button">导入 CSV</button><button class="text-button" id="robot-clear-blind" type="button">清空当前平台记录</button></span></div><input id="robot-blind-file" type="file" accept=".csv,text/csv" hidden><p class="lottery-help">直播间连接期间，观众送出的盲盒会自动记账，不需要启动机器人。金额按礼物价格折算成元。要手动改记录：点「导出 CSV」，用 Excel / WPS 改好（删掉一行就是删掉这位观众，加一行就是加一位），另存为 CSV 后点「导入 CSV」，会覆盖当前平台的全部记录。「今天」几列按导入当天算。</p>
-            <div class="robot-import"><div class="robot-import-row"><select id="robot-import-days" aria-label="补录天数"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option><option value="180">近 180 天</option></select><button class="button white-button" id="robot-import" type="button">补录历史盲盒</button><button class="text-button" id="robot-probe" type="button">先检查流水</button></div><p id="robot-import-status" class="lottery-help" role="status">用主播本人的 B 站账号读取后台「礼物流水」，补上机器人开始记账之前的盲盒（B站只保留近 180 天）。</p><div id="robot-probe-result" class="robot-probe" hidden></div></div>
-            <input id="robot-blind-search" class="robot-search" placeholder="搜索观众昵称" aria-label="搜索观众昵称" autocomplete="off"><div id="robot-blind" class="robot-blind"><p class="lottery-empty">还没有盲盒记录。</p></div></article>
         </div>
-        <aside class="lottery-sidebar robot-sidebar">
+      </div>
+      <div class="robot-tab-panel" data-robot-panel="settings" role="tabpanel" hidden>
+        <div class="robot-settings-grid">
+          <article class="lottery-card robot-persona-card" id="robot-persona"><div class="lottery-card-title"><h2>人设 <span id="robot-persona-count">0 / 2000</span></h2><button class="button dark-button" type="submit" form="robot-settings">保存人设</button></div>
+            <p class="lottery-help">机器人是谁、用什么语气说话。AI 聊天、AI 谢礼物、AI 点名和 AI 现编打call 都按这里说话；每个直播间分开设。</p>
+            <textarea name="ai.persona" form="robot-settings" rows="6" maxlength="2000" required aria-label="人设" placeholder="比如：你是主播的小助手「小萝卜」，说话软萌、爱用语气词，不聊政治，不骂人。"></textarea>
+            <p class="lottery-help robot-note" id="robot-persona-note" role="status"></p>
+          </article>
           <form id="robot-settings" class="robot-settings">
             <article class="lottery-card"><div class="lottery-card-title"><h2>基础</h2><span class="lottery-step">01</span></div>
               <p>机器人用控制台登录的 B 站账号发弹幕。观众 @ 这个账号、点「回复」机器人，或 @ 下面填的昵称时触发查询和聊天。机器人穿着「神秘人」皮套也认得出（发过一条弹幕后会自动记住自己的神秘人名字）；万一还是认不出，在这里填上「神秘人」。</p>
@@ -252,9 +247,29 @@
               <label>额外允许的观众（昵称或 UID，用逗号或换行隔开）<textarea name="scene_command.users" rows="2" maxlength="500" placeholder="选「所有观众」时不用填"></textarea></label>
               <p class="lottery-help">机器人用的如果是主播本人的账号，主播自己发的弹幕会被忽略，请在「直播场景」卡片里直接点开始/停止。</p>
             </article>
-            <button class="button dark-button" type="submit">保存机器人设置</button>
           </form>
-        </aside>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>表情包</h2><button class="text-button" id="robot-emo-load" type="button">读取直播间表情</button></div>
+            <p class="lottery-help">机器人每次说完话，会按情景从对应的表情组里挑一个接着发（尽量不连着重复）。每组可放多个表情；某个情景没配就用后备的，最后用「通用」。AI 回复会让 DeepSeek 按语气自己挑。</p>
+            <label class="robot-emo-target">编辑<select id="robot-emo-target"><option value="default">通用（其他情景没配时用）</option><option value="welcome">欢迎进场</option><option value="gift">谢礼物</option><option value="gift_big">谢大礼物</option><option value="guard">谢大航海</option><option value="follow">谢关注</option><option value="query_profit">盲盒查询 · 赚了</option><option value="query_loss">盲盒查询 · 亏了</option><option value="query_empty">盲盒查询 · 没记录</option><option value="ai">AI 回复（由 AI 按语气挑）</option><option value="cue">点名冒泡</option><option value="send">不编辑，点表情直接发到直播间</option></select></label>
+            <p class="lottery-help" id="robot-emo-hint"></p>
+            <div id="robot-emo-slots" class="robot-emo-slots"></div>
+            <div id="robot-emo-grid" class="robot-emo-grid"><p class="lottery-empty">连接直播间后，点「读取直播间表情」。</p></div>
+          </article>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>直播场景</h2><button class="text-button" id="robot-scene-add" type="button">新增场景 ＋</button></div>
+            <p class="lottery-help">切到某个场景后，机器人按间隔发一句应援话术，再接着发这个场景的表情，直到点「停止」。比如唱歌时开「唱歌」，自动刷打call。勾上「AI 现编话术」每次让模型现写一句；「AI 写几句」帮你生成话术填进来。房管也可以 @机器人 开关场景（见设置里的「@ 切换场景」）。场景的表情在上面「表情包」的「编辑」里选「场景 · 名字」来配。</p>
+            <div id="robot-scenes" class="robot-scenes"></div>
+            <div class="robot-scene-actions"><button class="button white-button" id="robot-scenes-save" type="button">保存场景</button><span id="robot-scenes-note" class="lottery-help"></span></div>
+          </article>
+        </div>
+        <div class="robot-save-bar"><span class="lottery-help">改完点保存，马上生效（表情包、直播场景有自己的保存按钮）。</span><button class="button dark-button" type="submit" form="robot-settings">保存机器人设置</button></div>
+      </div>
+      <div class="robot-tab-panel" data-robot-panel="records" role="tabpanel" hidden>
+        <div class="robot-records-grid">
+          <article class="lottery-card"><div class="lottery-card-title"><h2>发言记录 <span id="robot-outbox">0 条待发</span></h2><button class="text-button" id="robot-clear-log" type="button">清空记录</button></div><p id="robot-note" class="lottery-help robot-note" role="status"></p><ol id="robot-log" class="robot-log"><li class="lottery-empty">还没有发言。启动后，欢迎、感谢和回复都会记在这里。</li></ol></article>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>盲盒记录 <span id="robot-blind-count">0</span></h2><span class="robot-blind-tools"><a class="text-button" id="robot-blind-export" href="/api/robot/blindbox/export" download>导出 CSV</a><button class="text-button" id="robot-blind-import" type="button">导入 CSV</button><button class="text-button" id="robot-clear-blind" type="button">清空当前平台记录</button></span></div><input id="robot-blind-file" type="file" accept=".csv,text/csv" hidden><p class="lottery-help">直播间连接期间，观众送出的盲盒会自动记账，不需要启动机器人。金额按礼物价格折算成元。要手动改记录：点「导出 CSV」，用 Excel / WPS 改好（删掉一行就是删掉这位观众，加一行就是加一位），另存为 CSV 后点「导入 CSV」，会覆盖当前平台的全部记录。「今天」几列按导入当天算。</p>
+            <div class="robot-import"><div class="robot-import-row"><select id="robot-import-days" aria-label="补录天数"><option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option><option value="180">近 180 天</option></select><button class="button white-button" id="robot-import" type="button">补录历史盲盒</button><button class="text-button" id="robot-probe" type="button">先检查流水</button></div><p id="robot-import-status" class="lottery-help" role="status">用主播本人的 B 站账号读取后台「礼物流水」，补上机器人开始记账之前的盲盒（B站只保留近 180 天）。</p><div id="robot-probe-result" class="robot-probe" hidden></div></div>
+            <input id="robot-blind-search" class="robot-search" placeholder="搜索观众昵称" aria-label="搜索观众昵称" autocomplete="off"><div id="robot-blind" class="robot-blind"><p class="lottery-empty">还没有盲盒记录。</p></div></article>
+        </div>
       </div>
     </section>
     <section id="gifts-view" hidden>
@@ -467,6 +482,50 @@
           <div class="danmaku-dialog-actions"><button type="button" class="text-button danmaku-danger" id="danmaku-bubble-delete">删除这个气泡</button><span></span><button type="button" class="button white-button" id="danmaku-bubble-cancel">取消</button><button type="submit" class="button dark-button">保存</button></div>
         </form>
       </dialog>
+    </section>
+    <section id="gift-wall-view" hidden>
+      <div class="lottery-heading"><div><div class="eyebrow"><span></span>EVERY GIFT, A LITTLE SHOW</div><h1>礼物墙<span>。</span></h1><p>礼物记录卡片越贵越华丽、每条自动存图；礼物特效放烟花、堆满屏、上升抖动。</p></div><div class="lottery-output gift-wall-links"><button class="button white-button" data-gw-open="/gift-record/">打开礼物记录 ↗</button><button class="button white-button" data-gw-copy="/gift-record/">复制记录地址</button><button class="button white-button" data-gw-open="/gift-effects/">打开礼物特效 ↗</button><button class="button white-button" data-gw-copy="/gift-effects/">复制特效地址</button></div></div>
+      <div class="gift-wall-workspace">
+        <article class="gift-wall-preview">
+          <div class="gift-wall-preview-top"><span>预览把两个画面叠在一起看 · 直播软件里是两个浏览器源：礼物记录 420 × 800，礼物特效和直播画面一样大（比如 1920 × 1080）放最上面</span></div>
+          <div class="gift-wall-stage"><iframe id="gift-record-frame" class="gift-wall-record-frame" data-src="/gift-record/?preview=1" title="礼物记录预览"></iframe><iframe id="gift-effects-frame" class="gift-wall-effects-frame" data-src="/gift-effects/?preview=1" title="礼物特效预览"></iframe></div>
+          <div class="gift-wall-try">
+            <div class="gift-wall-try-row"><b>送个礼物试试</b><div id="gift-wall-gifts" class="gift-wall-gifts"></div></div>
+            <div class="gift-wall-try-row"><b>数量</b><div id="gift-wall-counts" class="gift-wall-chips"></div><span class="gift-wall-spacer"></span><b>单独试特效</b><button type="button" class="text-button" data-gw-try="rise">🎈 上升</button><button type="button" class="text-button" data-gw-try="pile">🧺 堆满屏</button><button type="button" class="text-button" data-gw-try="fireworks">🎆 烟花</button></div>
+            <p class="lottery-help">「试试」的礼物会出现在两个画面里、也会存图（文件名带「测试」），不会发到直播间。</p>
+          </div>
+        </article>
+        <aside class="gift-wall-sidebar">
+          <article class="lottery-card"><div class="lottery-card-title"><h2>礼物记录</h2></div><form id="gift-wall-record">
+            <label class="danmaku-check"><input type="checkbox" name="showAvatar">显示头像（舰长 / 提督 / 总督头像外面有一圈蓝 / 紫 / 金的边）</label>
+            <label>最多显示几条<input name="max" type="number" min="1" max="30" step="1"></label>
+            <label class="danmaku-check"><input type="checkbox" name="save">每条礼物自动存一张卡片图（连刷只存最后那张）</label>
+            <div class="gift-wall-folder"><span>保存到</span><code id="gift-wall-folder"></code></div>
+            <div class="danmaku-inline"><button type="button" class="text-button" id="gift-wall-choose">换个文件夹</button><button type="button" class="text-button" id="gift-wall-open-folder">打开文件夹</button></div>
+            <p class="lottery-help">图片按日期分文件夹，文件名是「时间_昵称_礼物x数量_金额」。需要开着控制台才会存。</p>
+          </form></article>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>礼物特效</h2></div><form id="gift-wall-fx">
+            <div class="gift-wall-rule"><label class="danmaku-check"><input type="checkbox" name="rise.on">🎈 上升抖动</label><label class="gift-wall-min">礼物 ≥<input name="rise.min" type="number" min="0" max="1000000" step="1">元</label></div>
+            <div class="gift-wall-sliders">
+              <label class="danmaku-range">上升速度<input type="range" name="rise.speed" min="0.3" max="3" step="0.1"><output></output></label>
+              <label class="danmaku-range">左右摇摆<input type="range" name="rise.sway" min="0" max="2.5" step="0.1"><output></output></label>
+              <label class="danmaku-range">果冻弹跳<input type="range" name="rise.jelly" min="0.3" max="3" step="0.1"><output></output></label>
+              <label class="danmaku-range">抽动频率<input type="range" name="rise.twitch" min="0" max="3" step="0.1"><output></output></label>
+              <label class="danmaku-range">礼物大小<input type="range" name="rise.size" min="0.5" max="2" step="0.1"><output></output></label>
+            </div>
+            <div class="gift-wall-rule"><label class="danmaku-check"><input type="checkbox" name="pile.on">🧺 堆满屏幕</label><label class="gift-wall-min">礼物 ≥<input name="pile.min" type="number" min="0" max="1000000" step="1">元</label></div>
+            <div class="gift-wall-rule"><label class="danmaku-check"><input type="checkbox" name="fireworks.on">🎆 放烟花</label><label class="gift-wall-min">礼物 ≥<input name="fireworks.min" type="number" min="0" max="1000000" step="1">元</label></div>
+            <div class="gift-wall-sliders">
+              <label class="danmaku-range">烟花数量<input type="range" name="fireworks.amount" min="0.5" max="3" step="0.1"><output></output></label>
+            </div>
+            <p class="lottery-help">一份礼物的总价到了几个门槛就放几种。B站金瓜子 1000 = 1 元，抖音 1 抖币 = 0.1 元，免费礼物算 0 元。</p>
+          </form></article>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>最近的记录</h2><button type="button" class="text-button" id="gift-wall-clear">清空</button></div>
+            <ul id="gift-wall-records" class="gift-wall-records"></ul>
+          </article>
+          <article class="lottery-card"><div class="lottery-card-title"><h2>价值档位</h2></div><p class="lottery-help">一份礼物的总价（单价 × 数量，连刷累加）到哪一档就用哪一档的卡片。</p><div id="gift-wall-tiers" class="gift-wall-tiers"></div></article>
+        </aside>
+      </div>
     </section>
     <section id="draw-view" hidden>
       <div class="lottery-heading"><h1>你画我猜</h1><div class="lottery-output"><button class="button white-button" id="draw-open">打开画面 ↗</button><button class="button white-button" id="draw-copy">复制画面地址</button></div></div>

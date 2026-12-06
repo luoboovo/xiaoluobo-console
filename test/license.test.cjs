@@ -87,7 +87,8 @@ test('能授权的功能列表：签名、验签、合并自带的', () => {
 
 test('收费清单为空时什么都不锁（发新版不影响现有用户）', async () => {
   const { m } = await manager({ defaultPolicy: null });
-  assert.deepEqual(m.locked(), []);
+  // 只有固定收费的（礼物墙）锁着，其他都不锁
+  assert.deepEqual(m.locked(), [...L.ALWAYS_PAID]);
   assert.equal(m.allows('robot.ai'), true);
 });
 
@@ -211,7 +212,9 @@ test('控制台：收费功能没授权打不开（直接调接口也不行）�
 
     const activated = await post(app, '/api/license/activate', { code: L.signLicense(lic({ features: ['robot', 'mower'], expires: '2027-01-20' }), K.priv) });
     assert.equal(activated.license.license.status, 'ok');
-    assert.deepEqual(activated.license.locked, [], '其他直播间不收费，跟着机器人一起解锁');
+    assert.deepEqual(activated.license.locked, ['gift_wall'], '其他直播间不收费，跟着机器人一起解锁；礼物墙没在授权里，还锁着');
+    assert.match((await post(app, '/api/gift-wall/config', { settings: {} })).error, /礼物墙」需要授权/);
+    assert.match((await post(app, '/api/features', { id: 'gift_wall', enabled: true })).error, /需要授权/);
     assert.ok((await post(app, '/api/robot/action', { action: 'toggle', enabled: true })).ok);
     assert.ok((await post(app, '/api/robot/action', { action: 'configure', config: { ai: { enabled: true }, welcome: { enabled: true } } })).ok);
     assert.ok((await post(app, '/api/features', { id: 'mower', enabled: true })).ok);
