@@ -18,6 +18,8 @@
 .gift-wall-gift{border:1px solid var(--line);background:var(--surface-soft);border-radius:10px;padding:4px 8px;cursor:pointer;font:inherit;font-size:12px;color:var(--text);display:flex;align-items:center;gap:4px;transition:transform .15s}
 .gift-wall-gift:hover{transform:translateY(-1px)}
 .gift-wall-gift i{font-style:normal;font-size:16px;font-family:"Segoe UI Emoji","Apple Color Emoji",sans-serif}
+.gift-wall-gift img{width:20px;height:20px;object-fit:contain}
+.gift-wall-empty{color:var(--muted);font-size:12px}
 .gift-wall-gift small{color:var(--muted);font-size:10px}
 .gift-wall-chips{display:flex;gap:6px}
 .gift-wall-chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 10px;cursor:pointer;font:inherit;font-size:12px;color:var(--text)}

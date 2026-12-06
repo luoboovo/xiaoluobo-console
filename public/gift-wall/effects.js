@@ -70,6 +70,8 @@
       this.pileClearing = false; this.lastPileAdd = 0;
       this.rules = structuredClone(DEFAULT_RULES);
       this.resize(); addEventListener('resize', () => this.resize());
+      // 画布自己大小变了也跟着变（比如控制台里预览框先藏着、后来才显示）
+      if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.resize()).observe(canvas);
       this.last = performance.now();
       requestAnimationFrame(t => this.frame(t));
     }

@@ -1,0 +1,3 @@
+/* 礼物特效画面：透明、铺满整个浏览器源 */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }

@@ -1,0 +1,5 @@
+/* 礼物记录画面：透明、不出滚动条 */
+html, body { margin: 0; background: transparent; overflow: hidden; }
+#records { padding: 4px 0 0 4px; }
+.off { position: fixed; left: 8px; top: 8px; right: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(40, 30, 80, .72); color: #fff; font: 13px "Microsoft YaHei", sans-serif; }
+.off[hidden] { display: none; }

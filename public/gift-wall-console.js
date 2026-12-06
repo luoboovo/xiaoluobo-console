@@ -2,12 +2,7 @@ import { $, api, toast, escapeHtml } from './console-shared.js';
 
 // 礼物墙页面：两个画面的地址、预览、试一下、礼物记录设置（头像、条数、自动存图、文件夹）、礼物特效设置、最近记录、价值档位。
 const view = $('#gift-wall-view'), recordForm = $('#gift-wall-record'), fxForm = $('#gift-wall-fx');
-let current = null, saveTimer = 0, dirty = false, count = 1;
-const DEMO_GIFTS = [
-  { icon: '🌸', gift: '小花花', yuan: 0.1 }, { icon: '💗', gift: '小心心', yuan: 1 }, { icon: '🍦', gift: '冰淇淋', yuan: 10 },
-  { icon: '🎁', gift: '水晶糖', blind: '心动盲盒', yuan: 15 }, { icon: '🎂', gift: '生日蛋糕', yuan: 52 }, { icon: '⚓', gift: '舰长', yuan: 138, guard: 3, guardBuy: true },
-  { icon: '🚀', gift: '小火箭', yuan: 300 }, { icon: '🏰', gift: '梦幻城堡', yuan: 1314 }
-];
+let current = null, saveTimer = 0, dirty = false, count = 1, demoGifts = [];
 const NAMES = ['萝卜头', '奶茶不加糖', '小企鹅', '星星糖', '晚风', '柚子汽水', '喵喵拳', '糯米团子'];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
@@ -23,20 +18,45 @@ const stage = view.querySelector('.gift-wall-stage');
 new ResizeObserver(() => stage.style.setProperty('--gw-scale', Math.max(0.45, Math.min(1.1, stage.clientWidth / 1000)).toFixed(3))).observe(stage);
 
 // —— 试一下 ——
-for (const g of DEMO_GIFTS) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'gift-wall-gift';
-  b.innerHTML = `<i>${g.icon}</i>${escapeHtml(g.blind ? g.blind : g.gift)}<small>${g.yuan}元</small>`;
-  b.addEventListener('click', () => test({ kind: 'gift', gift: { ...g, user: pick(NAMES), count, guard: g.guard || pick([0, 0, 0, 3, 2, 1]) } }));
-  $('#gift-wall-gifts').append(b);
+// 用当前平台礼物库里的真礼物（礼物库自己存的图）：每个价位挑一个最接近的，覆盖所有卡片档位；B站再加盲盒和开通舰长。
+const yuanOf = g => g.coinType === 'douyin' ? g.price / 10 : g.coinType === 'silver' ? 0 : g.price / 1000;
+const yuanText = y => (Math.round(y * 100) / 100) + '元';
+function chooseGifts(list) {
+  const boxes = list.filter(g => g.icon && /盲盒/.test(g.name) && yuanOf(g) > 0), box = boxes.find(g => g.name === '心动盲盒') || boxes[0];
+  const pool = list.filter(g => g.icon && yuanOf(g) > 0 && !/盲盒/.test(g.name)), used = new Set();
+  const near = target => { let best = null, gap = Infinity; for (const g of pool) { if (used.has(g.id)) continue; const d = Math.abs(Math.log(yuanOf(g) / target)); if (d < gap) { gap = d; best = g; } } if (best) used.add(best.id); return best; };
+  const douyin = pool.some(g => g.coinType === 'douyin');
+  const out = (douyin ? [0.1, 1, 9.9, 52, 99.9, 300, 1314, 3000] : [0.1, 1, 10, 52, 300, 1314]).map(near).filter(Boolean).map(g => ({ giftId: g.id, name: g.name, yuan: yuanOf(g) }));
+  if (!douyin) {
+    // 盲盒：按钮是盲盒本身，送出去的记录是「盲盒 爆出 某个礼物」
+    const inside = box && near(yuanOf(box)); if (inside) out.splice(3, 0, { giftId: inside.id, imageId: box.id, name: box.name, blind: box.name, yuan: yuanOf(inside) });
+    out.splice(out.length - 2, 0, { icon: '⚓', gift: '舰长', name: '舰长', yuan: 138, guard: 3, guardBuy: true });
+  }
+  return out;
 }
+function giftButton(g) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'gift-wall-gift'; b.title = g.blind ? `${g.blind}（开出 ${g.name}）` : g.name;
+  b.innerHTML = (g.giftId != null ? `<img src="/api/gifts/${g.imageId ?? g.giftId}/image" alt="" loading="lazy">` : `<i>${g.icon}</i>`) + `${escapeHtml(g.name)}<small>${yuanText(g.yuan)}</small>`;
+  b.addEventListener('click', () => test({ kind: 'gift', gift: { ...g, user: pick(NAMES), count, guard: g.guard || pick([0, 0, 0, 3, 2, 1]) } }));
+  return b;
+}
+async function loadDemoGifts() {
+  try { demoGifts = chooseGifts(await api('/api/gifts')); } catch (error) { demoGifts = []; toast(error.message, true); }
+  $('#gift-wall-gifts').replaceChildren(...(demoGifts.length ? demoGifts.map(giftButton) : [Object.assign(document.createElement('span'), { className: 'gift-wall-empty', textContent: '礼物库还是空的，先到「礼物库」点刷新' })]));
+}
+loadDemoGifts();
 for (const n of [1, 10, 66, 520]) {
   const c = document.createElement('button');
   c.type = 'button'; c.className = 'gift-wall-chip' + (n === 1 ? ' on' : ''); c.textContent = 'x' + n;
   c.addEventListener('click', () => { count = n; for (const x of $('#gift-wall-counts').children) x.classList.toggle('on', x === c); });
   $('#gift-wall-counts').append(c);
 }
-for (const button of view.querySelectorAll('[data-gw-try]')) button.addEventListener('click', () => { const g = pick(DEMO_GIFTS.filter(x => !x.guardBuy)); test({ kind: button.dataset.gwTry, gift: { icon: g.icon, gift: g.gift, yuan: g.yuan } }); });
+for (const button of view.querySelectorAll('[data-gw-try]')) button.addEventListener('click', () => {
+  const list = demoGifts.filter(x => x.giftId != null && !x.blind);
+  if (!list.length) return toast('礼物库还是空的，先到「礼物库」点刷新', true);
+  test({ kind: button.dataset.gwTry, gift: { giftId: pick(list).giftId } });
+});
 async function test(input) { try { await api('/api/gift-wall/test', input); } catch (error) { toast(error.message, true); } }
 
 // —— 设置 ——

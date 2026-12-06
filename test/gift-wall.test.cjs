@@ -117,3 +117,18 @@ test('礼物墙：默认上锁，激活码带了 gift_wall（或全部功能）�
   await m.activate(sign(['*']));
   assert.equal(m.allows('gift_wall'), true);
 });
+
+test('礼物墙：试试用礼物库里的礼物——名字、单价、礼物图都按礼物库；找不到就报错', async t => {
+  const { w } = await wall(t, { iconOf: g => `/api/gifts/${g.id}/image` });
+  const rec = w.demo({ giftId: 31036, count: 10, user: '萝卜头' });
+  assert.equal(rec.gift, '小花花'); assert.equal(rec.yuan, 1); assert.equal(rec.iconUrl, '/api/gifts/31036/image'); assert.equal(rec.icon, undefined); assert.equal(rec.demo, true);
+  const box = w.demo({ giftId: 31036, blind: '心动盲盒', user: '小企鹅' });
+  assert.equal(box.blind, '心动盲盒'); assert.equal(box.gift, '小花花');
+  assert.throws(() => w.demo({ giftId: 999 }), /礼物库里没有/);
+  assert.deepEqual(w.demoGift({ giftId: 31036 }), { gift: '小花花', yuan: 0.1, iconUrl: '/api/gifts/31036/image' });
+  // 开通舰长没有礼物图，用表情
+  const guard = w.demo({ gift: '舰长', icon: '⚓', yuan: 138, guard: 3, guardBuy: true });
+  assert.equal(guard.icon, '⚓'); assert.equal(guard.action, '开通了'); assert.equal(guard.yuan, 138);
+  // 真礼物也用礼物库的图
+  assert.equal(w.receive(gift()).iconUrl, '/api/gifts/31036/image');
+});

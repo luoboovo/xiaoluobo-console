@@ -134,7 +134,7 @@ async function startServer(options = {}) {
   const features=await new FeatureSwitches(services.dataDir,{defaultOn:options.featuresOn,allows}).init();
   // 礼物墙：礼物记录卡片（控制台画好图传回来存到电脑上）+ 礼物特效。默认上锁，激活码带了才能用。
   const giftValue=event=>GiftSnapshot.prototype.valueOf.call({platform:()=>services.platform,gifts:()=>services.gifts},event);
-  const giftWall=await new GiftWall(services.dataDir,{platform:()=>services.platform,gifts:()=>services.gifts,valueOf:giftValue,...(snapshotTools?.defaultFolder?{defaultFolder:path.join(path.dirname(snapshotTools.defaultFolder),'小萝卜礼物记录')}:{})}).init();
+  const giftWall=await new GiftWall(services.dataDir,{platform:()=>services.platform,gifts:()=>services.gifts,valueOf:giftValue,iconOf:gift=>`/api/gifts/${gift.id}/image?platform=${services.platform}`,...(snapshotTools?.defaultFolder?{defaultFolder:path.join(path.dirname(snapshotTools.defaultFolder),'小萝卜礼物记录')}:{})}).init();
   const giftWallState=()=>({...giftWall.snapshot(),enabled:features.isOn('gift_wall'),locked:!license.allows('gift_wall'),desktop:!!snapshotTools?.openPath});
   const giftWallReady=()=>{if(!license.allows('gift_wall'))throw Object.assign(new Error('「礼物墙」需要授权，请到 配置 → 授权 里激活'),{code:'LICENSE'});};
   // 授权变了：玩法开关重画；机器人把没授权还开着的功能关掉，并在实时消息里说一声。
@@ -588,7 +588,7 @@ async function startServer(options = {}) {
       if(!features.isOn('gift_wall'))throw new Error('请先打开礼物墙最上面的总开关');
       if(input?.kind==='gift')return {ok:true,record:giftWall.demo(input.gift||{})};
       if(!['rise','pile','fireworks'].includes(input?.kind))throw new Error('礼物墙试一下的类型无效');
-      const gift=input.gift||{};deliver('gift-wall-try',{kind:input.kind,gift:{icon:String(gift.icon||'🎁').slice(0,8),gift:String(gift.gift||'礼物').slice(0,40),yuan:Number(gift.yuan)||0,count:1}});return {ok:true};
+      deliver('gift-wall-try',{kind:input.kind,gift:{...giftWall.demoGift(input.gift||{}),count:1}});return {ok:true};
     },
     '/api/gift-wall/image': async input => ({...await giftWall.saveImage({id:String(input?.id||''),count:input?.count,png:input?.png})}),
     '/api/gift-wall/clear': async () => {giftWall.clear();return {ok:true,state:giftWallState()};},
