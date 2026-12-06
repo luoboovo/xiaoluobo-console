@@ -14,6 +14,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="issue" role="tab">签发授权</button>
       <button class="tab" data-tab="customers" role="tab">客户列表 <span id="customer-count" class="count"></span></button>
+      <button class="tab" data-tab="redeem" role="tab" id="redeem-tab">兑换码 <span id="batch-count" class="count"></span></button>
       <button class="tab" data-tab="policy" role="tab">收费功能</button>
       <button class="tab" data-tab="setup" role="tab">钥匙 <span id="setup-dot" class="dot" hidden></span></button>
     </nav>
@@ -59,6 +60,54 @@
         <table class="table"><thead><tr><th>客户</th><th>机器码</th><th>功能</th><th>期限</th><th>状态</th><th></th></tr></thead><tbody id="records"></tbody></table>
         <p id="records-empty" class="muted center">还没有签过授权</p>
         <p class="muted">停用或恢复后，要到「收费功能」点「发布到腾讯云」才会生效（客户的控制台每 6 小时拉一次，也可以让客户点「刷新收费清单」）。换电脑用的话，在这里导出，到另一台电脑上导入。</p>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="redeem" hidden>
+      <div class="card">
+        <div class="card-title"><h2>兑换服务地址</h2><span id="redeem-pill" class="pill">未设置</span></div>
+        <p class="muted">兑换码云函数的公网地址（部署方法见「兑换码云函数/部署说明.txt」）。保存后控制台就知道去哪兑换，换地址不用发新版。</p>
+        <div class="list-head"><input id="redeem-url" placeholder="https://…" spellcheck="false"><button class="button" id="redeem-url-save" type="button">保存到腾讯云</button></div>
+      </div>
+      <form id="batch-form" class="card" autocomplete="off">
+        <div class="card-title"><h2>生成一批兑换码</h2></div>
+        <div class="field">
+          <div class="field-head"><b>开通的功能</b><label class="inline"><input type="checkbox" id="batch-all"> 全部功能（以后新加的也算）</label><button class="link" id="batch-paid-only" type="button">只勾收费的</button></div>
+          <div id="batch-features" class="features"></div>
+        </div>
+        <div class="field">
+          <div class="field-head"><b>期限</b></div>
+          <div class="term">
+            <label class="inline"><input type="radio" name="bterm" value="forever"> 永久</label>
+            <label class="inline"><input type="radio" name="bterm" value="days" checked> 兑换后</label>
+            <input type="number" name="days" id="batch-days" min="1" max="3650" value="30" class="days-input"> 天
+            <button class="chip" type="button" data-days="30">1 个月</button><button class="chip" type="button" data-days="90">3 个月</button><button class="chip" type="button" data-days="365">1 年</button>
+            <label class="inline"><input type="radio" name="bterm" value="date"> 固定到</label>
+            <input type="date" name="bexpires" id="batch-expires">
+          </div>
+          <p class="muted">「兑换后 N 天」从客户兑换那天开始算，适合卖月卡；卖出去晚了也不吃亏。</p>
+        </div>
+        <div class="row">
+          <label>数量（一次最多 1000 个）<input name="count" type="number" min="1" max="1000" value="10" required></label>
+          <label>控制台上显示的名字（可不填）<input name="customer" maxlength="40" placeholder="比如：闲鱼月卡"></label>
+        </div>
+        <label>备注（只存在你这里）<input name="note" maxlength="200" placeholder="比如：闲鱼 29.9 元月卡第一批"></label>
+        <div class="actions"><span class="muted">生成后马上上传到腾讯云，兑换码只存在这台电脑上，记得导出备份。</span><button class="button" type="submit" id="batch-button">生成并上传</button></div>
+      </form>
+      <div id="batch-made" class="card ok" hidden>
+        <div class="card-title"><h2>兑换码已生成</h2><span id="batch-summary" class="muted"></span></div>
+        <textarea id="batch-codes" readonly rows="6"></textarea>
+        <div class="actions"><span class="muted">放到淘宝 / 闲鱼 / 发卡平台的「自动发货」里，一个订单发一个码。</span><button class="button ghost" id="batch-made-export" type="button">导出 txt</button><button class="button" id="batch-made-copy" type="button">复制全部</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><h2>查兑换码 / 换电脑解绑</h2></div>
+        <div class="list-head"><input id="check-code" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" spellcheck="false"><button class="button ghost" id="check-button" type="button">查一下</button></div>
+        <div id="check-result" class="muted" hidden></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><h2>已生成的批次</h2></div>
+        <table class="table"><thead><tr><th>批次</th><th>功能</th><th>期限</th><th>数量</th><th>状态</th><th></th></tr></thead><tbody id="batches"></tbody></table>
+        <p id="batches-empty" class="muted center">还没有生成过兑换码</p>
       </div>
     </section>
 

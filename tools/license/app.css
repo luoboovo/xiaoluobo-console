@@ -98,3 +98,7 @@ code{font-family:ui-monospace,Consolas,monospace}
   .toast{bottom:18px;max-width:92%}
 }
 #features-source{margin-top:8px}
+.days-input{width:80px}
+#batch-codes{font-size:13px;letter-spacing:.04em}
+#check-result{background:#f6f9fc;border-radius:12px;padding:10px 12px;color:#24323f;font-size:13px;display:flex;flex-direction:column;gap:4px}
+#check-result .actions{justify-content:flex-start}

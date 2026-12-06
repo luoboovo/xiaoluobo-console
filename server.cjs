@@ -32,7 +32,7 @@ const { EntrancePlayer } = require('./lib/entrance-player.cjs');
 const { DrawGuessHub } = require('./lib/draw-guess-hub.cjs');
 const { NowPlaying } = require('./lib/now-playing.cjs');
 const { LicenseManager, readMachineId, formatMachine, readDefaultPolicy } = require('./lib/license.cjs');
-const { LICENSE_PUBLIC_KEY } = require('./lib/license-key.cjs');
+const { LICENSE_PUBLIC_KEY, LICENSE_CLOUD_PUBLIC_KEY } = require('./lib/license-key.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
 const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink','draw-qr']), roulette:new Set(['roulette']), dice:new Set(['dice']), song:new Set(['song-request','song-audio']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']), giftwall:new Set(['gift-wall','gift-wall-gift','gift-wall-try','gift-wall-clear']) };
@@ -93,7 +93,7 @@ async function startServer(options = {}) {
     save:async data=>{const previous=services.secretData.license;services.secretData.license=data;try{await services.secretStore.save(services.secretData);}catch(error){services.secretData.license=previous;throw error;}}
   };
   const machine=options.machine||await (machineOnce||=readMachineId()).catch(error=>{diagnostics?.log('warn','license.machine_failed',{error});return formatMachine(require('node:os').hostname());});
-  const license=await new LicenseManager({publicKey:options.licensePublicKey||LICENSE_PUBLIC_KEY,machine,store:licenseStore,defaultPolicy:options.licensePolicy??readDefaultPolicy(services.seedDir),fetchImpl:options.licenseFetch||globalThis.fetch,now:options.licenseNow,log:(level,event,data)=>diagnostics?.log(level,event,data)}).init();
+  const license=await new LicenseManager({publicKey:options.licensePublicKey||LICENSE_PUBLIC_KEY,licenseKeys:options.licenseCloudKeys||[LICENSE_CLOUD_PUBLIC_KEY],machine,store:licenseStore,defaultPolicy:options.licensePolicy??readDefaultPolicy(services.seedDir),fetchImpl:options.licenseFetch||globalThis.fetch,now:options.licenseNow,log:(level,event,data)=>diagnostics?.log(level,event,data)}).init();
   const allows=id=>license.allows(id);
   const robot=await new LiveRobot(services.dataDir,{services,diagnostics,keyStore,allows,fetchImpl:options.robotFetch||globalThis.fetch}).init();
   // 机器人的其他直播间（主直播间就是上面这个 robot），各自一套设置，共用登录账号和 AI Key。
@@ -523,6 +523,7 @@ async function startServer(options = {}) {
     '/api/idle-kick/action': async input => {if(input?.action!=='configure')throw new Error('未知操作');return {ok:true,state:await idleKick.configure(input)};},
     '/api/features': async input => ({ok:true,features:await features.set(input?.id,input?.enabled)}),
     '/api/license/activate': async input => ({ok:true,license:await license.activate(input?.code)}),
+    '/api/license/redeem': async input => ({ok:true,license:await license.redeem(input?.code)}),
     '/api/license/remove': async () => ({ok:true,license:await license.remove()}),
     '/api/license/refresh': async () => ({ok:true,license:await license.refreshPolicy()}),
     '/api/update/action': async input => {

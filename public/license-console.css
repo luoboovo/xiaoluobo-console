@@ -17,3 +17,7 @@
 .feature-bar.locked .feature-switch{opacity:.4}
 .robot-feature.locked{opacity:.6;cursor:pointer}
 .robot-feature.locked b::after{content:' 🔒'}
+.license-redeem{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:rgba(255,143,179,.12);border:1px dashed rgba(224,87,127,.45)}
+.license-redeem span{font-weight:700}
+#license-redeem-code{flex:1;min-width:220px;font:15px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px;border-radius:10px;border:1px solid rgba(120,140,160,.35);background:transparent;color:inherit}
+.license-or{margin:2px 0 -4px;color:var(--muted,#7a8794);font-size:13px}

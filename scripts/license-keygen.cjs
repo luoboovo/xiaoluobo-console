@@ -18,5 +18,5 @@ if (fs.existsSync(keyFile) && !process.argv.includes('--force')) {
   console.log(`已生成授权私钥：${keyFile}`);
 }
 const publicKey = crypto.createPublicKey(fs.readFileSync(keyFile)).export({ type: 'spki', format: 'der' }).toString('base64');
-fs.writeFileSync(target, `// 授权签名公钥（由 scripts/license-keygen.cjs 生成）。控制台只认用对应私钥签的激活码和收费清单。\nmodule.exports = { LICENSE_PUBLIC_KEY: '${publicKey}' };\n`);
+require('./license-key-file.cjs').writeKeyFile({ main: publicKey });
 console.log(`公钥已写入 ${path.relative(process.cwd(), target)}`);

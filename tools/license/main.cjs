@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const lib = name => { try { return require(`./lib/${name}`); } catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; return require(`../../lib/${name}`); } };
 const L = lib('license.cjs');
+const R = lib('redeem.cjs');
 const { LICENSE_PUBLIC_KEY } = lib('license-key.cjs');
 const { putObject, checkCredentials } = lib('cos.cjs');
 const { UPDATE_BASE_URL } = lib('updater.cjs');
@@ -82,7 +83,7 @@ ipcMain.handle('state', () => {
     catch { key = { saved: false, error: '保存的私钥读不出来了，请重新导入' }; }
   }
   const cos = credentials();
-  return { key, cos: cos ? { saved: true, id: `${cos.secretId.slice(0, 6)}…${cos.secretId.slice(-4)}` } : { saved: false }, features: features(), features_info: featuresInfo(), records: records(), draft: draft(), encryption: safeStorage.isEncryptionAvailable(), version: app.getVersion(), today: L.today(), expected: fingerprint(LICENSE_PUBLIC_KEY) };
+  return { key, cos: cos ? { saved: true, id: `${cos.secretId.slice(0, 6)}…${cos.secretId.slice(-4)}` } : { saved: false }, features: features(), features_info: featuresInfo(), records: records(), draft: draft(), batches: batches(), redeem_revoked: redeemRevoked(), redeem_url: readJson('redeem-config.json', null)?.url || '', encryption: safeStorage.isEncryptionAvailable(), version: app.getVersion(), today: L.today(), expected: fingerprint(LICENSE_PUBLIC_KEY) };
 });
 
 ipcMain.handle('import-key', async () => {
@@ -131,7 +132,7 @@ ipcMain.handle('publish', async (_event, paid) => {
   const cos = credentials();
   if (!cos) throw new Error('请先保存腾讯云上传密钥');
   const online = await onlinePolicy();
-  const revoked = [...new Set([...(online?.revoked || []), ...records().filter(r => r.revoked).map(r => r.id)])];
+  const revoked = [...new Set([...(online?.revoked || []), ...records().filter(r => r.revoked).map(r => r.id), ...redeemRevoked()])];
   const restored = new Set(records().filter(r => !r.revoked && r.unrevoked).map(r => r.id));
   const policy = { app: 'xiaoluobo-license-policy', paid, revoked: revoked.filter(id => !restored.has(id)), updated: Math.max(Date.now(), (online?.updated || 0) + 1) };
   const document = L.signPolicy(policy, privateKey(), known());
@@ -142,10 +143,79 @@ ipcMain.handle('publish', async (_event, paid) => {
   return check;
 });
 
+// —— 兑换码 ——
+// 本机存每批的兑换码明文（redeem-batches.json，只在这台电脑上，换电脑用「导出客户列表」一起带走）；
+// 腾讯云上只放指纹（redeem/batches/<批次号>.json），云函数靠它认码。
+const batches = () => readJson('redeem-batches.json', { version: 1, list: [] }).list;
+const saveBatches = list => writeJson('redeem-batches.json', { version: 1, list });
+const needCos = () => { const cos = credentials(); if (!cos) throw new Error('请先在「钥匙」里保存腾讯云上传密钥'); return cos; };
+async function uploadBatch(cos, record) {
+  const doc = R.cleanBatch(record);
+  await putObject(cos, R.batchKey(doc.id), { body: JSON.stringify(doc), contentType: 'application/json' });
+  const response = await fetch(`${UPDATE_BASE_URL}/${R.batchKey(doc.id)}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const online = response?.ok ? await response.json().catch(() => null) : null;
+  if (!online || JSON.stringify(R.cleanBatch(online)) !== JSON.stringify(doc)) throw new Error('上传了，但回读核对没对上，请稍后再点一次');
+}
+const redeemUrl = () => { const url = readJson('redeem-config.json', null)?.url; if (!url) throw new Error('请先填「兑换服务地址」'); return url; };
+ipcMain.handle('make-batch', async (_event, input) => {
+  const cos = needCos();
+  const features = R.cleanFeatures(input?.features);
+  if (features[0] !== '*' && features.some(f => !known().has(f))) throw new Error('有不认识的功能');
+  const { batch, codes } = R.makeBatch({ features, days: input?.days ?? null, expires: input?.expires ?? null, count: input?.count, customer: input?.customer || '' });
+  const record = { ...batch, note: String(input?.note || '').slice(0, 200), codes };
+  await uploadBatch(cos, record);
+  saveBatches([record, ...batches()]);
+  return record;
+});
+ipcMain.handle('batch-disable', async (_event, { id, disabled }) => {
+  const list = batches(), record = list.find(b => b.id === id);
+  if (!record) throw new Error('没有这批兑换码');
+  const next = { ...record, disabled: !!disabled };
+  await uploadBatch(needCos(), next);
+  Object.assign(record, next); saveBatches(list);
+  return record;
+});
+// 解绑：在批次文件里记下「这个码在这个时间之前的兑换不算了」，客户就能在新电脑上再兑换一次。
+// revoke：顺便把旧电脑那张激活码记进停用名单（下次「发布到腾讯云」时一起发）。
+const redeemRevoked = () => readJson('redeem-revoked.json', []);
+ipcMain.handle('batch-reset', async (_event, { code: input, revoke }) => {
+  const code = R.normalizeCode(input), hash = R.hashCode(code), list = batches(), record = list.find(b => b.id === code.slice(0, 5));
+  if (!record || !record.hashes.includes(hash)) throw new Error('这个兑换码不是这台电脑上生成的，没法解绑（先导入客户列表）');
+  const next = { ...record, resets: { ...record.resets, [hash.slice(0, 32)]: Date.now() } };
+  await uploadBatch(needCos(), next);
+  Object.assign(record, next); saveBatches(list);
+  if (revoke && /^rd-[A-Za-z0-9_-]{6,36}$/.test(String(revoke))) writeJson('redeem-revoked.json', [...new Set([...redeemRevoked(), String(revoke)])]);
+  return { revoked: !!revoke };
+});
+ipcMain.handle('batch-export', async (_event, id) => {
+  const record = batches().find(b => b.id === id);
+  if (!record) throw new Error('没有这批兑换码');
+  const result = await dialog.showSaveDialog(win, { title: '导出兑换码', defaultPath: `兑换码-${record.id}-${record.codes.length}个.txt`, filters: [{ name: '文本', extensions: ['txt'] }] });
+  if (result.canceled) return null;
+  fs.writeFileSync(result.filePath, record.codes.join('\r\n') + '\r\n');
+  return result.filePath;
+});
+ipcMain.handle('save-redeem-url', async (_event, input) => {
+  const config = R.cleanConfig({ app: 'xiaoluobo-redeem', url: input, updated: Date.now() });
+  const response = await fetch(config.url + '/', { signal: AbortSignal.timeout(15000) }).catch(error => { throw new Error(`打不开这个地址：${error.message}`); });
+  const body = await response.json().catch(() => null);
+  if (body?.service !== 'xiaoluobo-redeem') throw new Error('这个地址不是兑换码云函数（打开后应该看到 xiaoluobo-redeem）');
+  await putObject(needCos(), R.CONFIG_KEY, { body: JSON.stringify(config), contentType: 'application/json' });
+  writeJson('redeem-config.json', config);
+  return config;
+});
+ipcMain.handle('check-code', async (_event, input) => {
+  const code = R.normalizeCode(input);
+  const response = await fetch(`${redeemUrl()}/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }), signal: AbortSignal.timeout(20000) });
+  const body = await response.json().catch(() => null);
+  if (!body?.ok) throw new Error(body?.error || `兑换服务返回 ${response.status}`);
+  return body.info;
+});
+
 ipcMain.handle('export', async () => {
   const result = await dialog.showSaveDialog(win, { title: '导出客户列表', defaultPath: `小萝卜授权客户-${L.today()}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (result.canceled) return null;
-  fs.writeFileSync(result.filePath, JSON.stringify({ version: 1, list: records(), draft: draft() }, null, 2));
+  fs.writeFileSync(result.filePath, JSON.stringify({ version: 1, list: records(), draft: draft(), batches: batches(), redeem: readJson('redeem-config.json', null) }, null, 2));
   return result.filePath;
 });
 // 导入：按授权编号合并，已有的保留本机这份（停用状态取两边任一停用）。
@@ -165,7 +235,17 @@ ipcMain.handle('import', async () => {
   list.sort((a, b) => (b.created || 0) - (a.created || 0));
   saveRecords(list);
   if (!draft() && data.draft) writeJson('policy-draft.json', data.draft);
-  return { added, total: list.length };
+  // 兑换码批次：按批次号合并，已有的保留本机这份。
+  const mineBatches = batches(), batchIds = new Set(mineBatches.map(b => b.id));
+  let addedBatches = 0;
+  for (const item of Array.isArray(data.batches) ? data.batches : []) {
+    try { R.cleanBatch(item); } catch { continue; }
+    if (batchIds.has(item.id) || !Array.isArray(item.codes)) continue;
+    mineBatches.push(item); batchIds.add(item.id); addedBatches++;
+  }
+  if (addedBatches) saveBatches(mineBatches.sort((a, b) => (b.created || 0) - (a.created || 0)));
+  if (data.redeem?.url && !readJson('redeem-config.json', null)) writeJson('redeem-config.json', data.redeem);
+  return { added, total: list.length, batches: addedBatches };
 });
 
 app.whenReady().then(() => {

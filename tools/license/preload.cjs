@@ -17,4 +17,10 @@ contextBridge.exposeInMainWorld('licenseTool', {
   publish: call('publish'),
   exportList: call('export'),
   importList: call('import'),
+  makeBatch: call('make-batch'),
+  batchDisable: call('batch-disable'),
+  batchReset: call('batch-reset'),
+  batchExport: call('batch-export'),
+  saveRedeemUrl: call('save-redeem-url'),
+  checkCode: call('check-code'),
 });

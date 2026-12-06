@@ -93,7 +93,7 @@
     }
   }));
   $('#export').addEventListener('click', guard(async () => { const file = await api.exportList(); if (file) toast('已导出：' + file); }));
-  $('#import').addEventListener('click', guard(async () => { const result = await api.importList(); if (result) { await reload(); toast(`导入了 ${result.added} 条，现在一共 ${result.total} 条`); } }));
+  $('#import').addEventListener('click', guard(async () => { const result = await api.importList(); if (result) { await reload(); toast(`导入了 ${result.added} 条，现在一共 ${result.total} 条${result.batches ? `；兑换码 ${result.batches} 批` : ''}`); } }));
 
   // —— 收费功能 ——
   function renderPolicy() {
@@ -101,7 +101,7 @@
     $('#online-policy').textContent = online === undefined ? '读取失败' : online ? `线上：${new Date(online.updated).toLocaleString('zh-CN', { hour12: false })}` : '线上还没有发布过';
     $('#online-policy').className = 'pill' + (online ? ' ok' : '');
     const live = online ? online.paid : [], add = paidDraft.filter(id => !live.includes(id)), remove = live.filter(id => !paidDraft.includes(id));
-    const revokedLocal = state.records.filter(r => r.revoked).map(r => r.id), pendingRevoke = revokedLocal.filter(id => !(online?.revoked || []).includes(id));
+    const revokedLocal = [...state.records.filter(r => r.revoked).map(r => r.id), ...(state.redeem_revoked || [])], pendingRevoke = revokedLocal.filter(id => !(online?.revoked || []).includes(id));
     const pendingRestore = state.records.filter(r => !r.revoked && r.unrevoked && (online?.revoked || []).includes(r.id)).length;
     const parts = [];
     if (add.length) parts.push(`要开始收费：${add.map(nameOf).join('、')}`);
@@ -141,6 +141,78 @@
     finally { $('#publish').textContent = '发布到腾讯云'; renderPolicy(); }
   }));
 
+  // —— 兑换码（只有电脑版有，手机版的授权助手没有这一页）——
+  const redeemOn = !!api.makeBatch;
+  if (!redeemOn) $('#redeem-tab').hidden = true;
+  const termText = b => b.days ? `兑换后 ${b.days} 天` : b.expires ? `到 ${b.expires}` : '永久';
+  function renderBatchFeatures(checked = []) { featureBoxes($('#batch-features'), 'bfeature', checked, id => paidNow().includes(id) ? '<em>收费</em>' : ''); syncBatchAll(); }
+  function syncBatchAll() { const all = $('#batch-all').checked; for (const input of $$('#batch-features input')) input.disabled = all; $('#batch-features').classList.toggle('disabled', all); }
+  $('#batch-all').addEventListener('change', syncBatchAll);
+  $('#batch-paid-only').addEventListener('click', () => { $('#batch-all').checked = false; for (const input of $$('#batch-features input')) input.checked = paidNow().includes(input.value); syncBatchAll(); });
+  for (const chip of $$('[data-days]')) chip.addEventListener('click', () => { $('#batch-form').elements.bterm.value = 'days'; $('#batch-days').value = chip.dataset.days; syncBatchTerm(); });
+  function syncBatchTerm() { const term = $('#batch-form').elements.bterm.value; $('#batch-days').disabled = term !== 'days'; $('#batch-expires').disabled = term !== 'date'; }
+  for (const radio of $$('[name=bterm]')) radio.addEventListener('change', syncBatchTerm);
+  function renderRedeem() {
+    if (!redeemOn) return;
+    const list = state.batches || [];
+    $('#batch-count').textContent = list.length || '';
+    if (document.activeElement !== $('#redeem-url')) $('#redeem-url').value = state.redeem_url || '';
+    $('#redeem-pill').textContent = state.redeem_url ? '已设置' : '未设置'; $('#redeem-pill').className = 'pill' + (state.redeem_url ? ' ok' : '');
+    $('#batch-button').disabled = !state.cos.saved; $('#batch-button').title = state.cos.saved ? '' : '先在「钥匙」里保存腾讯云上传密钥';
+    $('#batches-empty').hidden = list.length > 0;
+    $('#batches').innerHTML = list.map(b => `<tr data-id="${esc(b.id)}">
+      <td><code>${esc(b.id)}</code>${b.customer ? `<small>显示为「${esc(b.customer)}」</small>` : ''}${b.note ? `<small>${esc(b.note)}</small>` : ''}<small>${new Date(b.created).toLocaleDateString('zh-CN')}</small></td>
+      <td class="wrap">${esc(featureText(b.features))}</td><td>${esc(termText(b))}</td><td>${b.codes.length}</td>
+      <td><span class="pill ${b.disabled ? 'bad' : 'ok'}">${b.disabled ? '已停用' : '可兑换'}</span></td>
+      <td class="ops"><button class="link" data-bop="copy">复制全部</button><button class="link" data-bop="export">导出</button><button class="link" data-bop="disable">${b.disabled ? '恢复' : '停用'}</button></td></tr>`).join('');
+  }
+  $('#redeem-url-save').addEventListener('click', guard(async () => { const config = await api.saveRedeemUrl($('#redeem-url').value); await reload(); toast(`已保存：${config.url}`); }));
+  $('#batch-form').addEventListener('submit', guard(async event => {
+    event.preventDefault();
+    const form = event.target.elements, features = $('#batch-all').checked ? ['*'] : $$('#batch-features input:checked').map(i => i.value);
+    if (!features.length) throw new Error('至少勾一个功能');
+    const term = form.bterm.value;
+    if (term === 'date' && !form.bexpires.value) throw new Error('请选到期日');
+    const input = { features, count: Number(form.count.value), customer: form.customer.value, note: form.note.value, days: term === 'days' ? Number(form.days.value) : null, expires: term === 'date' ? form.bexpires.value : null };
+    if (!confirm(`生成 ${input.count} 个兑换码：${featureText(features)}，${termText(input)}。\n生成后马上传到腾讯云，谁拿到码都能兑换。确定？`)) return;
+    $('#batch-button').disabled = true; $('#batch-button').textContent = '生成中…';
+    try {
+      const record = await api.makeBatch(input);
+      $('#batch-made').hidden = false; $('#batch-made').dataset.id = record.id; $('#batch-codes').value = record.codes.join('\n');
+      $('#batch-summary').textContent = `批次 ${record.id} · ${record.codes.length} 个 · ${featureText(record.features)} · ${termText(record)}`;
+      await reload(); toast('已生成并上传'); $('#batch-made').scrollIntoView({ behavior: 'smooth' });
+    } finally { $('#batch-button').textContent = '生成并上传'; renderRedeem(); }
+  }));
+  $('#batch-made-copy').addEventListener('click', guard(async () => { await api.copy($('#batch-codes').value); toast('已复制全部兑换码'); }));
+  $('#batch-made-export').addEventListener('click', guard(async () => { const file = await api.batchExport($('#batch-made').dataset.id); if (file) toast('已导出：' + file); }));
+  $('#batches').addEventListener('click', guard(async event => {
+    const op = event.target.dataset.bop; if (!op) return;
+    const batch = state.batches.find(b => b.id === event.target.closest('tr').dataset.id);
+    if (op === 'copy') { await api.copy(batch.codes.join('\n')); toast(`已复制 ${batch.codes.length} 个兑换码`); }
+    if (op === 'export') { const file = await api.batchExport(batch.id); if (file) toast('已导出：' + file); }
+    if (op === 'disable') {
+      if (!batch.disabled && !confirm(`停用批次 ${batch.id}？停用后这批里还没兑换的码都兑换不了（已经激活的客户不受影响，要停他们的授权得在收费清单里停用）。`)) return;
+      await api.batchDisable({ id: batch.id, disabled: !batch.disabled }); await reload(); toast(batch.disabled ? '已恢复' : '已停用');
+    }
+  }));
+  async function check() {
+    const info = await api.checkCode($('#check-code').value), box = $('#check-result');
+    state.lastCheck = info;
+    const used = info.used ? `已兑换：机器码 <code>${esc(info.used.machine)}</code>，${esc(info.used.issued)} 兑换${info.used.expires ? `，到 ${esc(info.used.expires)}` : '，永久'}` : '还没兑换';
+    box.innerHTML = `<div><b>${esc(info.code)}</b> · 批次 ${esc(info.batch)}${info.disabled ? ' · <b>批次已停用</b>' : ''}</div><div>${esc(featureText(info.features))} · ${esc(termText(info))}</div><div>${used}</div>${info.used ? '<div class="actions"><button class="button ghost" id="reset-button" type="button">解绑（客户换电脑）</button></div>' : ''}`;
+    box.hidden = false;
+  }
+  $('#check-button').addEventListener('click', guard(check));
+  $('#check-code').addEventListener('keydown', event => { if (event.key === 'Enter') $('#check-button').click(); });
+  $('#check-result').addEventListener('click', guard(async event => {
+    if (event.target.id !== 'reset-button') return;
+    if (!confirm('解绑后，客户可以用这个兑换码在新电脑上再兑换一次。确定解绑？')) return;
+    const old = state.lastCheck?.used?.license;
+    const revoke = old && confirm('旧电脑上的激活码要不要一起停用？\n选「确定」：记进停用名单，下次在「收费功能」点「发布到腾讯云」后旧电脑锁上。\n选「取消」：旧电脑继续能用。') ? old : null;
+    await api.batchReset({ code: $('#check-code').value, revoke });
+    await reload(); await check(); toast(revoke ? '已解绑，旧激活码等你发布收费清单后停用' : '已解绑');
+  }));
+
   // —— 钥匙 ——
   function renderSetup() {
     const k = state.key;
@@ -161,12 +233,14 @@
   async function reload() {
     state = await api.state();
     if (state.draft) paidDraft = state.draft.paid;
-    renderSetup(); renderRecords(); renderPolicy(); renderFeaturesSource();
+    renderSetup(); renderRecords(); renderPolicy(); renderFeaturesSource(); renderRedeem();
   }
   guard(async () => {
     await reload();
     renderIssueFeatures([]); $('#expires').value = addMonths(1); syncTerm();
+    if (redeemOn) { renderBatchFeatures([]); $('#batch-expires').value = addMonths(1); syncBatchTerm(); }
     if (!state.key.saved) show('setup');
     await loadOnline(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*'));
+    if (redeemOn) renderBatchFeatures($$('#batch-features input:checked').map(i => i.value));
   })();
 })();
