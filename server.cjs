@@ -30,6 +30,8 @@ const { PublicView } = require('./lib/public-view.cjs');
 const { EntrancePlayer } = require('./lib/entrance-player.cjs');
 const { DrawGuessHub } = require('./lib/draw-guess-hub.cjs');
 const { NowPlaying } = require('./lib/now-playing.cjs');
+const { LicenseManager, readMachineId, formatMachine, readDefaultPolicy } = require('./lib/license.cjs');
+const { LICENSE_PUBLIC_KEY } = require('./lib/license-key.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
 const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink','draw-qr']), roulette:new Set(['roulette']), dice:new Set(['dice']), song:new Set(['song-request','song-audio']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']) };
@@ -42,6 +44,8 @@ const CLIENT_EVENTS = ['runtime_error','promise_error','page_stall','resource_er
 const DRAW_PLAYER_FILES = ['/draw/','/draw-guess/player.js','/draw-guess/player.css','/draw-guess/ink.js'];
 const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/draw-guess/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/','/entrance/','/song/'];
 
+// 机器码每次启动只读一次系统（测试里会反复启动）。
+let machineOnce;
 async function startServer(options = {}) {
   const diagnostics=options.diagnostics;
   const services = await new ConsoleServices({ dataDir: path.join(__dirname, '.local-data'), seedDir: path.join(__dirname, 'data'), ...options }).init();
@@ -81,9 +85,17 @@ async function startServer(options = {}) {
       catch(error){services.secretData=previous;throw error;}
     }
   };
-  const robot=await new LiveRobot(services.dataDir,{services,diagnostics,keyStore,fetchImpl:options.robotFetch||globalThis.fetch}).init();
+  // 按机器码授权：激活码和「见过的最晚时间」跟登录凭证一起加密保存；收费清单定时从腾讯云拉（options.licenseOnline）。
+  const licenseStore={
+    load:async()=>services.secretData.license||null,
+    save:async data=>{const previous=services.secretData.license;services.secretData.license=data;try{await services.secretStore.save(services.secretData);}catch(error){services.secretData.license=previous;throw error;}}
+  };
+  const machine=options.machine||await (machineOnce||=readMachineId()).catch(error=>{diagnostics?.log('warn','license.machine_failed',{error});return formatMachine(require('node:os').hostname());});
+  const license=await new LicenseManager({publicKey:options.licensePublicKey||LICENSE_PUBLIC_KEY,machine,store:licenseStore,defaultPolicy:options.licensePolicy??readDefaultPolicy(services.seedDir),fetchImpl:options.licenseFetch||globalThis.fetch,now:options.licenseNow,log:(level,event,data)=>diagnostics?.log(level,event,data)}).init();
+  const allows=id=>license.allows(id);
+  const robot=await new LiveRobot(services.dataDir,{services,diagnostics,keyStore,allows,fetchImpl:options.robotFetch||globalThis.fetch}).init();
   // 机器人的其他直播间（主直播间就是上面这个 robot），各自一套设置，共用登录账号和 AI Key。
-  const robotRooms=await new RobotRooms({services,dataDir:services.dataDir,main:robot,robotOptions:{diagnostics,keyStore,fetchImpl:options.robotFetch||globalThis.fetch},...(options.robotLink?{createLink:options.robotLink}:{})}).init();
+  const robotRooms=await new RobotRooms({services,dataDir:services.dataDir,main:robot,robotOptions:{diagnostics,keyStore,allows,fetchImpl:options.robotFetch||globalThis.fetch},...(options.robotLink?{createLink:options.robotLink}:{})}).init();
   // 各玩法的总开关（默认全关）：关着的玩法不接直播间的礼物和弹幕。
   const publicView=await new PublicView(services.dataDir).init();
   // 送礼截图：每个直播间（主直播间 + 机器人里加的直播间）各一套设置、记录和后台直播画面。
@@ -117,7 +129,15 @@ async function startServer(options = {}) {
   await syncSnapshotRooms();robotRooms.on('rooms',syncSnapshotRooms);
   const snapshotFor=room=>{const record=snapshotRooms.get(room||'main');if(!record)throw new Error('没有这个直播间，可能已经删掉了');return record.snap;};
   const snapshotState=room=>({...snapshotFor(room).snapshot(),room:room||'main'});
-  const features=await new FeatureSwitches(services.dataDir,{defaultOn:options.featuresOn}).init();
+  const features=await new FeatureSwitches(services.dataDir,{defaultOn:options.featuresOn,allows}).init();
+  // 授权变了：玩法开关重画；机器人把没授权还开着的功能关掉，并在实时消息里说一声。
+  license.on('change',async state=>{
+    broadcast('license',state);features.relicense();
+    try{
+      const off=[...await robot.enforceLicense(),...await robotRooms.enforceLicense()];
+      if(off.length)services.addEvent('system','',`授权${state.license.status==='expired'?'到期':'变了'}，已关掉：${off.join('、')}`);
+    }catch(error){diagnostics?.log('warn','license.enforce_failed',{error});}
+  });
   // 主直播间连上就记住，下次打开自动连回去；只有手动点「断开」才不再自动连。
   const liveMemory=await new LiveMemory(services,{diagnostics,...options.liveMemory}).init();
   const lotteryFor=mode=>{const key=mode??'wheel';if(!LOTTERY_MODES.includes(key))throw new Error('抽奖玩法无效');return lottery[key];};
@@ -414,7 +434,7 @@ async function startServer(options = {}) {
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
     sendNoodle(client,noodleFrames(noodle.snapshot()));
-    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'idle-kick',idleKick.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'song-request',song.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
+    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'license',license.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'idle-kick',idleKick.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'song-request',song.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
     if(!client.consoleOnly)send(client,'noodle-motion',noodle.motionSnapshot());
   };
   const download=(res,filename,data)=>{res.setHeader('Content-Disposition',`attachment; filename=${filename}`);return data;};
@@ -490,6 +510,9 @@ async function startServer(options = {}) {
     '/api/robot/blindbox/import': async input => {const robot=robotRooms.robotFor(input.room||'main');if(typeof input.csv!=='string')throw new Error('请选择 CSV 文件');const result=await robot.importBlindCsv(input.csv);return {ok:true,...result,state:{...robot.snapshot(),room:input.room||'main'}};},
     '/api/idle-kick/action': async input => {if(input?.action!=='configure')throw new Error('未知操作');return {ok:true,state:await idleKick.configure(input)};},
     '/api/features': async input => ({ok:true,features:await features.set(input?.id,input?.enabled)}),
+    '/api/license/activate': async input => ({ok:true,license:await license.activate(input?.code)}),
+    '/api/license/remove': async () => ({ok:true,license:await license.remove()}),
+    '/api/license/refresh': async () => ({ok:true,license:await license.refreshPolicy()}),
     '/api/update/action': async input => {
       if(!updater)throw new Error('当前运行方式不支持自动更新，请下载安装包');
       if(input.action==='check')return {ok:true,state:await updater.check()};
@@ -556,6 +579,7 @@ async function startServer(options = {}) {
   // GET handlers return a JSON body, or write the response themselves and return undefined.
   const getRoutes = {
     '/api/features': () => features.snapshot(),
+    '/api/license': () => license.snapshot(),
     '/api/public-view': () => publicState(),
     '/api/update/state': () => updateState(),
     '/api/diagnostics/info': () => diagnostics?{...diagnostics.info(),canOpen:!!options.openLogs}:{enabled:false},
@@ -810,6 +834,7 @@ async function startServer(options = {}) {
   obs = new ObsIntegration(origin, options.obsOptions);
   hime = new HimeIntegration(origin, options.himeOptions);
   diagnostics?.log('info','server.listening',{origin});
+  if(options.licenseOnline)license.start();
   liveMemory.resume();
   await applyPublic();
   // 礼物库自动刷新：打开时刷一次（B站按上次连的直播间查；列表 1～2 MB 网慢会超时，失败隔一会儿再试 2 次）；一直开着不关，就每 6 小时在后台再刷一次
@@ -906,7 +931,7 @@ async function startServer(options = {}) {
   const close = async () => {
     closed=true;clearTimeout(autoSyncTimer);clearInterval(giftSyncTicker);syncListening();
     for (const timer of [idleTimer, mowerWatchdog, battleWatchdog, lotteryTimer, drawTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
-    await stopPublic();drawHub.close();
+    await stopPublic();drawHub.close();await license.close().catch(()=>{});
     clearTimeout(pruneTimer); entrance.stop(); liveMemory.close(); services.close(); await snapshotSync; for(const record of snapshotRooms.values())await record.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
     for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.drawGuess.close();await game.roulette.close();await game.dice.close();await game.song.close();await game.blackjack.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
     await services.flush();
@@ -915,12 +940,12 @@ async function startServer(options = {}) {
     const stopped = new Promise(resolve => server.close(resolve)); server.closeAllConnections(); await stopped;
     await images.close();
   };
-  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get idleKick(){return idleKick;},get drawGuess(){return drawGuess;},drawHub,get roulette(){return roulette;},get dice(){return dice;},get song(){return song;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,entrance,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
+  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get idleKick(){return idleKick;},get drawGuess(){return drawGuess;},drawHub,get roulette(){return roulette;},get dice(){return dice;},get song(){return song;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,license,entrance,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
 }
 
 if (require.main === module) {
   const diagnostics=require('./lib/diagnostics.cjs').createDiagnostics(path.join(__dirname,'.local-data'));
-  startServer({port:3180,diagnostics,autoSyncGifts:true}).then(runtime=>{
+  startServer({port:3180,diagnostics,autoSyncGifts:true,licenseOnline:true}).then(runtime=>{
     console.log(`小萝卜游戏控制台 ${runtime.url}`);
     let stopping=false;
     const stop=async()=>{if(stopping)return;stopping=true;await runtime.close();await diagnostics.close();process.exit(0);};

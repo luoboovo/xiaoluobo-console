@@ -1,0 +1,19 @@
+/* 配置 → 授权 */
+.license-section{display:grid;gap:10px;margin:4px 0 18px}
+.license-machine{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.license-machine span{color:var(--muted,#7a8794);font-size:13px}
+.license-machine code{font-size:17px;font-weight:700;letter-spacing:.04em;padding:6px 10px;border-radius:10px;background:rgba(120,140,160,.12);user-select:all}
+#license-status{margin:0}
+#license-status.license-bad{color:#d1495b}
+.license-features{display:flex;flex-wrap:wrap;gap:6px}
+.license-features:empty{display:none}
+.license-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(120,140,160,.14);color:var(--muted,#7a8794)}
+.license-chip.open{background:rgba(46,160,100,.14);color:#1f8a55}
+#license-code{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px 10px;border-radius:10px;border:1px solid rgba(120,140,160,.35);background:transparent;color:inherit;word-break:break-all}
+#license-policy{margin:0;color:#c98a14;font-size:12px}
+#license-policy:empty{display:none}
+/* 锁着的功能 */
+.feature-bar.locked{cursor:pointer;opacity:.85}
+.feature-bar.locked .feature-switch{opacity:.4}
+.robot-feature.locked{opacity:.6;cursor:pointer}
+.robot-feature.locked b::after{content:' 🔒'}

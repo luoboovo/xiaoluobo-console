@@ -44,6 +44,20 @@ async function removeBuildPath(name, recursive = false) {
   await fs.mkdir(app, { recursive: true });
   for (const name of ['package.json', 'desktop.cjs', 'overtime-preload.cjs', 'server.cjs', 'lib', 'public', 'data']) await fs.cp(path.join(root, name), path.join(app, name), { recursive: true, filter: source => !path.basename(source).includes('.before-paid-') && !source.endsWith('.luobo') && !['chef-body.png', 'chef-hand.png'].includes(path.basename(source)) });
   await removeBuildPath(path.join('模板', '刀削面馆-v1.0.1.luobo'));
+  // 内置打包时线上的收费清单（授权用）：第一次打开、还没连上腾讯云时就按它锁功能。线上没有就不带。
+  {
+    const { verifyPolicy, POLICY_KEY } = require('../lib/license.cjs');
+    const { LICENSE_PUBLIC_KEY } = require('../lib/license-key.cjs');
+    const { UPDATE_BASE_URL } = require('../lib/updater.cjs');
+    const response = await fetch(`${UPDATE_BASE_URL}/${POLICY_KEY}?t=${Date.now()}`, { cache: 'no-store' });
+    if (response.status === 404) console.log('线上还没有收费清单，安装包里不带');
+    else {
+      if (!response.ok) throw new Error(`读取线上收费清单失败（${response.status}）`);
+      const doc = await response.json(), policy = verifyPolicy(doc, LICENSE_PUBLIC_KEY);
+      await fs.writeFile(path.join(app, 'data', POLICY_KEY), JSON.stringify(doc));
+      console.log(`内置收费清单：${policy.paid.join('、') || '（全部免费）'}`);
+    }
+  }
   let saved = 0, checked = 0;
   for (const dir of ['public', path.join('data', 'images')]) {
     let groupSaved = 0;

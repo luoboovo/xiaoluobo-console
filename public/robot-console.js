@@ -1,6 +1,7 @@
 import {$,api,toast,escapeHtml} from './console-shared.js';
 import {state as consoleState} from './app.js';
 import {probe} from './overtime-console.js';
+import {licenseAllows,openLicense} from './license-console.js';
 
 const form=$('#robot-settings'),testForm=$('#robot-test-form');
 // 表单字段与配置路径一一对应；数字字段提交时转成数字。
@@ -36,7 +37,8 @@ function render(next){
   if(!robot)return;
   const on=robot.config.enabled;
   $('#robot-status').textContent=on?'值班中':'已关闭';$('#robot-status').classList.toggle('on',on);
-  $('#robot-toggle').textContent=on?'停止机器人':'启动机器人';$('#robot-toggle').disabled=pending;
+  const robotLocked=!robotAllows('robot');
+  $('#robot-toggle').textContent=on?'停止机器人':robotLocked?'🔒 需要授权':'启动机器人';$('#robot-toggle').disabled=pending;
   $('#robot-outbox').textContent=`${robot.outbox} 条待发`;
   renderProviderOptions();
   const stamp=JSON.stringify(robot.config);
@@ -105,6 +107,8 @@ async function loadModels(report=true){
 // —— 直播场景：在页面上编辑草稿，点「保存场景」才生效；表情直接用已保存的那份 ——
 // —— 功能开关：在页面最上面，点一下马上存，不跟着下面的设置表单（表单保存时也不带这些开关）——
 const featureBox=$('#robot-features'),featureBusy=new Set();
+// 其他直播间的机器人还要「其他直播间」的授权。
+const robotAllows=id=>licenseAllows(id)&&(currentRoom==='main'||licenseAllows('robot.rooms'));
 // —— 连麦查对手：功能面板里的勾选项和话术，改了马上保存 ——
 let pkStamp='',pkBusy=false;
 function renderPk(){
@@ -131,10 +135,10 @@ for(const [id,key] of [['#robot-pk-template','template'],['#robot-pk-keyword','k
 function renderFeatures(){
   let on=0;
   for(const input of featureBox.querySelectorAll('[data-feature]')){
-    const key=input.dataset.feature,busy=featureBusy.has(key),off=key==='entrance'&&robot.can_entrance===false;
-    if(!busy)input.checked=!!robot.config[key]?.enabled;
-    input.disabled=busy||off;
-    const item=input.closest('.robot-feature');item.classList.toggle('unavailable',off);item.title=off?'专属进场视频只在主直播间可用':'';
+    const key=input.dataset.feature,busy=featureBusy.has(key),off=key==='entrance'&&robot.can_entrance===false,locked=!robotAllows(`robot.${key}`);
+    if(!busy)input.checked=!!robot.config[key]?.enabled&&!locked;
+    input.disabled=busy||off||locked;
+    const item=input.closest('.robot-feature');item.classList.toggle('unavailable',off);item.classList.toggle('locked',locked);item.title=locked?'需要授权，点一下去激活':off?'专属进场视频只在主直播间可用':'';
     if(input.checked&&!off)on++;
   }
   $('#robot-features-count').textContent=on?`开了 ${on} 个`:'全部关着';
@@ -142,6 +146,7 @@ function renderFeatures(){
   for(const tag of document.querySelectorAll('#robot-view [data-off]'))tag.hidden=!!robot.config[tag.dataset.off]?.enabled;
   renderPersona();
 }
+featureBox.addEventListener('click',event=>{const item=event.target.closest('.robot-feature.locked');if(item){event.preventDefault();openLicense();}});
 featureBox.addEventListener('change',async event=>{
   const input=event.target.closest('[data-feature]');if(!input||!robot)return;
   const key=input.dataset.feature,enabled=input.checked,name=input.closest('.robot-feature').querySelector('b').textContent;
@@ -509,6 +514,7 @@ $('#robot-cue-random').onclick=run(async()=>{
 $('#robot-models-refresh').onclick=event=>{event.preventDefault();loadModels();};
 $('#robot-key-clear').onclick=run(async()=>{const p=providerInfo($('#robot-provider').value);await action({action:'set_key',provider:p.id,key:''});toast(`${p.name} 的 Key 已清除`);});
 $('#robot-toggle').onclick=run(async()=>{
+  if(!robot.config.enabled&&!robotAllows('robot'))return openLicense();
   if(dirty)throw new Error('请先保存机器人设置');
   const enabled=!robot.config.enabled;
   await action({action:'toggle',enabled});
@@ -588,6 +594,7 @@ testForm.addEventListener('submit',run(async()=>{
 }));
 testForm.elements.mode.addEventListener('change',()=>{const mode=testForm.elements.mode.value;testForm.elements.text.placeholder=mode==='gift'?'礼物总金额（元），比如 52；按已保存的分档':mode==='blindbox'?'填上面的观众昵称即可，这里可不填':mode==='today_blindbox'?'不用填，按今天的记账总结':mode==='pk'?'不填就查现在连麦的对象；也可以填一个房间号试试':mode==='say'?'要发到直播间的弹幕':'比如：主播今天吃什么？';});
 addEventListener('robot-state',event=>render(event.detail));
+addEventListener('license-state',()=>{if(robot)render();});
 addEventListener('console-state',note);
 async function load(){const room=currentRoom,state=await api(`/api/robot/state?room=${encodeURIComponent(room)}`);if(room===currentRoom)render({...state,room});}
 // —— 多直播间：顶部的直播间标签 ——

@@ -135,7 +135,7 @@ else {
     syncTray();
     // 点歌台的 CD 唱片机：听电脑的声音
     const audioMeter=require('./lib/audio-meter-desktop.cjs').createAudioMeter({BrowserWindow,session,desktopCapturer,ipcMain,pageUrl:()=>runtime?.url?runtime.url+'/song/meter/':'',log:(level,event,data)=>diagnostics?.log(level,event,data)});
-    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, audioMeter, snapshotTools, startup, autoSyncGifts: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
+    runtime = await startServer({ dataDir, secrets, douyin, diagnostics, updater, audioMeter, snapshotTools, startup, autoSyncGifts: true, licenseOnline: true, openLogs:async logDir=>{const error=await shell.openPath(logDir);if(error)throw new Error(error);}, port: 3181, overtimeLegacyFiles:[path.join(app.getPath('appData'), '小萝卜巨无霸加班机', 'config.json')],feedingLegacyFiles:[path.join(app.getPath('documents'),'ChatGPT','B站弹幕小游戏','config.json')] });
     const boundsPath = path.join(dataDir, 'overtime-window.json');
     const loadBounds = async file => {
       const bounds = await fs.readFile(file,'utf8').then(JSON.parse).catch(() => ({}));

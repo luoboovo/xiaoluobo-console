@@ -1,5 +1,6 @@
 import { $, giftById, escapeHtml, image, toast, api, setPlatform } from './console-shared.js';
 import './idle-kick-card.js';
+import { openLicense } from './license-console.js';
 export let state, gifts = [], currentGift;
 let events = [], filter = 'all', coin = 'all', visible = 72, loginTimer, loginRun = 0;
 const eventRows = new Map();
@@ -355,6 +356,7 @@ else syncPreviewFrames('console');
     source.addEventListener('gift-snapshot', event => window.dispatchEvent(new CustomEvent('gift-snapshot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('robot', event => window.dispatchEvent(new CustomEvent('robot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('features', event => renderFeatureBars(JSON.parse(event.data)));
+    source.addEventListener('license', event => window.dispatchEvent(new CustomEvent('license-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('robot-rooms', event => window.dispatchEvent(new CustomEvent('robot-rooms', {detail:JSON.parse(event.data)})));
     source.addEventListener('overtime-clock', event => window.dispatchEvent(new CustomEvent('overtime-clock', { detail: JSON.parse(event.data) })));
     source.addEventListener('message', event => { events.unshift(JSON.parse(event.data)); events.length = Math.min(events.length, 200); scheduleEvents(); });
@@ -374,12 +376,14 @@ function featureBar(id) {
   bar = document.createElement('div');
   bar.className = 'feature-bar'; bar.dataset.featureBar = id;
   bar.innerHTML = '<label class="feature-toggle"><input type="checkbox"><i class="feature-switch" aria-hidden="true"></i><b></b></label><span class="feature-text"></span>';
+  // 锁着（需要授权）时点这一条去「配置 → 授权」。
+  bar.addEventListener('click', event => { if (bar.classList.contains('locked')) { event.preventDefault(); openLicense(); } });
   bar.querySelector('input').addEventListener('change', async event => {
     const input = event.target, enabled = input.checked, name = bar.dataset.name || '';
     featureBusy.add(id); input.disabled = true;
     try { const result = await api('/api/features', { id, enabled }); renderFeatureBars(result.features); toast(`${name}已${enabled ? '打开' : '关闭'}`); }
     catch (error) { input.checked = !enabled; toast(error.message, true); }
-    finally { featureBusy.delete(id); input.disabled = false; }
+    finally { featureBusy.delete(id); input.disabled = bar.classList.contains('locked'); }
   });
   view.prepend(bar);
   return bar;
@@ -393,7 +397,9 @@ function renderFeatureBars(list) {
     if (!featureBusy.has(feature.id)) input.checked = feature.enabled;
     input.setAttribute('aria-label', `${feature.name}总开关`);
     bar.classList.toggle('on', input.checked);
-    bar.querySelector('b').textContent = `${feature.name} · ${input.checked ? '已打开' : '已关闭'}`;
-    bar.querySelector('.feature-text').textContent = input.checked ? `直播间的${feature.hint}会送到这里。` : `不接直播间的礼物和弹幕，页面上的按钮照常能用。要用就打开。`;
+    bar.classList.toggle('locked', !!feature.locked);
+    if (!featureBusy.has(feature.id)) input.disabled = !!feature.locked;
+    bar.querySelector('b').textContent = `${feature.name} · ${feature.locked ? '🔒 需要授权' : input.checked ? '已打开' : '已关闭'}`;
+    bar.querySelector('.feature-text').textContent = feature.locked ? '这个玩法需要授权才能接直播间的礼物和弹幕。点这里去激活。' : input.checked ? `直播间的${feature.hint}会送到这里。` : `不接直播间的礼物和弹幕，页面上的按钮照常能用。要用就打开。`;
   }
 }

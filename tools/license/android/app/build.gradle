@@ -1,0 +1,44 @@
+// 由 scripts/package-license-android.cjs 打包：先把界面文件拷进 assets/web，再 assembleRelease。
+// 签名钥匙在 %USERPROFILE%\.xiaoluobo-release\license-android.properties（打包脚本第一次运行时生成，换了就装不上更新）。
+plugins {
+    id 'com.android.application'
+}
+
+def signing = new Properties()
+if (project.hasProperty('xlbSigning')) file(project.property('xlbSigning')).withInputStream { signing.load(it) }
+
+android {
+    namespace 'com.xiaoluobo.license'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.xiaoluobo.license'
+        minSdk 24
+        targetSdk 34
+        versionCode project.hasProperty('xlbVersionCode') ? project.property('xlbVersionCode').toInteger() : 1
+        versionName project.hasProperty('xlbVersionName') ? project.property('xlbVersionName') : '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (signing.storeFile) {
+                storeFile file(signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.keyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signing.storeFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

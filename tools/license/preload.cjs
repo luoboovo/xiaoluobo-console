@@ -1,0 +1,19 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const call = channel => (...args) => ipcRenderer.invoke(channel, ...args);
+contextBridge.exposeInMainWorld('licenseTool', {
+  state: call('state'),
+  importKey: call('import-key'),
+  clearKey: call('clear-key'),
+  issue: call('issue'),
+  copy: call('copy'),
+  setRevoked: call('set-revoked'),
+  deleteRecord: call('delete-record'),
+  onlinePolicy: call('online-policy'),
+  saveDraft: call('save-draft'),
+  saveCredentials: call('save-credentials'),
+  clearCredentials: call('clear-credentials'),
+  publish: call('publish'),
+  exportList: call('export'),
+  importList: call('import'),
+});

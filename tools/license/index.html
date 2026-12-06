@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+  <title>小萝卜授权助手</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true">🔑</span><div><h1>小萝卜授权助手</h1><p>按客户的机器码签激活码，设置哪些功能要授权</p></div></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="issue" role="tab">签发授权</button>
+      <button class="tab" data-tab="customers" role="tab">客户列表 <span id="customer-count" class="count"></span></button>
+      <button class="tab" data-tab="policy" role="tab">收费功能</button>
+      <button class="tab" data-tab="setup" role="tab">钥匙 <span id="setup-dot" class="dot" hidden></span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel" data-panel="issue">
+      <div id="need-key" class="card warn" hidden>还没导入授权私钥，签不了激活码。<button class="link" data-goto="setup" type="button">去导入</button></div>
+      <form id="issue-form" class="card" autocomplete="off">
+        <div class="row">
+          <label>客户名<input name="customer" maxlength="40" placeholder="比如：抖音小明" required></label>
+          <label>机器码<input name="machine" placeholder="XLB-XXXX-XXXX-XXXX-XXXX" spellcheck="false" required></label>
+        </div>
+        <div class="field">
+          <div class="field-head"><b>开通的功能</b><label class="inline"><input type="checkbox" id="all-features"> 全部功能（以后新加的也算）</label><button class="link" id="paid-only" type="button">只勾收费的</button><button class="link" id="clear-features" type="button">全不勾</button></div>
+          <div id="feature-list" class="features"></div>
+        </div>
+        <div class="field">
+          <div class="field-head"><b>期限</b></div>
+          <div class="term">
+            <label class="inline"><input type="radio" name="term" value="forever"> 永久</label>
+            <label class="inline"><input type="radio" name="term" value="date" checked> 到期日</label>
+            <input type="date" name="expires" id="expires">
+            <button class="chip" type="button" data-months="1">1 个月</button><button class="chip" type="button" data-months="3">3 个月</button><button class="chip" type="button" data-months="6">半年</button><button class="chip" type="button" data-months="12">1 年</button>
+          </div>
+          <p class="muted">到期日当天（北京时间）还能用，第二天自动锁上。</p>
+        </div>
+        <label>备注（只存在你这里，客户看不到）<input name="note" maxlength="200" placeholder="比如：微信转账 199，2026-12-06"></label>
+        <input type="hidden" name="replaces">
+        <div class="actions"><span id="replaces-note" class="muted"></span><button class="button" type="submit" id="issue-button">生成激活码</button></div>
+      </form>
+      <div id="issued" class="card ok" hidden>
+        <div class="card-title"><h2>激活码已生成</h2><span id="issued-summary" class="muted"></span></div>
+        <textarea id="issued-code" readonly rows="4"></textarea>
+        <div class="actions"><span class="muted">发给客户：控制台 → 配置 → 授权 → 粘贴激活码 → 激活</span><button class="button" id="issued-copy" type="button">复制激活码</button></div>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="customers" hidden>
+      <div class="card">
+        <div class="list-head"><input id="search" type="search" placeholder="搜客户名、机器码、备注"><button class="button ghost" id="export" type="button">导出</button><button class="button ghost" id="import" type="button">导入</button></div>
+        <table class="table"><thead><tr><th>客户</th><th>机器码</th><th>功能</th><th>期限</th><th>状态</th><th></th></tr></thead><tbody id="records"></tbody></table>
+        <p id="records-empty" class="muted center">还没有签过授权</p>
+        <p class="muted">停用或恢复后，要到「收费功能」点「发布到腾讯云」才会生效（客户的控制台每 6 小时拉一次，也可以让客户点「刷新收费清单」）。换电脑用的话，在这里导出，到另一台电脑上导入。</p>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="policy" hidden>
+      <div class="card">
+        <div class="card-title"><h2>哪些功能要授权</h2><span id="online-policy" class="pill">读取中…</span></div>
+        <p class="muted">勾上的功能，没有授权的客户就用不了；没勾的大家都能免费用。改完点「发布到腾讯云」，所有控制台 6 小时内生效，不用发新版。</p>
+        <div id="paid-list" class="features"></div>
+        <p id="policy-diff" class="muted"></p>
+        <div class="actions"><button class="button ghost" id="policy-reload" type="button">刷新线上状态</button><button class="button" id="publish" type="button">发布到腾讯云</button></div>
+      </div>
+    </section>
+
+    <section class="panel" data-panel="setup" hidden>
+      <div class="card">
+        <div class="card-title"><h2>授权私钥</h2><span id="key-pill" class="pill">未导入</span></div>
+        <p class="muted">在发版电脑的 <code>%USERPROFILE%\.xiaoluobo-release\license-signing-key.pem</code>。导入后用系统加密存在这台电脑上，原文件请另外备份（U 盘 / 网盘加密压缩包），丢了就再也签不了新授权。</p>
+        <p id="key-info" class="muted"></p>
+        <div class="actions"><button class="button ghost" id="key-clear" type="button" hidden>从这台电脑删除</button><button class="button" id="key-import" type="button">导入私钥文件</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><h2>腾讯云上传密钥</h2><span id="cos-pill" class="pill">未设置</span></div>
+        <p class="muted">发布收费清单要用，和发版助手里的是同一个（xiaoluobo-uploader 子账号）。</p>
+        <div id="cos-saved" hidden><p class="muted">已保存：<b id="cos-id"></b></p><button class="link" id="cos-change" type="button">更换</button></div>
+        <form id="cos-form" autocomplete="off"><div class="row"><label>SecretId<input name="secretId" placeholder="AKID 开头" spellcheck="false"></label><label>SecretKey<input name="secretKey" type="password" spellcheck="false"></label></div><button class="button" type="submit">验证并保存</button></form>
+      </div>
+      <p class="muted center" id="version"></p>
+    </section>
+  </main>
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
