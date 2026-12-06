@@ -141,11 +141,18 @@ function loadView(view) {
   })().catch(error => { viewLoads.delete(view); throw error; }));
   return viewLoads.get(view);
 }
+// 礼物墙预览只看「现在」：控制台最小化 / 被挡住时先卸掉（不然浏览器把动画攒着，回来时一下子全放出来会卡），
+// 回来再重新加载，直接拿服务器上的最新状态，和直播软件里的画面同步；也可以在礼物墙页面把控制台预览关掉，只推给直播软件省电脑。
+const LIVE_FRAMES = new Set(['gift-record-frame', 'gift-effects-frame']);
+const livePaused = id => LIVE_FRAMES.has(id) && (document.hidden || localStorage.getItem('giftWallPreview') === 'off');
+function syncLiveFrames() { if (currentView === 'gift-wall') syncPreviewFrames('gift-wall'); }
+document.addEventListener('visibilitychange', syncLiveFrames);
+window.addEventListener('gift-wall-preview', syncLiveFrames);
 // 离开的页面马上卸载预览；要打开的页面等它的脚本加载好再开预览（抽奖的预览地址由它的脚本决定）。
 function syncPreviewFrames(view, open = true) {
   for(const [id,target] of [['noodle-frame','noodle'],['feeding-frame','feeding'],['overtime-frame','overtime'],['overtime-media-frame','overtime'],['bomb-frame','number-bomb'],['draw-frame','draw-guess'],['roulette-frame','roulette'],['dice-frame','dice'],['song-frame','song'],['blackjack-frame','blackjack'],['mower-frame','mower'],['battle-frame','battle'],['lottery-frame','lottery'],['danmaku-frame','danmaku'],['gift-record-frame','gift-wall'],['gift-effects-frame','gift-wall']]) {
     const frame=$('#'+id);
-    if(view===target){if(open&&frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
+    if(view===target&&!livePaused(id)){if(open&&frame.getAttribute('src')!==frame.dataset.src)frame.src=frame.dataset.src;}
     else if(frame.hasAttribute('src'))frame.removeAttribute('src');
   }
 }

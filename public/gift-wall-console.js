@@ -129,6 +129,20 @@ $('#gift-wall-open-folder').addEventListener('click', async () => { try { await 
 async function wipe() { try { const { state } = await api('/api/gift-wall/clear', {}); render(state); toast('已清屏：画面上的礼物清掉了，存的图片和长截图记录都还在'); } catch (error) { toast(error.message, true); } }
 $('#gift-wall-clear').addEventListener('click', wipe);
 $('#gift-wall-wipe').addEventListener('click', wipe);
+// 控制台预览开关：关着时不加载两个预览画面（直播软件里的照常推送）；打开时重新加载，拿到的就是最新状态。记在这台电脑上。
+function showPreviewSwitch() {
+  const on = localStorage.getItem('giftWallPreview') !== 'off', button = $('#gift-wall-preview-toggle');
+  button.textContent = on ? '👁 控制台预览：开' : '🙈 控制台预览：关';
+  button.setAttribute('aria-pressed', String(on));
+  $('#gift-wall-preview-off').hidden = on;
+}
+$('#gift-wall-preview-toggle').addEventListener('click', () => {
+  const on = localStorage.getItem('giftWallPreview') === 'off';
+  if (on) localStorage.removeItem('giftWallPreview'); else localStorage.setItem('giftWallPreview', 'off');
+  showPreviewSwitch();
+  window.dispatchEvent(new Event('gift-wall-preview'));
+});
+showPreviewSwitch();
 
 // —— 长截图：选几天，把这几天所有礼物按时间拼成长图（礼物多就分几张），一张画好传一张，不一次占太多内存 ——
 const longFrom = $('#gift-wall-long-from'), longTo = $('#gift-wall-long-to'), longStatus = $('#gift-wall-long-status');

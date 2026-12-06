@@ -5,6 +5,11 @@
 .gift-wall-preview{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 .gift-wall-preview-top{padding:14px 20px;font-size:11px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:12px}
 .gift-wall-wipe{flex:none;padding:6px 14px;font-size:12px}
+.gift-wall-preview-actions{display:flex;gap:8px;flex:none}
+.gift-wall-preview-off{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(30,22,60,.82);color:#fff;text-align:center;padding:20px}
+.gift-wall-preview-off strong{font-size:18px}
+.gift-wall-preview-off span{font-size:12px;opacity:.85}
+.gift-wall-preview-off[hidden]{display:none}
 .gift-wall-stage{position:relative;margin:0 20px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#3a2f6b,#6b4aa8 45%,#f08bb6)}
 .gift-wall-stage::before{content:"🥕";position:absolute;left:62%;top:50%;transform:translate(-50%,-50%);font-size:clamp(50px,8vw,120px);opacity:.85;filter:drop-shadow(0 8px 16px rgba(0,0,0,.25))}
 .gift-wall-stage iframe{border:0;background:transparent;color-scheme:normal}

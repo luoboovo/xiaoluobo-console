@@ -104,7 +104,7 @@
       this.running = true; this.last = performance.now();
       requestAnimationFrame(t => this.frame(t));
     }
-    later(fn, ms) { this.pending++; setTimeout(() => { this.pending--; try { fn(); } finally { this.wake(); } }, ms); }
+    later(fn, ms) { const gen = this.gen; this.pending++; setTimeout(() => { this.pending--; if (gen !== this.gen) return; try { fn(); } finally { this.wake(); } }, ms); } // 清屏后，还没掉下来/飘出来的也不要了
     busy() { return this.pending > 0 || this.queue.length > 0 || this.rockets.length > 0 || this.sparks.length > 0 || this.pieces.length > 0 || this.floaters.length > 0; }
     set rules(value) { this._rules = { ...structuredClone(DEFAULT_RULES), ...value, custom: undefined, rise: { ...DEFAULT_RULES.rise, ...value?.rise }, pile: { ...DEFAULT_RULES.pile, ...value?.pile }, fireworks: { ...DEFAULT_RULES.fireworks, ...value?.fireworks } }; }
     get rules() { return this._rules; }
@@ -406,7 +406,7 @@
       if (this.rockets.length) this.stepRockets(dt, ctx);
       if (this.sparks.length) this.stepSparks(dt, ctx);
     }
-    clear() { this.rockets = []; this.sparks = []; this.pieces = []; this.floaters = []; this.queue = []; this.grid.clear(); }
+    clear() { this.gen = (this.gen || 0) + 1; this.rockets = []; this.sparks = []; this.pieces = []; this.floaters = []; this.queue = []; this.grid.clear(); }
     // 礼物墙关掉 / 换场景时调用：连缓存的图一起放掉
     static forget() { sprites.clear(); loaded.clear(); }
   }
