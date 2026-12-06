@@ -94,6 +94,62 @@
   const spkiFromRaw = raw => b64(concat(fromHex(SPKI_PREFIX), raw));
   const fingerprint = async publicKeyBase64 => hex(await digest('SHA-256', enc(publicKeyBase64))).slice(0, 12).toUpperCase().match(/.{4}/g).join('-');
 
+  // —— 兑换码（和 lib/redeem.cjs 一样，test/license-android.test.cjs 核对）——
+  const redeem = (() => {
+    const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', BATCH_APP = 'xiaoluobo-redeem-batch', CONFIG_KEY = 'license-redeem.json';
+    const CODE = /^[0-9A-HJKMNP-TV-Z]{20}$/, BATCH_ID = /^[0-9A-HJKMNP-TV-Z]{5}$/, FEATURE_ID = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31})?$/, DATE = /^\d{4}-\d{2}-\d{2}$/, MAX_COUNT = 1000;
+    const randomChars = n => { const bytes = globalThis.crypto.getRandomValues(new Uint8Array(n)); let text = ''; for (let i = 0; i < n; i++) text += ALPHABET[bytes[i] & 31]; return text; };
+    const formatCode = code => code.match(/.{5}/g).join('-');
+    function normalizeCode(text) {
+      const code = String(text || '').toUpperCase().replace(/[\s\-_—–]+/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+      if (!CODE.test(code)) throw new Error('兑换码格式不对，应该是 20 位，像 AB12C-D34EF-5GH67-JK89M');
+      return code;
+    }
+    const hashCode = async code => hex(await digest('SHA-256', enc(`xlb-redeem-v1:${code}`)));
+    const batchKey = id => `redeem/batches/${id}.json`;
+    const today = (now = Date.now()) => new Date(now + 8 * 3600e3).toISOString().slice(0, 10);
+    function cleanTerm({ days = null, expires = null } = {}) {
+      if (days != null && expires != null) throw new Error('期限只能选一种');
+      if (days != null) { const n = Number(days); if (!Number.isInteger(n) || n < 1 || n > 3650) throw new Error('天数要在 1～3650 之间'); return { days: n, expires: null }; }
+      if (expires != null) { const d = String(expires); if (!DATE.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00+08:00`))) throw new Error('到期日期格式不对'); return { days: null, expires: d }; }
+      return { days: null, expires: null };
+    }
+    function cleanFeatures(list) {
+      if (!Array.isArray(list) || !list.length) throw new Error('至少要开一个功能');
+      if (list.includes('*')) return ['*'];
+      const out = [...new Set(list.map(String))];
+      if (out.some(f => !FEATURE_ID.test(f))) throw new Error('有不认识的功能');
+      return out;
+    }
+    function cleanBatch(doc) {
+      if (!doc || doc.app !== BATCH_APP) throw new Error('批次文件无效');
+      const id = String(doc.id || '');
+      if (!BATCH_ID.test(id)) throw new Error('批次号无效');
+      const hashes = Array.isArray(doc.hashes) ? doc.hashes.map(String).filter(h => /^[0-9a-f]{64}$/.test(h)) : [];
+      const resets = {};
+      for (const [k, v] of Object.entries(doc.resets && typeof doc.resets === 'object' ? doc.resets : {})) if (/^[0-9a-f]{32}$/.test(k) && Number.isFinite(Number(v))) resets[k] = Number(v);
+      return { app: BATCH_APP, v: 1, id, features: cleanFeatures(doc.features), ...cleanTerm({ days: doc.days ?? null, expires: doc.expires ?? null }),
+        customer: String(doc.customer ?? '').trim().slice(0, 40), created: Number(doc.created) || 0, disabled: !!doc.disabled, resets, hashes };
+    }
+    async function makeBatch({ features, days = null, expires = null, count, customer = '', now = Date.now() }) {
+      const n = Number(count);
+      if (!Number.isInteger(n) || n < 1 || n > MAX_COUNT) throw new Error(`一次生成 1～${MAX_COUNT} 个`);
+      const term = cleanTerm({ days, expires });
+      if (term.expires && term.expires < today(now)) throw new Error('到期日期不能早于今天');
+      const id = randomChars(5), codes = new Set();
+      while (codes.size < n) codes.add(id + randomChars(15));
+      const list = [...codes], hashes = [];
+      for (const code of list) hashes.push(await hashCode(code));
+      return { batch: cleanBatch({ app: BATCH_APP, id, features, ...term, customer, created: now, disabled: false, resets: {}, hashes }), codes: list.map(formatCode) };
+    }
+    function cleanConfig(doc) {
+      const url = String(doc?.url || '').trim().replace(/\/+$/, '');
+      if (doc?.app !== 'xiaoluobo-redeem' || !/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(url)) throw new Error('兑换服务地址无效');
+      return { app: 'xiaoluobo-redeem', url, updated: Number(doc.updated) || 0 };
+    }
+    return { CONFIG_KEY, formatCode, normalizeCode, hashCode, batchKey, cleanFeatures, cleanBatch, makeBatch, cleanConfig };
+  })();
+
   return function XLBCore({ features, publicKey }) {
     const FEATURE_IDS = new Set(features.map(f => f.id)), PUBLIC = rawFromSpki(publicKey);
     const FEATURE_ID = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31})?$/;
@@ -184,7 +240,7 @@
       return { seed, publicKey: pub, fingerprint: await fingerprint(pub), match: pub === publicKey };
     }
     return { cleanLicense, cleanPolicy, cleanFeatureList, verifyFeatureList, mergeFeatures, signLicense, verifyLicense, signPolicy, verifyPolicy, keyInfo, normalizeMachineCode, expiresAt, today, newLicenseId,
-      expectedFingerprint: () => fingerprint(publicKey), cosAuthorization };
+      expectedFingerprint: () => fingerprint(publicKey), cosAuthorization, redeem };
   };
 
   // —— 腾讯云 COS 请求签名（和 lib/cos.cjs 的 cosAuthorization 一样）——

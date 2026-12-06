@@ -224,12 +224,13 @@ public class MainActivity extends Activity {
         }
     }
 
-    // 只连自家存储桶。
+    // 只连自家存储桶和兑换码云函数。
     private void http(String id, JSONObject args) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(args.getString("url"));
-            if (!"https".equals(url.getProtocol()) || !BUCKET_HOST.equals(url.getHost())) throw new Exception("不允许连接这个地址");
+            boolean allowed = BUCKET_HOST.equals(url.getHost()) || url.getHost().endsWith(".tencentscf.com"); // 存储桶 + 兑换码云函数
+            if (!"https".equals(url.getProtocol()) || !allowed) throw new Exception("不允许连接这个地址");
             conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);

@@ -24,16 +24,16 @@ fs.rmSync(assets, { recursive: true, force: true });
 fs.mkdirSync(assets, { recursive: true });
 const phone = text => text
   .replace('导入后用系统加密存在这台电脑上', '先把它传到手机上（数据线，或微信发给自己），导入后用手机系统加密保存')
-  .replace('换电脑用的话，在这里导出，到另一台电脑上导入', '要和电脑版的客户列表同步，在这里导出，到另一边导入')
   .replace(/这台电脑/g, '这台手机');
 let html = phone(fs.readFileSync(path.join(tool, 'index.html'), 'utf8'));
 const hook = '<script src="app.js" defer></script>';
 if (!html.includes(hook)) throw new Error('index.html 里找不到 app.js，没法挂手机版逻辑');
-html = html.replace(hook, `<script src="config.js"></script>\n  <script src="license-core.js"></script>\n  <script src="android-bridge.js"></script>\n  ${hook}`);
+html = html.replace(hook, `<script src="config.js"></script>\n  <script src="license-core.js"></script>\n  <script src="license-sync.js"></script>\n  <script src="android-bridge.js"></script>\n  ${hook}`);
 fs.writeFileSync(path.join(assets, 'index.html'), html);
 fs.writeFileSync(path.join(assets, 'app.js'), phone(fs.readFileSync(path.join(tool, 'app.js'), 'utf8')));
 fs.copyFileSync(path.join(tool, 'app.css'), path.join(assets, 'app.css'));
 for (const file of ['license-core.js', 'android-bridge.js']) fs.copyFileSync(path.join(project, 'web', file), path.join(assets, file));
+fs.copyFileSync(path.join(root, 'lib', 'license-sync.cjs'), path.join(assets, 'license-sync.js')); // 同步：电脑版和手机版共用
 fs.writeFileSync(path.join(assets, 'config.js'), `window.XLB_CONFIG = ${JSON.stringify({ features: LICENSE_FEATURES, publicKey: LICENSE_PUBLIC_KEY, baseUrl: UPDATE_BASE_URL, policyKey: POLICY_KEY, featuresKey: FEATURES_KEY })};\n`);
 
 // 2. 安卓签名钥匙（没有就生成一把，之后一直用它）

@@ -12,7 +12,7 @@ const tool = path.join(root, 'tools', 'license');
 const installerDir = path.join(root, 'release', 'installer');
 const APP_FILES = ['package.json', 'main.cjs', 'preload.cjs', 'index.html', 'app.js', 'app.css', 'icon.ico'];
 // 授权助手用到的控制台模块（license.cjs 依赖 feature-switches / storage / updater）。
-const LIB_FILES = ['license.cjs', 'license-key.cjs', 'redeem.cjs', 'cos.cjs', 'updater.cjs', 'feature-switches.cjs', 'storage.cjs', 'update-key.cjs'];
+const LIB_FILES = ['license.cjs', 'license-key.cjs', 'redeem.cjs', 'license-sync.cjs', 'cos.cjs', 'updater.cjs', 'feature-switches.cjs', 'storage.cjs', 'update-key.cjs'];
 const { version } = JSON.parse(fsSync.readFileSync(path.join(tool, 'package.json'), 'utf8'));
 
 async function windows() {

@@ -23,4 +23,5 @@ contextBridge.exposeInMainWorld('licenseTool', {
   batchExport: call('batch-export'),
   saveRedeemUrl: call('save-redeem-url'),
   checkCode: call('check-code'),
+  sync: call('sync'),
 });

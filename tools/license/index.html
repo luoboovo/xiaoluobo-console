@@ -59,7 +59,7 @@
         <div class="list-head"><input id="search" type="search" placeholder="搜客户名、机器码、备注"><button class="button ghost" id="export" type="button">导出</button><button class="button ghost" id="import" type="button">导入</button></div>
         <table class="table"><thead><tr><th>客户</th><th>机器码</th><th>功能</th><th>期限</th><th>状态</th><th></th></tr></thead><tbody id="records"></tbody></table>
         <p id="records-empty" class="muted center">还没有签过授权</p>
-        <p class="muted">停用或恢复后，要到「收费功能」点「发布到腾讯云」才会生效（客户的控制台每 6 小时拉一次，也可以让客户点「刷新收费清单」）。换电脑用的话，在这里导出，到另一台电脑上导入。</p>
+        <p class="muted">停用或恢复后，要到「收费功能」点「发布到腾讯云」才会生效（客户的控制台每 6 小时拉一次，也可以让客户点「刷新收费清单」）。电脑版和手机版会自动同步（见「钥匙」）；导出可以留一份备份。</p>
       </div>
     </section>
 
@@ -92,7 +92,7 @@
           <label>控制台上显示的名字（可不填）<input name="customer" maxlength="40" placeholder="比如：闲鱼月卡"></label>
         </div>
         <label>备注（只存在你这里）<input name="note" maxlength="200" placeholder="比如：闲鱼 29.9 元月卡第一批"></label>
-        <div class="actions"><span class="muted">生成后马上上传到腾讯云，兑换码只存在这台电脑上，记得导出备份。</span><button class="button" type="submit" id="batch-button">生成并上传</button></div>
+        <div class="actions"><span class="muted">生成后马上上传到腾讯云；兑换码会加密同步到电脑版 / 手机版，也可以导出备份。</span><button class="button" type="submit" id="batch-button">生成并上传</button></div>
       </form>
       <div id="batch-made" class="card ok" hidden>
         <div class="card-title"><h2>兑换码已生成</h2><span id="batch-summary" class="muted"></span></div>
@@ -133,6 +133,12 @@
         <p class="muted">发布收费清单要用，和发版助手里的是同一个（xiaoluobo-uploader 子账号）。</p>
         <div id="cos-saved" hidden><p class="muted">已保存：<b id="cos-id"></b></p><button class="link" id="cos-change" type="button">更换</button></div>
         <form id="cos-form" autocomplete="off"><div class="row"><label>SecretId<input name="secretId" placeholder="AKID 开头" spellcheck="false"></label><label>SecretKey<input name="secretKey" type="password" spellcheck="false"></label></div><button class="button" type="submit">验证并保存</button></form>
+      </div>
+      <div class="card">
+        <div class="card-title"><h2>电脑版和手机版同步</h2><span id="sync-pill" class="pill">未开启</span></div>
+        <p class="muted">两边都导入了授权私钥、保存了上传密钥，就会自动同步客户列表、兑换码、收费清单草稿：打开时、改了东西后各同步一次。传到腾讯云的是加密的，没有私钥的人看不懂。</p>
+        <p id="sync-info" class="muted"></p>
+        <div class="actions"><button class="button ghost" id="sync-now" type="button">立即同步</button></div>
       </div>
       <p class="muted center" id="version"></p>
     </section>

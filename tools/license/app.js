@@ -112,7 +112,7 @@
     $('#publish').disabled = !state.key.saved || !state.cos.saved;
     $('#publish').title = !state.key.saved ? '先导入授权私钥' : !state.cos.saved ? '先在「钥匙」里保存腾讯云上传密钥' : '';
   }
-  $('#paid-list').addEventListener('change', guard(async () => { paidDraft = (await api.saveDraft($$('#paid-list input:checked').map(i => i.value))).paid; renderPolicy(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*')); }));
+  $('#paid-list').addEventListener('change', guard(async () => { paidDraft = (await api.saveDraft($$('#paid-list input:checked').map(i => i.value))).paid; renderPolicy(); autoSync(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*')); }));
   // 功能列表从腾讯云读（新功能不用重装授权助手），和收费清单一起刷新。
   function renderFeaturesSource() {
     const info = state.features_info || {}, when = info.updated ? new Date(info.updated).toLocaleDateString('zh-CN') : '';
@@ -137,11 +137,11 @@
     const paid = $$('#paid-list input:checked').map(i => i.value);
     if (!confirm(paid.length ? `发布后这些功能要授权才能用：\n${paid.map(nameOf).join('、')}\n\n确定发布？` : '发布后所有功能都免费，确定？')) return;
     $('#publish').disabled = true; $('#publish').textContent = '发布中…';
-    try { online = await api.publish(paid); paidDraft = online.paid; toast('已发布，客户的控制台 6 小时内生效'); }
+    try { online = await api.publish(paid); paidDraft = online.paid; toast('已发布，客户的控制台 6 小时内生效'); autoSync(); }
     finally { $('#publish').textContent = '发布到腾讯云'; renderPolicy(); }
   }));
 
-  // —— 兑换码（只有电脑版有，手机版的授权助手没有这一页）——
+  // —— 兑换码 ——
   const redeemOn = !!api.makeBatch;
   if (!redeemOn) $('#redeem-tab').hidden = true;
   const termText = b => b.days ? `兑换后 ${b.days} 天` : b.expires ? `到 ${b.expires}` : '永久';
@@ -230,10 +230,35 @@
   $('#cos-form').addEventListener('submit', guard(async event => { event.preventDefault(); const f = event.target.elements; await api.saveCredentials({ secretId: f.secretId.value, secretKey: f.secretKey.value }); f.secretKey.value = ''; await reload(); toast('上传密钥已保存'); }));
   $('#cos-change').addEventListener('click', guard(async () => { await api.clearCredentials(); await reload(); }));
 
-  async function reload() {
+  // —— 电脑版 ⇄ 手机版同步：打开时、改了东西后、切回来时（隔 30 秒以上）自动同步一次 ——
+  const timeText = at => new Date(at).toLocaleString('zh-CN', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  let syncBusy = false, syncAgain = false, syncTimer = 0, lastSync = 0, booted = false;
+  function renderSync() {
+    const s = state.sync || {}, pill = $('#sync-pill');
+    pill.textContent = !s.ready ? '未开启' : syncBusy ? '同步中…' : s.error ? '同步失败' : s.at ? '已同步' : '还没同步过';
+    pill.className = 'pill' + (s.ready && !s.error && s.at ? ' ok' : s.ready && s.error ? ' bad' : '');
+    $('#sync-info').textContent = !s.ready ? '先导入授权私钥、保存腾讯云上传密钥。' : s.error ? `没同步上：${s.error}${s.at ? `（上次成功 ${timeText(s.at)}）` : ''}` : s.at ? `上次同步 ${timeText(s.at)}` : '';
+    $('#sync-now').disabled = !s.ready || syncBusy;
+  }
+  async function runSync(loud = false) {
+    if (!api.sync || !state?.sync?.ready) return;
+    if (syncBusy) { syncAgain = true; return; }
+    syncBusy = true; renderSync();
+    try {
+      const result = await api.sync(); lastSync = Date.now();
+      if (loud) toast(result.pulled ? `已同步：客户 ${result.records} 个、兑换码 ${result.batches} 批` : '已同步，两边一样');
+    } catch (error) { if (loud) toast(message(error), true); }
+    finally { syncBusy = false; await reload(false); if (syncAgain) { syncAgain = false; autoSync(); } }
+  }
+  function autoSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(), 800); }
+  $('#sync-now').addEventListener('click', () => runSync(true));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && booted && Date.now() - lastSync > 30000) autoSync(); });
+
+  async function reload(sync = true) {
     state = await api.state();
     if (state.draft) paidDraft = state.draft.paid;
-    renderSetup(); renderRecords(); renderPolicy(); renderFeaturesSource(); renderRedeem();
+    renderSetup(); renderRecords(); renderPolicy(); renderFeaturesSource(); renderRedeem(); renderSync();
+    if (sync && booted) autoSync();
   }
   guard(async () => {
     await reload();
@@ -242,5 +267,6 @@
     if (!state.key.saved) show('setup');
     await loadOnline(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*'));
     if (redeemOn) renderBatchFeatures($$('#batch-features input:checked').map(i => i.value));
+    booted = true; runSync();
   })();
 })();
