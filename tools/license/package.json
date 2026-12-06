@@ -1,7 +1,7 @@
 {
   "name": "xiaoluobo-license-tool",
   "productName": "小萝卜授权助手",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "main": "main.cjs"
 }
