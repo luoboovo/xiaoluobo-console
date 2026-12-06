@@ -1,5 +1,3 @@
-.robot-workspace{grid-template-columns:minmax(0,1fr) 340px}
-.robot-workspace>*{min-width:0}
 .robot-rooms-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,360px);align-items:center;gap:8px 16px;margin:0 0 14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .robot-rooms-bar>p{grid-column:1/-1}
 .robot-rooms-row{display:flex;align-items:center;gap:10px;min-width:0}
@@ -25,7 +23,6 @@
 .robot-status.on{color:#589376;background:#edf7f0}.robot-status.on:before{background:#6fa185}
 .robot-settings{display:flex;flex-direction:column;gap:17px;min-width:0;max-width:100%}
 .robot-settings>*{min-width:0}
-.robot-settings>.button{position:sticky;bottom:14px;box-shadow:0 10px 24px -10px #26394c66}
 .robot-gap{margin-top:8px!important}
 .robot-key{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-6px 0 12px!important}
 .robot-note{margin:-6px 0 10px!important}
@@ -158,8 +155,7 @@
 .robot-emo img{width:100%;height:100%;object-fit:contain}
 .robot-log-emo img{width:26px;height:26px;object-fit:contain;vertical-align:middle;margin-left:6px}
 body.dark .robot-status.on{background:#32493f;color:#9fceb5}
-@media(max-width:1080px){.robot-workspace{grid-template-columns:minmax(0,1fr) 300px}}
-@media(max-width:760px){.robot-workspace{grid-template-columns:1fr}.lottery-sidebar.robot-sidebar{display:flex}.robot-power{width:100%;justify-content:space-between}}
+@media(max-width:760px){.robot-power{width:100%;justify-content:space-between}}
 
 /* 功能开关：机器人页最上面，每个功能一个开关，默认全关 */
 .robot-features{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px 18px;margin:0 0 18px;min-width:0}
@@ -238,3 +234,25 @@ body.dark .robot-pk-field:has(input:checked){background:#2d4038;border-color:#47
 .bot-mode .connection-grid{grid-template-columns:1fr}
 .bot-mode #robot-view{margin-top:22px}
 .bot-mode .events-list{max-height:300px}
+/* 机器人页分三个标签页：功能开关 / 话术设置 / 记录和数据。直播间选择条在标签上面，三页共用。 */
+.robot-rooms-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:14px 18px;margin:0 0 14px;min-width:0}
+.robot-rooms-card .robot-rooms-bar{margin:0;padding:0;border:0}
+.robot-tabs{display:flex;gap:4px;width:max-content;max-width:100%;overflow-x:auto;margin:0 0 16px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.robot-tab-button{display:flex;align-items:center;gap:6px;border:0;background:none;padding:9px 20px;border-radius:10px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.robot-tab-button:hover{color:var(--text);background:var(--surface-soft)}
+.robot-tab-button.active{color:var(--dark-text);background:linear-gradient(180deg,#42474c,#262c31)}
+.robot-tab-count{font-size:10px;line-height:16px;min-width:16px;padding:0 5px;border-radius:8px;background:#e0604b;color:#fff;text-align:center}
+.robot-tab-panel[hidden]{display:none!important}
+.robot-tab-panel>.robot-features{margin-bottom:17px}
+.robot-tools-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:17px;align-items:start}
+/* 话术设置：卡片像瀑布流一样排两三列，哪列短往哪列放（每张卡占几行由 robot-console.js 按高度算） */
+.robot-settings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));grid-auto-rows:4px;column-gap:17px;align-items:start}
+.robot-settings-grid .robot-settings{display:contents}
+.robot-settings-grid .lottery-card{margin:0}
+.robot-settings .button{width:100%;justify-content:center;padding:11px;font-size:12px}
+.robot-save-bar{position:sticky;bottom:14px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px;padding:10px 10px 10px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 24px -10px #26394c66}
+.robot-save-bar .lottery-help{margin:0}
+.robot-save-bar .button{flex:none;min-width:200px;justify-content:center;padding:11px 22px}
+.robot-records-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:17px;align-items:start}
+@media(max-width:900px){.robot-records-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.robot-save-bar .lottery-help{display:none}.robot-save-bar .button{flex:1}.robot-tabs{width:100%}.robot-tab-button{flex:1;justify-content:center;padding:9px 10px}}

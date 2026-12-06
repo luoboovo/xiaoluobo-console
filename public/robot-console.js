@@ -40,6 +40,7 @@ function render(next){
   const robotLocked=!robotAllows('robot');
   $('#robot-toggle').textContent=on?'停止机器人':robotLocked?'🔒 需要授权':'启动机器人';$('#robot-toggle').disabled=pending;
   $('#robot-outbox').textContent=`${robot.outbox} 条待发`;
+  const outboxTag=$('#robot-tab-outbox');outboxTag.hidden=!robot.outbox;outboxTag.textContent=robot.outbox||'';
   renderProviderOptions();
   const stamp=JSON.stringify(robot.config);
   if(!dirty&&stamp!==configStamp){
@@ -648,3 +649,19 @@ addEventListener('robot-rooms',event=>{rooms=event.detail;renderRooms();});
 roomAction({action:'list'}).catch(error=>toast(error.message,true));
 addEventListener('view-changed',event=>{if(event.detail==='robot')load().catch(error=>toast(error.message,true));});
 load().catch(error=>toast(error.message,true));
+// 标签页：功能开关 / 话术设置 / 记录和数据；记住上次看的那页（关掉控制台再开也还在）。
+const TAB_KEY='xlb-robot-tab';
+function showTab(name){
+  if(!document.querySelector(`[data-robot-panel="${name}"]`))name='switches';
+  for(const button of document.querySelectorAll('[data-robot-tab]')){const on=button.dataset.robotTab===name;button.classList.toggle('active',on);button.setAttribute('aria-selected',String(on));}
+  for(const panel of document.querySelectorAll('[data-robot-panel]'))panel.hidden=panel.dataset.robotPanel!==name;
+  try{localStorage.setItem(TAB_KEY,name);}catch{}
+}
+$('.robot-tabs').addEventListener('click',event=>{const button=event.target.closest('[data-robot-tab]');if(button)showTab(button.dataset.robotTab);});
+// 保存时有没填对的格子：先切到话术设置，浏览器才能把它指出来。
+form.addEventListener('invalid',()=>showTab('settings'),true);
+showTab((()=>{try{return localStorage.getItem(TAB_KEY);}catch{return null;}})()||'switches');
+// 话术设置的卡片：每张按自己的高度占几行网格，网格会把下一张放进最短的那列（瀑布流），左边右边都不会空一大块。
+const settingsGrid=$('.robot-settings-grid'),GRID_ROW=4,GRID_GAP=17;
+const sizer=new ResizeObserver(entries=>{for(const {target} of entries){const height=target.getBoundingClientRect().height;target.style.gridRowEnd=height?`span ${Math.ceil((height+GRID_GAP)/GRID_ROW)}`:'';}});
+for(const card of settingsGrid.querySelectorAll(':scope>.lottery-card,:scope>form>.lottery-card'))sizer.observe(card);
