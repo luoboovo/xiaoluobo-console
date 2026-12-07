@@ -142,7 +142,24 @@
     if (!row || !row.clientWidth) return bubble.width;
     return Math.min(bubble.width, row.clientWidth - config.size * 3.2);
   }
+  // 带短款图的整张气泡（天使兔）：长短切换选「短」一直用短款，「长」一直用长款；自动时先试短款，
+  // 用原来的字号一行放得下就用短款，放不下换长款（长款里再缩小字号、换行）。两款一样高。
   function styleSkin(skin, bubble) {
+    if (!(bubble.fixed && bubble.short)) return drawSkin(skin, bubble);
+    const short = { ...bubble, ...bubble.short };
+    if (bubble.length === 'long') return drawSkin(skin, bubble);
+    if (bubble.length === 'short') return drawSkin(skin, short);
+    drawSkin(skin, short, false);
+    if (!oneLine(skin)) drawSkin(skin, bubble); else fitText(skin);
+  }
+  function oneLine(skin) {
+    const box = skin.querySelector('.skin-text'), span = box?.firstElementChild;
+    if (!span || !skin.isConnected || !box.clientWidth) return true;
+    const size = Number(skin.dataset.font) || config.size;
+    box.style.fontSize = size + 'px'; span.classList.remove('clamped'); span.style.webkitLineClamp = '';
+    return span.scrollWidth <= box.clientWidth + 1 && span.offsetHeight <= size * 1.35 * 1.5;
+  }
+  function drawSkin(skin, bubble, fit = true) {
     // 气泡图用 border-image 画，里面的 <img> 只有弹幕里的小表情，别动它们。
     const { left, right, top, bottom } = bubble.box;
     // cap：两端固定不动的部分（可以比文字区宽，文字伸进两端里空着的气泡）；tile：中段平铺而不是拉长。
@@ -165,13 +182,15 @@
       borderWidth: `${px(height * top / 100)} ${px(capRight)} ${px(height * bottom / 100)} ${px(capLeft)}`,
       borderImageSource: `url("${bubble.image}")`, borderImageSlice: `${top}% ${cap.right}% ${bottom}% ${cap.left}% fill`,
       borderImageRepeat: bubble.tile ? 'round stretch' : 'stretch',
-      color: bubble.color
+      color: bubble.color,
+      // 气泡自己选的字体（本机没装时 fonts.js 从控制台下载）；没选就用弹幕姬默认字体。
+      fontFamily: bubble.family ? (window.LuoboFonts ? LuoboFonts.family(bubble.family) : `"${bubble.family}", sans-serif`) : ''
     });
     const text = skin.querySelector('.skin-text');
     text.style.margin = `0 ${px(-unit * (cap.right - right))} 0 ${px(-unit * (cap.left - left))}`;
-    text.classList.toggle('centered', bubble.fixed === true);
+    text.classList.toggle('centered', bubble.fixed === true && bubble.align !== 'left');
     skin.dataset.font = font;
-    fitText(skin, bubble);
+    if (fit) fitText(skin, bubble);
   }
   function fitText(skin) {
     const box = skin.querySelector('.skin-text');
@@ -278,6 +297,12 @@
   // 清空时连「已显示过」的记录一起清掉，重连后补的历史消息才会重新画出来。
   function clear() { chat.replaceChildren(); seen.clear(); lastGift = null; unread = 0; more.hidden = true; follow = true; }
   new ResizeObserver(() => { for (const skin of chat.querySelectorAll('.skin')) { const b = bubbles.get(skin.dataset.bubble); if (b) styleSkin(skin, b); } if (follow) chat.scrollTop = chat.scrollHeight; }).observe(chat);
+
+  // 气泡选了字体：读一次控制台的字体列表（本机没装的才知道去哪下载），字体到手后重新排一次气泡（字宽变了）。
+  const restyle = () => { for (const skin of chat.querySelectorAll('.skin[data-bubble]')) { const bubble = bubbles.get(skin.dataset.bubble); if (bubble) styleSkin(skin, bubble); } };
+  window.LuoboFonts?.ready();
+  window.addEventListener('luobo-fonts', restyle);
+  document.fonts?.addEventListener?.('loadingdone', restyle);
 
   // 控制台预览：没存好的设置草稿先在预览里生效（存好后服务器再推给所有画面）。
   // 「发几条试试」「清空」走服务器，预览、打开的窗口和 OBS 一起收到。

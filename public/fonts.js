@@ -107,6 +107,8 @@
       document.body.append(menu);
       addEventListener('resize', place); addEventListener('scroll', place, true);
     }
+    // 弹窗（<dialog> 打开时外面点不到、还会被盖住）里的字体框：列表放进这个弹窗里
+    const host = input.closest('dialog') || document.body; if (menu.parentElement !== host) host.append(menu);
     menu.hidden = false; fill(); ready().then(() => { if (target === input) fill(); });
   }
   function close() { if (menu) menu.hidden = true; target = null; }

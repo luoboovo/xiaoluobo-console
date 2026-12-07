@@ -6,7 +6,7 @@ const path = require('node:path');
 const WebSocket = require('ws');
 const { startServer } = require('../server.cjs');
 const { publicFile } = require('../lib/static-files.cjs');
-const { DanmakuBoard } = require('../lib/danmaku.cjs');
+const { DanmakuBoard, bubbleOf } = require('../lib/danmaku.cjs');
 
 const IMAGE = '/api/feeding/assets/' + 'a'.repeat(64) + '.png';
 const frames = list => list.join('').split('\n\n').map(frame => ({ type: frame.match(/^event: (.+)$/m)?.[1], data: frame.match(/^data: ([^\n]+)$/m)?.[1] })).filter(f => f.type);
@@ -79,8 +79,8 @@ test('定制气泡：口令切换、换回默认、权限、名字口令不能�
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
   try {
     const board = await new DanmakuBoard(dir).init();
-    assert.deepEqual(board.state.bubbles.map(b => b.keyword), ['切换萝卜专属气泡', '切换诉诉专属气泡', '切换茵茵专属气泡', '切换茵茵气泡2', '切换萌萌专属气泡', '切换绘绘的专属气泡', '切换小企鹅专属气泡', '切换小糖专属气泡', '切换安澜专属气泡'], '九个内置气泡');
-    for (const id of ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan']) await board.action({ action: 'delete_bubble', id });
+    assert.deepEqual(board.state.bubbles.map(b => b.keyword), ['切换萝卜专属气泡', '切换诉诉专属气泡', '切换茵茵专属气泡', '切换茵茵气泡2', '切换萌萌专属气泡', '切换绘绘的专属气泡', '切换小企鹅专属气泡', '切换小糖专属气泡', '切换安澜专属气泡', '切换天使兔气泡'], '十个内置气泡');
+    for (const id of ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny']) await board.action({ action: 'delete_bubble', id });
     assert.equal((await new DanmakuBoard(dir).init()).state.bubbles.length, 0, '删掉的内置气泡不会再冒出来');
     await assert.rejects(board.action({ action: 'save_bubble', bubble: { name: '没图' } }), /上传气泡图片/);
     await assert.rejects(board.action({ action: 'save_bubble', bubble: { name: '挤', image: IMAGE, box: { left: 60, right: 40 } } }), /文字区太小/);
@@ -120,7 +120,7 @@ test('诉诉专属气泡：老用户升级后补上并排在最前，两端固�
   try {
     await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [{ id: 'luobo', name: '萝卜专属气泡', keyword: '切换萝卜专属气泡', image: '/danmaku/bubbles/luobo.png' }], seeded: ['luobo'] }));
     const board = await new DanmakuBoard(dir).init();
-    assert.deepEqual(board.state.bubbles.map(b => b.id), ['susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'luobo']);
+    assert.deepEqual(board.state.bubbles.map(b => b.id), ['susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny', 'luobo']);
     const susu = board.state.bubbles[0];
     assert.equal(susu.image, '/danmaku/bubbles/susu-v4.png'); assert.equal(susu.tile, true);
     assert.ok(susu.cap.left > susu.box.left && susu.cap.right > susu.box.right, '两端（人物、小兔子）比文字区宽，文字可以伸进两端空着的气泡');
@@ -129,7 +129,7 @@ test('诉诉专属气泡：老用户升级后补上并排在最前，两端固�
     await board.action({ action: 'save_bubble', bubble: { ...susu, font: 120 } });
     const again = await new DanmakuBoard(dir).init();
     assert.deepEqual(again.state.bubbles[0].cap, susu.cap); assert.equal(again.state.bubbles[0].tile, true); assert.equal(again.state.bubbles[0].font, 120);
-    assert.equal(again.state.bubbles.length, 9, '删过或补过的内置气泡不会重复冒出来');
+    assert.equal(again.state.bubbles.length, 10, '删过或补过的内置气泡不会重复冒出来');
     await assert.rejects(board.action({ action: 'save_bubble', bubble: { name: '太宽', image: IMAGE, cap: { left: 60, right: 50 } } }), /两端太宽/);
     assert.ok(publicFile('/danmaku/bubbles/susu-v4.png'));
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
@@ -140,7 +140,7 @@ test('茵茵专属气泡：老用户升级后补上，整张原样不伸缩，�
   try {
     await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu'] }));
     const board = await new DanmakuBoard(dir).init();
-    assert.deepEqual(board.state.bubbles.map(b => b.id), ['yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan']);
+    assert.deepEqual(board.state.bubbles.map(b => b.id), ['yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny']);
     const yinyin = board.state.bubbles[0];
     assert.equal(yinyin.image, '/danmaku/bubbles/yinyin.png'); assert.equal(yinyin.fixed, true); assert.equal(yinyin.tile, false);
     assert.equal(yinyin.color, '#51435f');
@@ -158,7 +158,7 @@ test('萌萌专属气泡：老用户升级后补上，两端人物固定、中�
   try {
     await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2'] }));
     const board = await new DanmakuBoard(dir).init();
-    assert.deepEqual(board.state.bubbles.map(b => b.id), ['mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan']);
+    assert.deepEqual(board.state.bubbles.map(b => b.id), ['mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny']);
     const bubble = board.state.bubbles[0];
     assert.equal(bubble.name, '萌萌专属气泡'); assert.equal(bubble.image, '/danmaku/bubbles/mengmeng.png'); assert.equal(bubble.fixed, false); assert.equal(bubble.tile, true);
     assert.ok(bubble.cap.left >= bubble.box.left && bubble.cap.right >= bubble.box.right && bubble.cap.left + bubble.cap.right < 98);
@@ -173,7 +173,7 @@ test('茵茵气泡2：老用户升级后补上，两端固定、中间蕾丝段�
   try {
     await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin'] }));
     const board = await new DanmakuBoard(dir).init();
-    assert.deepEqual(board.state.bubbles.map(b => b.id), ['yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan']);
+    assert.deepEqual(board.state.bubbles.map(b => b.id), ['yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny']);
     const bubble = board.state.bubbles[0];
     assert.equal(bubble.name, '茵茵气泡2'); assert.equal(bubble.image, '/danmaku/bubbles/yinyin2-v2.png'); assert.equal(bubble.fixed, false); assert.equal(bubble.tile, true);
     assert.ok(bubble.cap.left > bubble.box.left && bubble.cap.right > bubble.box.right, '文字可以伸进两端空着的蕾丝');
@@ -187,7 +187,7 @@ test('诉诉专属气泡换了新图：老用户存的旧图自动换成新图�
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
   try {
     const old = { id: 'susu', name: '诉诉专属气泡', keyword: '换诉诉', image: '/danmaku/bubbles/susu.png', ratio: 777 / 233, box: { left: 41, right: 24.5, top: 50, bottom: 13.5 }, cap: { left: 51.87, right: 39.9 }, tile: true, width: 600, font: 120, who: 'fans' };
-    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [old], users: { 'bilibili:1': 'susu' }, seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan'] }));
+    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [old], users: { 'bilibili:1': 'susu' }, seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny'] }));
     const board = await new DanmakuBoard(dir).init();
     const susu = board.state.bubbles.find(b => b.id === 'susu');
     assert.equal(susu.image, '/danmaku/bubbles/susu-v4.png');
@@ -197,7 +197,7 @@ test('诉诉专属气泡换了新图：老用户存的旧图自动换成新图�
     assert.equal(board.bubbleFor({ uid: 1, platform: 'bilibili', medalLevel: 3 }), 'susu', '观众已经换上的气泡还在');
     // v3.8.4 的 susu-v2.png、v3.8.5 起的 susu-v3.png（骨头大的那版）也一样换成新图。
     for (const image of ['/danmaku/bubbles/susu-v2.png', '/danmaku/bubbles/susu-v3.png']) {
-      await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [{ ...old, image, ratio: 622 / 200 }], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan'] }));
+      await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [{ ...old, image, ratio: 622 / 200 }], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny'] }));
       assert.equal((await new DanmakuBoard(dir).init()).state.bubbles[0].image, '/danmaku/bubbles/susu-v4.png', image);
     }
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
@@ -206,7 +206,7 @@ test('诉诉专属气泡换了新图：老用户存的旧图自动换成新图�
 test('绘绘的专属气泡：老用户升级后补上，能切换自动 / 短 / 长并存住，别的气泡没有切换', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
   try {
-    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'xiaoqie', 'xiaotang', 'anlan'] }));
+    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny'] }));
     const board = await new DanmakuBoard(dir).init();
     assert.deepEqual(board.state.bubbles.map(b => b.id), ['huihui']);
     const bubble = board.state.bubbles[0];
@@ -235,7 +235,7 @@ test('绘绘的专属气泡：老用户升级后补上，能切换自动 / 短 /
 test('小企鹅专属气泡：老用户升级后补上，仓鼠和右端圆头固定、中间长条拉长，口令能切换', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
   try {
-    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaotang', 'anlan'] }));
+    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaotang', 'anlan', 'angel-bunny'] }));
     const board = await new DanmakuBoard(dir).init();
     assert.deepEqual(board.state.bubbles.map(b => b.id), ['xiaoqie']);
     const bubble = board.state.bubbles[0];
@@ -250,7 +250,7 @@ test('小企鹅专属气泡：老用户升级后补上，仓鼠和右端圆头�
 test('小糖专属气泡：老用户升级后补上，人物和右端蝴蝶结固定、中间长条拉长，能切换长短，口令能切换', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
   try {
-    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'anlan'] }));
+    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'anlan', 'angel-bunny'] }));
     const board = await new DanmakuBoard(dir).init();
     assert.deepEqual(board.state.bubbles.map(b => b.id), ['xiaotang']);
     const bubble = board.state.bubbles[0];
@@ -267,7 +267,7 @@ test('小糖专属气泡：老用户升级后补上，人物和右端蝴蝶结�
 test('安澜专属气泡：老用户升级后补上，人物和右端牡丹固定、中间花布框拉长，能切换长短，口令能切换，和别的气泡一样高', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
   try {
-    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang'] }));
+    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'angel-bunny'] }));
     const board = await new DanmakuBoard(dir).init();
     assert.deepEqual(board.state.bubbles.map(b => b.id), ['anlan']);
     const bubble = board.state.bubbles[0];
@@ -286,5 +286,50 @@ test('安澜专属气泡：老用户升级后补上，人物和右端牡丹固�
     await board.saving;
     await board.action({ action: 'bubble_length', id: 'anlan', length: 'short' });
     assert.equal((await new DanmakuBoard(dir).init()).state.bubbles[0].length, 'short');
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('天使兔气泡：老用户升级后补上；长短两张图整张原样显示、一样高，能切换长短，口令能切换；换图时短款跟着去掉', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
+  try {
+    await fs.writeFile(path.join(dir, 'danmaku.json'), JSON.stringify({ version: 1, bubbles: [], seeded: ['luobo', 'susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan'] }));
+    const board = await new DanmakuBoard(dir).init();
+    assert.deepEqual(board.state.bubbles.map(b => b.id), ['angel-bunny']);
+    const bubble = board.state.bubbles[0];
+    assert.equal(bubble.name, '天使兔气泡'); assert.equal(bubble.image, '/danmaku/bubbles/angel-bunny.png');
+    assert.equal(bubble.fixed, true); assert.equal(bubble.length, 'auto'); assert.equal(bubble.color, '#7a3a52');
+    assert.equal(bubble.short.image, '/danmaku/bubbles/angel-bunny-short.png');
+    assert.ok(bubble.short.ratio < bubble.ratio, '短款比长款窄');
+    assert.equal(bubble.short.box.top + bubble.short.box.bottom, bubble.box.top + bubble.box.bottom, '上下留白一样，两款一样高');
+    for (const file of [bubble.image, bubble.short.image]) assert.ok(publicFile(file), file);
+    assert.equal(board.command({ type: 'chat', uid: 13, platform: 'bilibili', user: '兔兔', text: '切换天使兔气泡' }).bubble, 'angel-bunny');
+    await board.saving;
+    await board.action({ action: 'bubble_length', id: 'angel-bunny', length: 'short' });
+    const again = (await new DanmakuBoard(dir).init()).state.bubbles[0];
+    assert.equal(again.length, 'short'); assert.deepEqual(again.short, bubble.short, '短款存盘后还在');
+    // 短款只给整张原样显示的气泡；乱填的图片地址不收
+    assert.equal(bubbleOf({ ...bubble, fixed: false }).short, undefined);
+    assert.equal(bubbleOf({ ...bubble, short: { ...bubble.short, image: 'https://evil.example/x.png' } }).short, undefined);
+    // 字靠左排；靠左也只给整张原样显示的气泡
+    assert.equal(bubble.align, 'left');
+    assert.equal(bubbleOf({ ...bubble, fixed: false }).align, undefined);
+    assert.equal(bubbleOf({ ...bubble, align: 'middle' }).align, undefined);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('专属气泡可以选字体（本机字体），存盘后还在，乱填的字体名不收', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'luobo-danmaku-font-'));
+  try {
+    const board = await new DanmakuBoard(dir).init();
+    assert.equal(board.state.bubbles[0].family, '', '内置气泡默认不换字体');
+    const first = board.state.bubbles[0];
+    await board.action({ action: 'save_bubble', bubble: { ...first, family: '  Microsoft   YaHei ' } });
+    assert.equal(board.state.bubbles.find(b => b.id === first.id).family, 'Microsoft YaHei');
+    await board.saving;
+    assert.equal((await new DanmakuBoard(dir).init()).state.bubbles.find(b => b.id === first.id).family, 'Microsoft YaHei', '重启后记得');
+    await assert.rejects(board.action({ action: 'save_bubble', bubble: { ...first, family: 'x"; } body { color: red' } }), /字体/);
+    await board.action({ action: 'save_bubble', bubble: { ...first, family: '' } });
+    assert.equal(board.state.bubbles.find(b => b.id === first.id).family, '');
+    await board.saving;
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });

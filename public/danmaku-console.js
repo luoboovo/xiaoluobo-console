@@ -100,13 +100,13 @@ api('/api/danmaku/state').then(render).catch(() => {});
 
 // —— 定制气泡编辑 ——
 let editing = null;
-const DEFAULT_BUBBLE = { name: '', keyword: '', who: 'all', image: '', ratio: 1672 / 941, box: { left: 48, right: 9, top: 33, bottom: 28 }, width: 360, font: 100, color: '#2b2b2b' };
+const DEFAULT_BUBBLE = { name: '', keyword: '', who: 'all', image: '', ratio: 1672 / 941, box: { left: 48, right: 9, top: 33, bottom: 28 }, width: 360, font: 100, family: '', color: '#2b2b2b' };
 function openEditor(bubble) {
   editing = structuredClone(bubble || { ...DEFAULT_BUBBLE, box: { ...DEFAULT_BUBBLE.box } });
   const f = bubbleForm.elements;
   f.name.value = editing.name; f.keyword.value = bubble ? editing.keyword : ''; f.who.value = editing.who;
   for (const side of ['left', 'right', 'top', 'bottom']) f[side].value = editing.box[side];
-  f.width.value = editing.width; f.font.value = editing.font; f.color.value = editing.color; f.colorHex.value = editing.color.toUpperCase();
+  f.width.value = editing.width; f.font.value = editing.font; f.family.value = editing.family || ''; window.LuoboFonts?.preview(f.family); f.color.value = editing.color; f.colorHex.value = editing.color.toUpperCase();
   $('#danmaku-bubble-delete').hidden = !bubble;
   $('#danmaku-bubble-title').textContent = bubble ? `编辑「${bubble.name}」` : '新建定制气泡';
   drawEditor();
@@ -117,7 +117,7 @@ function readEditor() {
   editing.name = f.name.value.trim(); editing.who = f.who.value;
   editing.keyword = f.keyword.value.trim() || (editing.name ? `切换${editing.name}` : '');
   for (const side of ['left', 'right', 'top', 'bottom']) editing.box[side] = Number(f[side].value);
-  editing.width = Number(f.width.value) || 300; editing.font = Number(f.font.value) || 100; editing.color = f.color.value;
+  editing.width = Number(f.width.value) || 300; editing.font = Number(f.font.value) || 100; editing.family = f.family.value.trim(); editing.color = f.color.value;
 }
 function drawEditor() {
   const stage = $('#danmaku-bubble-stage'), box = $('#danmaku-bubble-box'), img = $('#danmaku-bubble-image');
@@ -125,7 +125,7 @@ function drawEditor() {
   stage.classList.toggle('empty', !editing.image);
   if (editing.image) img.src = editing.image; else img.removeAttribute('src');
   stage.style.aspectRatio = String(editing.ratio);
-  Object.assign(box.style, { left: editing.box.left + '%', right: editing.box.right + '%', top: editing.box.top + '%', bottom: editing.box.bottom + '%', color: editing.color, justifyContent: editing.fixed ? 'center' : '', textAlign: editing.fixed ? 'center' : '' });
+  Object.assign(box.style, { left: editing.box.left + '%', right: editing.box.right + '%', top: editing.box.top + '%', bottom: editing.box.bottom + '%', color: editing.color, fontFamily: editing.family ? (window.LuoboFonts ? LuoboFonts.family(editing.family) : `"${editing.family}", sans-serif`) : '', justifyContent: editing.fixed && editing.align !== 'left' ? 'center' : '', textAlign: editing.fixed && editing.align !== 'left' ? 'center' : '' });
   // 编辑框里按实际宽度比例显示字号。
   const scale = stage.clientWidth / editing.width || 1;
   let size = 15 * editing.font / 100 * (editing.width / 300) * scale;
@@ -152,7 +152,7 @@ $('#danmaku-bubble-file').addEventListener('change', async event => {
   if (!file) return;
   try {
     const url = await upload(file), { w, h } = await imageSize(url);
-    editing.image = url; editing.ratio = Math.round(w / h * 10000) / 10000; delete editing.cap; editing.tile = false; editing.fixed = false; drawEditor();
+    editing.image = url; editing.ratio = Math.round(w / h * 10000) / 10000; delete editing.cap; delete editing.short; delete editing.align; editing.tile = false; editing.fixed = false; drawEditor();
   } catch (error) { toast(error.message, true); }
 });
 bubbleForm.addEventListener('submit', async event => {
