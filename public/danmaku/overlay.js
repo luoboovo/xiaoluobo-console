@@ -142,7 +142,7 @@
     if (!row || !row.clientWidth) return bubble.width;
     return Math.min(bubble.width, row.clientWidth - config.size * 3.2);
   }
-  // 带短款图的整张气泡（天使兔）：长短切换选「短」一直用短款，「长」一直用长款；自动时先试短款，
+  // 带短款图的整张气泡（沐沐的专属气泡）：长短切换选「短」一直用短款，「长」一直用长款；自动时先试短款，
   // 用原来的字号一行放得下就用短款，放不下换长款（长款里再缩小字号、换行）。两款一样高。
   function styleSkin(skin, bubble) {
     if (!(bubble.fixed && bubble.short)) return drawSkin(skin, bubble);

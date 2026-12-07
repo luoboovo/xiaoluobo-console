@@ -1,4 +1,4 @@
-# 用参考图生成弹幕姬「天使兔气泡」：public/danmaku/bubbles/angel-bunny.png（长款）和 angel-bunny-short.png（短款）
+# 用参考图生成弹幕姬「沐沐的专属气泡」：public/danmaku/bubbles/angel-bunny.png（长款）和 angel-bunny-short.png（短款）
 # 参考图：docs/danmaku-bubbles/angel-bunny-long-reference.webp / angel-bunny-short-reference.webp（小萝卜给的，透明底）。
 # 两张都是对称的名牌框，正中上方有兔耳朵、光环和大蝴蝶结，中间没法拉长，所以整张原样显示（fixed），
 # 字少用短款、字多用长款，两款一样高；字放不下时弹幕姬自己缩小字号、换行。
