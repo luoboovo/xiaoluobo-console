@@ -1,6 +1,8 @@
 // 礼物记录：一条礼物画成一张卡片（头像、昵称、礼物名、礼物图、×数量），礼物越值钱卡片越华丽。
 // 送礼人是舰长 / 提督 / 总督时，头像外面多一圈对应颜色的边框（蓝 / 紫 / 金）。
 // 卡片整张用 canvas 画，所以屏幕上看到的和「保存的图片」一模一样。
+// 打开了头像框（设置 record.frame）时，按身份 / 等级 / 金额给头像套上总督、提督、舰长的框图（gift-wall/frames.js），代替上面那圈边框。
+// 昵称、礼物说明、×数量三块字可以各选字体（设置 record.fonts，fonts.js 负责本机没装时下载）。
 // 用法：const list = new GiftRecord.List(容器, { max: 10, showAvatar: true }); 同一个 id 再 add 一次就是连刷，更新数量
 //       list.add({ id, user, face, guard, gift, icon, iconUrl, count, yuan, action, blind })
 (function (global) {
@@ -23,6 +25,12 @@
   const W = 380, SCALE = 2;
   const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
   const TEXT_FONT = '"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif';
+  const COUNT_FONT = '"Arial Black","Segoe UI Black",Impact,sans-serif';
+  const family = (name, fallback) => name && global.LuoboFonts ? global.LuoboFonts.family(name, fallback) : fallback;
+  // 设置 → 画卡片的选项
+  const options = settings => ({ showAvatar: settings?.record?.showAvatar !== false, frame: settings?.record?.frame || null, fonts: settings?.record?.fonts || {} });
+  // 画之前：框图和要下载的字体先准备好（画布不会自己等）
+  const ready = settings => Promise.all([global.GiftFrames ? global.GiftFrames.preload() : null, global.LuoboFonts ? global.LuoboFonts.loadAll(Object.values(settings?.record?.fonts || {})) : null]);
   const tierOf = yuan => { let t = TIERS[0]; for (const x of TIERS) if (yuan >= x.min) t = x; return t; };
 
   // 图片（头像 / 礼物图）只加载一次；加载不了就当没有，用文字或表情代替。
@@ -76,7 +84,9 @@
   }
 
   // 画一张卡片。rec: { user, gift, count, yuan, action, blind, guard, faceImg, iconImg, icon(表情) }
-  function drawCard(rec, canvas, { showAvatar = true } = {}) {
+  function drawCard(rec, canvas, { showAvatar = true, frame = null, fonts = {} } = {}) {
+    const nameFont = family(fonts.name, TEXT_FONT), lineFont = family(fonts.line, TEXT_FONT), countFont = family(fonts.count, COUNT_FONT);
+    const framed = showAvatar && global.GiftFrames ? global.GiftFrames.level(rec, frame) : 0;
     const tier = tierOf(rec.yuan || 0), h = tier.h, pad = 12, H = h + pad * 2;
     canvas = canvas || document.createElement('canvas');
     canvas.width = W * SCALE; canvas.height = H * SCALE;
@@ -133,19 +143,22 @@
         ctx.fillText(Array.from(String(rec.user || '观'))[0], cx, cy + 1);
       }
       ctx.restore();
-      if (guard) guardRing(ctx, cx, cy, r, guard);
-      if (tier.crown) { ctx.font = `${h * 0.36}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.translate(cx - r * 0.7, cy - r * 0.85); ctx.rotate(-0.45); ctx.fillText('👑', 0, 0); ctx.restore(); }
-      textX = h + 8;
+      // 头像框：套上框图就不画原来那圈边和皇冠（会挡住框顶上的徽章）
+      const drewFrame = framed && global.GiftFrames.draw(ctx, cx, cy, r, framed);
+      if (drewFrame) { textX = Math.max(h + 8, cx + global.GiftFrames.size(r) * 0.5 + 2); }
+      else if (guard) guardRing(ctx, cx, cy, r, guard);
+      if (tier.crown && !drewFrame) { ctx.font = `${h * 0.36}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.translate(cx - r * 0.7, cy - r * 0.85); ctx.rotate(-0.45); ctx.fillText('👑', 0, 0); ctx.restore(); }
+      textX = Math.max(textX, h + 8);
     }
 
     // 文字：昵称 + 「投喂 礼物名」
     const giftX = w - 112, textMax = giftX - textX - h * 0.5;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
-    ctx.font = `bold ${tier.h >= 66 ? 19 : 17}px ${TEXT_FONT}`;
+    ctx.font = `bold ${tier.h >= 66 ? 19 : 17}px ${nameFont}`;
     const name = fitText(ctx, rec.user || '观众', textMax);
     ctx.lineWidth = 3.5; ctx.strokeStyle = tier.ink; ctx.strokeText(name, textX, h * 0.47);
     ctx.fillStyle = '#ffffff'; ctx.fillText(name, textX, h * 0.47);
-    ctx.font = `bold 12px ${TEXT_FONT}`;
+    ctx.font = `bold 12px ${lineFont}`;
     const line = fitText(ctx, rec.blind ? `${rec.blind} 爆出 ${rec.gift}` : `${rec.action || '投喂'} ${rec.gift || '礼物'}`, textMax);
     ctx.lineWidth = 3; ctx.strokeText(line, textX, h * 0.8);
     ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillText(line, textX, h * 0.8);
@@ -161,7 +174,7 @@
     // ×数量：斜体粗字、渐变填充、深色描边
     const count = 'x' + (rec.count || 1);
     const size = tier.h >= 66 ? 30 : 26;
-    ctx.font = `italic 900 ${size}px "Arial Black","Segoe UI Black",Impact,sans-serif`;
+    ctx.font = `italic 900 ${size}px ${countFont}`;
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     const cg = ctx.createLinearGradient(0, gy - size / 2, 0, gy + size / 2);
     cg.addColorStop(0, tier.count[0]); cg.addColorStop(1, tier.count[1]);
@@ -172,8 +185,8 @@
   }
 
   // 把一组记录拼成一张长图（像礼物流水那样从上到下排）
-  function longImage(records, { background = '', showAvatar = true } = {}) {
-    const cards = records.map(rec => drawCard(rec, undefined, { showAvatar }));
+  function longImage(records, { background = '', ...card } = {}) {
+    const cards = records.map(rec => drawCard(rec, undefined, card));
     const height = cards.reduce((sum, c) => sum + c.height, 0) + 8 * SCALE;
     const out = document.createElement('canvas');
     out.width = W * SCALE; out.height = height;
@@ -198,9 +211,18 @@
 
   // 屏幕上的记录列表：新礼物从上面滑进来；同一条记录（同一个 id，服务器把连刷合并成一条）再来就在原卡片上更新数量、弹一下。
   class List {
-    constructor(root, { max = 10, showAvatar = true } = {}) {
-      Object.assign(this, { root, max, showAvatar }); this.items = [];
+    constructor(root, { max = 10, showAvatar = true, frame = null, fonts = {} } = {}) {
+      Object.assign(this, { root, max, showAvatar, frame, fonts }); this.items = [];
       root.classList.add('gift-record-list');
+    }
+    // settings：礼物墙设置（record.max / showAvatar / frame / fonts）；字体、框图准备好以后整列重画
+    setSettings(settings) {
+      const next = options(settings), stamp = JSON.stringify(next);
+      this.max = settings?.record?.max || this.max; this.trim();
+      if (stamp === this.stamp) return;
+      this.stamp = stamp; Object.assign(this, next);
+      for (const it of this.items) this.paint(it, false);
+      ready(settings).then(() => { if (this.stamp === stamp) for (const it of this.items) this.paint(it, false); });
     }
     setOptions({ max = this.max, showAvatar = this.showAvatar } = {}) {
       const repaint = showAvatar !== this.showAvatar;
@@ -212,7 +234,7 @@
     async add(input, { quiet = false } = {}) {
       const same = input.id && this.items.find(it => it.rec.id === input.id);
       if (same) {
-        Object.assign(same.rec, { count: input.count, yuan: input.yuan, guard: input.guard });
+        Object.assign(same.rec, { count: input.count, yuan: input.yuan, guard: input.guard, fans: input.fans, wealth: input.wealth });
         this.paint(same, !quiet);
         return same.rec;
       }
@@ -239,7 +261,7 @@
     }
     paint(item, bump) {
       const tier = tierOf(item.rec.yuan);
-      const canvas = drawCard(item.rec, item.el.querySelector('canvas') || undefined, { showAvatar: this.showAvatar });
+      const canvas = drawCard(item.rec, item.el.querySelector('canvas') || undefined, { showAvatar: this.showAvatar, frame: this.frame, fonts: this.fonts });
       if (!canvas.parentNode) item.el.appendChild(canvas);
       item.el.className = `gift-record tier-${tier.key}${tier.shine ? ' shine' : ''}`;
       item.el.style.setProperty('--card-h', canvas.style.height);
@@ -249,5 +271,5 @@
     clear() { for (const it of this.items) it.el.remove(); this.items = []; }
   }
 
-  global.GiftRecord = { TIERS, GUARDS, tierOf, drawCard, longImage, prepare, loadImage, proxied, List, WIDTH: W };
+  global.GiftRecord = { TIERS, GUARDS, tierOf, options, ready, drawCard, longImage, prepare, loadImage, proxied, List, WIDTH: W };
 })(window);

@@ -84,3 +84,9 @@ body.combo .countdown:not(.finished){display:grid;place-content:center;text-alig
 .combo-float-item .who{color:#ffe7a6}.combo-float-item .verb{opacity:.7;font-size:.8em;font-weight:400}
 .combo-float-item b{font-weight:900;font-size:1.12em;color:var(--add-light)}.combo-float-item b[data-kind=reduce]{color:var(--reduce-light)}
 .combo-icon:empty{display:none}
+
+/* 合体模式各块的字体：控制台里选了才换 */
+body[data-font-title] .combo-title{font-family:var(--font-title)!important}
+body[data-font-name] .combo-name{font-family:var(--font-name)!important}
+body[data-font-effect] .combo-effect{font-family:var(--font-effect)!important}
+body[data-font-float] .combo-float-item{font-family:var(--font-float)!important}

@@ -6,6 +6,7 @@ const {pipeline} = require('node:stream/promises');
 const QRCode = require('qrcode');
 const { ConsoleServices } = require('./lib/services.cjs');
 const { safeFace, createAvatarCache } = require('./lib/avatar.cjs');
+const { FontLibrary } = require('./lib/fonts.cjs');
 const { imageType } = require('./lib/image-type.cjs');
 const { servePublic } = require('./lib/static-files.cjs');
 const {createImageRenderer,imageEdge}=require('./lib/render-images.cjs');
@@ -161,6 +162,8 @@ async function startServer(options = {}) {
   const schedulePrune=()=>{clearTimeout(pruneTimer);pruneTimer=setTimeout(prune,30000);pruneTimer.unref();};
   prune();
   const avatars = createAvatarCache(services);
+  // 本机字体库：控制台选字体用，画面在别的电脑上打开时也从这里取字体文件
+  const fontLibrary = options.fontLibrary || new FontLibrary();
   const clients = new Set();
   const write = (res, frame) => {
     if (res.destroyed) { clients.delete(res); return; }
@@ -665,6 +668,7 @@ async function startServer(options = {}) {
       res.writeHead(200,{'Content-Type':type,'Cache-Control':'public, max-age=600'});
       res.end(body);
     },
+    '/api/fonts': async (_res,url) => ({ fonts: await fontLibrary.publicList({ refresh: url.searchParams.get('refresh') === '1' }) }),
     '/api/templates': () => templates.list(),
     '/api/obs/status': () => obs.status(),
     '/api/gift-snapshot/state': (_res,url) => snapshotState(url.searchParams.get('room')||'main'),
@@ -685,6 +689,13 @@ async function startServer(options = {}) {
       const cover=nowPlaying?.cover(hash);
       if(!cover){res.statusCode=404;return {error:'没有这张封面'};}
       res.writeHead(200,{'Content-Type':cover.type,'Content-Length':cover.bytes.length,'Cache-Control':'public, max-age=86400, immutable','X-Content-Type-Options':'nosniff'});res.end(cover.bytes);
+    }],
+    // 字体文件：只给扫描到的字体（按编号找），浏览器缓存一天
+    [/^\/api\/fonts\/file\/([a-f0-9]{16})$/, async (res,req,id) => {
+      const font = await fontLibrary.file(id);
+      if (!font) { res.statusCode = 404; return { error: '没有这个字体' }; }
+      const body = await require('node:fs/promises').readFile(font.path);
+      res.writeHead(200,{'Content-Type':font.type,'Content-Length':body.length,'Cache-Control':'public, max-age=86400'}); res.end(body);
     }],
     [/^\/api\/overtime\/media\/([a-f0-9]{64}\.(?:png|jpg|gif|webp|mp4|webm))$/, (res,req,name) => serveMedia(req,res,games[services.platform].dir,name)],
     [/^\/api\/feeding\/assets\/([a-f0-9]{64}\.(?:png|jpg|gif|webp|bmp|wav|mp3|ogg|m4a))$/, (res,req,name) => serveAsset(res,games[services.platform].dir,name)],

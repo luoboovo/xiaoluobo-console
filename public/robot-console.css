@@ -256,3 +256,4 @@ body.dark .robot-pk-field:has(input:checked){background:#2d4038;border-color:#47
 .robot-records-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:17px;align-items:start}
 @media(max-width:900px){.robot-records-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.robot-save-bar .lottery-help{display:none}.robot-save-bar .button{flex:1}.robot-tabs{width:100%}.robot-tab-button{flex:1;justify-content:center;padding:9px 10px}}
+.robot-answer-box{margin-top:14px;padding-top:12px;border-top:1px dashed #d8dee8}.robot-answer-box h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}

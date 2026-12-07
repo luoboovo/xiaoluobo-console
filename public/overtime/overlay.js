@@ -9,6 +9,9 @@
   $('.overtime-overlay').classList.toggle('gift-panel-surface',!!panelId);
   $('#rules').hidden = !panelId;
   let state, panelStyleStamp, rulesMarkup;
+  // 字体列表读到以后（本机没装的字体这时才知道去哪下载）重新套一次字体
+  if (typeof addEventListener === 'function') addEventListener('luobo-fonts', () => { panelStyleStamp = ''; if (state) { applyLook(state.config.look); window.OvertimeCombo?.refreshFonts?.(); if (panelId) render(state); } });
+  window.LuoboFonts?.ready();
   if (window.overtimeWindow) {
     document.body.classList.add('desktop-drag');
     for (const region of document.querySelectorAll('.overlay-header,.timer-panel,#rules,#combo-panel,#combo-texts,#resize,#media-stage')) {
@@ -29,6 +32,8 @@
   // 外观：背景颜色 + 不透明度（0 = 完全透明，连边框阴影一起去掉）+ 文字颜色。
   function applyLook(look) {
     if (!look) return;
+    // 倒计时数字 / 下班文字 / 送礼特效文字的字体（空 = 皮肤自带）
+    if (window.LuoboFonts) LuoboFonts.apply(document.body,'font',look.fonts || {});
     const surface = $('.overtime-overlay'), hex = look.background, alpha = look.opacity / 100;
     // 皮肤自带配色：选了皮肤就不用控制台里的背景/文字颜色。
     surface.dataset.skin = look.skin || 'default';

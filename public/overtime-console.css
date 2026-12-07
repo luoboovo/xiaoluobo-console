@@ -55,3 +55,4 @@
 .overtime-custom-image.selected{z-index:2;outline:2px dashed #3d8bd0;outline-offset:2px}
 .overtime-custom-remove{position:absolute;top:-12px;right:-12px;width:24px;height:24px;border:0;border-radius:50%;background:#e05561;color:#fff;font-size:16px;line-height:1;cursor:pointer;box-shadow:0 2px 6px #0004}
 .overtime-custom-resize{position:absolute;right:-8px;bottom:-8px;width:16px;height:16px;border:2px solid #fff;border-radius:50%;background:#3d8bd0;box-shadow:0 1px 4px #0005;cursor:nwse-resize}
+.overtime-random-mode{display:grid;gap:6px;margin:12px 0 4px;font-size:13px;font-weight:700}.overtime-random-mode select{font-weight:400}

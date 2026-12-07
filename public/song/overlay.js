@@ -35,6 +35,8 @@ function render(){
   const c=game.config,style=c.style;
   board.className=`style-${style} ${c.transparent?'see':'solid'}`;
   document.documentElement.style.setProperty('--scale',String((c.font_scale||100)/100));
+  // 每块的字体（空 = 跟风格）
+  window.LuoboFonts?.apply(board,'font',c.fonts||{});
   for(const [key,prop,attr] of [['text_color','--text-color','text'],['sub_color','--sub-color','sub']]){
     if(c[key]){board.style.setProperty(prop,c[key]);board.dataset[attr]='';}else{board.style.removeProperty(prop);delete board.dataset[attr];}
   }
@@ -172,3 +174,7 @@ source.addEventListener('song-request',event=>{
 source.addEventListener('song-audio',event=>audio(JSON.parse(event.data)));
 source.onopen=()=>{$('#connection').hidden=true;};
 source.onerror=()=>{$('#connection').textContent='连接中断，正在重连…';$('#connection').hidden=false;};
+
+// 字体列表读到以后（本机没装的字体才知道去哪下载）再套一次
+if(typeof addEventListener==='function')addEventListener('luobo-fonts',()=>{if(game)LuoboFonts.apply(board,'font',game.config.fonts||{});});
+window.LuoboFonts?.ready();

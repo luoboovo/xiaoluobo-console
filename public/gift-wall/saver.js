@@ -8,8 +8,8 @@
     timers.delete(rec.id);
     if (!settings?.record?.save) return;
     try {
-      const full = await GiftRecord.prepare(GiftRecord.proxied(rec));
-      const png = GiftRecord.drawCard(full, undefined, { showAvatar: settings.record.showAvatar }).toDataURL('image/png');
+      const [full] = await Promise.all([GiftRecord.prepare(GiftRecord.proxied(rec)), GiftRecord.ready(settings)]);
+      const png = GiftRecord.drawCard(full, undefined, GiftRecord.options(settings)).toDataURL('image/png');
       const response = await fetch('/api/gift-wall/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: rec.id, count: rec.count, png }) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || '存图失败');
     } catch (error) {

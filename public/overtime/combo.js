@@ -43,10 +43,14 @@
       const node = document.createElement('div'), inner = document.createElement('span');
       node.className = 'combo-text'; place(node,item); node.dataset.align = item.align;
       inner.textContent = item.text; node.append(inner);
+      if (item.font && window.LuoboFonts) node.style.fontFamily = LuoboFonts.family(item.font);
       node.style.fontSize = `${item.size}px`; node.style.color = item.color; node.style.fontWeight = item.bold ? 900 : 500; node.style.setProperty('--stroke',item.stroke);
       return node;
     }));
   }
+  // 合体模式各块的字体（面板标题、礼物名、作用文字、飘字）套在 body 上；关掉合体就清掉
+  function applyFonts() { if (window.LuoboFonts && combo) LuoboFonts.apply(document.body,'font',Object.fromEntries(Object.entries(combo.fonts || {}).map(([key,value]) => [key,combo.enabled ? value : '']))); }
+  function refreshFonts() { if (!combo?.enabled) return; applyFonts(); renderTexts(); requestAnimationFrame(fitPanel); }
   function drop(id) { const entry = shown.get(id); if (!entry) return; clearTimeout(entry.timer); entry.animation?.cancel(); entry.node?.remove(); shown.delete(id); }
   function spawn(entry) {
     const item = entry.item, layout = Overtime.floatLayout(combo), text = Overtime.floatText(item,combo.float.show_user);
@@ -94,6 +98,7 @@
       stamp = next; combo = state.config.combo;
       document.body.classList.toggle('combo',combo.enabled);
       panel.hidden = texts.hidden = !combo.enabled;
+      applyFonts();
       const clock = $('.overtime-overlay');
       if (!combo.enabled) {
         stage.style.cssText = ''; for (const key of ['left','top','width','height']) clock.style.removeProperty(key);
@@ -111,5 +116,5 @@
   }
   new ResizeObserver(scale).observe(document.documentElement);
   panel.addEventListener('load',fitPanel,true); document.fonts?.ready.then(fitPanel);
-  window.OvertimeCombo = { render };
+  window.OvertimeCombo = { render, refreshFonts };
 })();

@@ -27,7 +27,7 @@ test('合体模式设置：默认关闭、缺项补默认、越界和非法值�
   assert.deepEqual(O.normalizeCombo(O.normalizeCombo()),O.normalizeCombo());
   const combo = O.normalizeCombo({ enabled:true, panel:{ lines:[1,2], labels:{ 'id:1':' 好运 ', 'id:2':' ' } }, texts:[{ text:' 距离\n成功 ', x:1, y:2, w:50, h:5 }] });
   assert.deepEqual(combo.panel.labels,{ 'id:1':'好运' });
-  assert.deepEqual(combo.texts[0],{ text:'距离\n成功', x:1, y:2, w:50, h:5, size:32, color:'#ffffff', stroke:'#000000', bold:true, align:'center' });
+  assert.deepEqual(combo.texts[0],{ text:'距离\n成功', x:1, y:2, w:50, h:5, size:32, color:'#ffffff', stroke:'#000000', bold:true, align:'center', font:'' });
   const text = { text:'字', x:0, y:0, w:50, h:5 };
   for (const bad of [null,[],{ enabled:'1' },{ width:10 },{ clock:{ x:0, y:0, w:1, h:20 } },{ panel:{ theme:'toString' } },{ panel:{ flow:'x' } },{ panel:{ per_line:0 } },{ panel:{ lines:[0] } },{ panel:{ title:'字'.repeat(21) } },{ panel:{ order:['x'] } },{ panel:{ labels:{ 'id:1':'字'.repeat(31) } } },{ float:{ seconds:1 } },{ float:{ style:'x' } },{ add_color:'red' },{ texts:[{ ...text, text:' ' }] },{ texts:[{ ...text, color:'red' }] },{ texts:Array(11).fill(text) }])
     assert.throws(() => O.normalizeCombo(bad),undefined,JSON.stringify(bad));

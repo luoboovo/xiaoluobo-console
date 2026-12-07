@@ -93,6 +93,7 @@ function render(next){
   $('#song-transparent').checked=c.transparent;$('#song-transparent').disabled=pending;
   if(document.activeElement!==$('#song-scale')){$('#song-scale').value=c.font_scale;$('#song-scale-value').textContent=c.font_scale+'%';}
   $('#song-scale').disabled=pending;
+  for(const input of document.querySelectorAll('[data-song-font]'))if(document.activeElement!==input){input.value=c.fonts?.[input.dataset.songFont]||'';window.LuoboFonts?.preview(input);}
   for(const [key,id] of [['text_color','text'],['sub_color','sub']]){
     const input=$(`#song-${id}-color`);if(document.activeElement!==input)input.value=c[key]||defaultColors[c.style][id];
     input.classList.toggle('song-color-auto',!c[key]);input.disabled=pending;
@@ -124,6 +125,8 @@ $('#song-add').addEventListener('submit',event=>{
 });
 $('#song-styles').addEventListener('change',event=>{if(event.target.name==='song-style')act({action:'configure',config:{style:event.target.value}},'画面风格已切换');});
 $('#song-scale').addEventListener('input',event=>{$('#song-scale-value').textContent=event.target.value+'%';});
+// 字体：每块单独选，选好（或填完离开输入框）马上保存
+$('#song-fonts').addEventListener('change',event=>{const input=event.target.closest('[data-song-font]');if(!input)return;const label=input.closest('label').firstChild.textContent;act({action:'configure',config:{fonts:{[input.dataset.songFont]:input.value.trim()}}},input.value.trim()?`${label}的字体改成「${input.value.trim()}」`:`${label}恢复成风格自带的字体`);});
 $('#song-scale').addEventListener('change',event=>act({action:'configure',config:{font_scale:Number(event.target.value)}},`字号改成 ${event.target.value}%`));
 for(const [key,id,label] of [['text_color','text','歌名颜色'],['sub_color','sub','小字颜色']]){
   $(`#song-${id}-color`).addEventListener('change',event=>act({action:'configure',config:{[key]:event.target.value}},`${label}已修改`));

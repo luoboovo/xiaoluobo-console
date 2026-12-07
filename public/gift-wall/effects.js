@@ -38,13 +38,20 @@
       return c;
     });
   }
-  function roundFace(img, guard) {
-    return cached('face:' + img.src + ':' + (guard || 0), () => {
-    const size = 44, c = document.createElement('canvas'); c.width = c.height = size + 8;
-    const ctx = c.getContext('2d'), r = size / 2, m = r + 4;
-    ctx.beginPath(); ctx.arc(m, m, r + 3, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-    if (GUARD_RING[guard]) { ctx.beginPath(); ctx.arc(m, m, r + 1.6, 0, Math.PI * 2); ctx.lineWidth = 2.4; ctx.strokeStyle = GUARD_RING[guard]; ctx.stroke(); }
-    ctx.save(); ctx.beginPath(); ctx.arc(m, m, r, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(img, m - r, m - r, size, size); ctx.restore();
+  // 圆头像（44px）：c.unit = 头像那块原来占的边长（44 + 8），c.cx / c.cy = 头像圆心在小画布里的位置。
+  // frame：1 总督 / 2 提督 / 3 舰长框（gift-wall/frames.js），套框时画布更大，头像还在框的圆洞里。
+  function roundFace(img, guard, frame = 0) {
+    const Frames = global.GiftFrames, framed = frame && Frames && Frames.ready(frame) ? frame : 0;
+    return cached('face:' + img.src + ':' + (guard || 0) + ':' + framed, () => {
+    const size = 44, r = size / 2, c = document.createElement('canvas');
+    const s = framed ? Frames.size(r) : 0, cx = framed ? Frames.HOLE.x * s + 1 : r + 4, cy = framed ? Frames.HOLE.y * s + 1 : r + 4;
+    c.width = c.height = framed ? Math.ceil(s) + 2 : size + 8;
+    const ctx = c.getContext('2d');
+    ctx.beginPath(); ctx.arc(cx, cy, r + 3, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    if (!framed && GUARD_RING[guard]) { ctx.beginPath(); ctx.arc(cx, cy, r + 1.6, 0, Math.PI * 2); ctx.lineWidth = 2.4; ctx.strokeStyle = GUARD_RING[guard]; ctx.stroke(); }
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(img, cx - r, cy - r, size, size); ctx.restore();
+    if (framed) Frames.draw(ctx, cx, cy, r, framed);
+    c.unit = size + 8; c.cx = cx; c.cy = cy;
     return c;
     });
   }
@@ -326,7 +333,9 @@
 
     // ---------- 上升 + 果冻抽动（速度、摇摆、弹跳、抽动、大小都能调） ----------
     rise(gift = {}, count = 3) {
-      const face = gift.faceImg ? roundFace(gift.faceImg, gift.guard) : null, icon = sprite(gift.icon, gift.iconImg);
+      // 设置里可以关掉头像（rise.avatar）；头像框打开且勾了「特效里也套框」时套上框
+      const frame = this.avatarFrame && this.avatarFrame.fx && global.GiftFrames ? global.GiftFrames.level(gift, this.avatarFrame) : 0;
+      const face = gift.faceImg && this.rules.rise.avatar !== false ? roundFace(gift.faceImg, gift.guard, frame) : null, icon = sprite(gift.icon, gift.iconImg);
       for (let i = 0; i < count; i++) {
         this.later(() => {
           if (this.floaters.length >= MAX_FLOATERS) return;
@@ -362,7 +371,7 @@
         this.place(ctx, x, f.y - hop, rot, sx, sy);
         const d = f.d;
         ctx.drawImage(f.sprite, -d / 2, -d / 2, d, d);
-        if (f.face) ctx.drawImage(f.face, d * 0.1, d * 0.06, 30, 30);
+        if (f.face) { const k = 30 / f.face.unit; ctx.drawImage(f.face, d * 0.1 + 15 - f.face.cx * k, d * 0.06 + 15 - f.face.cy * k, f.face.width * k, f.face.height * k); }
       }
       this.reset(ctx); ctx.globalAlpha = 1;
       const list = this.floaters; let n = 0;

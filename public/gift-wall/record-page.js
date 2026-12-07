@@ -7,7 +7,7 @@
   const off = document.getElementById('off');
   let enabled = null;
   function applyState(state) {
-    list.setOptions({ max: state.settings.record.max, showAvatar: state.settings.record.showAvatar });
+    list.setSettings(state.settings);
     const wasOn = enabled;
     enabled = !!state.enabled;
     off.hidden = enabled || !preview;

@@ -78,9 +78,9 @@ function render(next) {
   if (!timeDirty && stamp !== timeStamp) {
     timeStamp = stamp; $('#overtime-initial').value = machine.config.initial_text; $('#overtime-unit').value = machine.config.time_unit; $('#overtime-default-lock').checked = !machine.config.clear_lock_default_unlocked;
   }
-  const nextRulesStamp = JSON.stringify(machine.config.gift_rules);
+  const nextRulesStamp = JSON.stringify([machine.config.gift_rules,machine.config.random_mode]);
   if (!rulesDirty && nextRulesStamp !== rulesStamp) {
-    rulesStamp = nextRulesStamp; ruleList.replaceChildren(); machine.config.gift_rules.forEach(addRule);
+    rulesStamp = nextRulesStamp; ruleList.replaceChildren(); machine.config.gift_rules.forEach(addRule); $('#overtime-random-mode').value = machine.config.random_mode || 'each';
   }
   const selected = $('#overtime-test-rule').value;
   $('#overtime-test-rule').innerHTML = machine.config.gift_rules.map((rule,index) => `<option value="${index}">${escapeHtml(rule.gift_name)} · ${escapeHtml(Overtime.ruleText(rule))}</option>`).join('');
@@ -115,7 +115,7 @@ $('#overtime-people-next').addEventListener('click', () => { if (machine) people
 window.addEventListener('view-changed', renderStatistics);
 function config(settingsForm) {
   if (settingsForm === form) return {...machine.config,initial_text:$('#overtime-initial').value.trim(),time_unit:$('#overtime-unit').value,clear_lock_default_unlocked:!$('#overtime-default-lock').checked};
-  return { ...machine.config, gift_rules:Array.from(ruleList.children).map(row => {
+  return { ...machine.config, random_mode:$('#overtime-random-mode').value, gift_rules:Array.from(ruleList.children).map(row => {
     if (!row.dataset.giftName) throw new Error('请从礼物库选择每条规则的礼物');
     const media = rowMedia(row);
     return { gift_name:row.dataset.giftName, gift_id:Number(row.dataset.giftId), operation:row.querySelector('select').value, value:Number(row.querySelector('.rule-value').value), ...(row.classList.contains('is-random') ? {value_max:Number(row.querySelector('.rule-value-max').value)} : {}), ...(row.classList.contains('is-timed') ? {unit:row.querySelector('.rule-unit').value} : {}), ...(media ? {media} : {}) };
@@ -262,11 +262,12 @@ function renderLook() {
   lookForm.elements.background.value = look.background; lookForm.elements.text_color.value = look.text_color;
   lookForm.elements.opacity.value = look.opacity; $('#overtime-look-opacity-value').textContent = `${look.opacity}%`;
   if (document.activeElement !== lookForm.elements.done_text) lookForm.elements.done_text.value = look.done_text;
+  for (const key of Object.keys(Overtime.LOOK_FONTS)) { const input = lookForm.elements[`font.${key}`]; if (document.activeElement !== input) { input.value = look.fonts?.[key] || ''; window.LuoboFonts?.preview(input); } }
   lookSkinUi(lookForm.elements.skin.value);
 }
 lookForm.addEventListener('submit', event => event.preventDefault());
 lookForm.addEventListener('input', () => {
-  const f = lookForm.elements, look = { skin:f.skin.value || 'default', images:customImages.map(({asset,x,y,w}) => ({asset,x,y,w})), clock:customClock, background:f.background.value, text_color:f.text_color.value, opacity:Number(f.opacity.value), done_text:f.done_text.value.trim() };
+  const f = lookForm.elements, look = { skin:f.skin.value || 'default', images:customImages.map(({asset,x,y,w}) => ({asset,x,y,w})), clock:customClock, background:f.background.value, text_color:f.text_color.value, opacity:Number(f.opacity.value), done_text:f.done_text.value.trim(), fonts:Object.fromEntries(Object.keys(Overtime.LOOK_FONTS).map(key => [key,f[`font.${key}`].value.trim()])) };
   $('#overtime-look-opacity-value').textContent = `${look.opacity}%`; lookSkinUi(look.skin);
   const revision = ++lookRevision; lookPending = true; clearTimeout(lookTimer);
   if (!look.done_text) return;
@@ -302,7 +303,7 @@ for(let [id,query,label,size] of [['#overtime-copy-url','capture=1','加班机',
 });
 const panelList = $('#gift-panel-list');
 function panelStyle(row) {
-  const style = {transparent:row.querySelector('.panel-transparent').checked,background:row.querySelector('.panel-background').value,show_gift_name:row.querySelector('.panel-show-gift-name').checked,gift_text_gap:Number(row.querySelector('.panel-text-gap').value)};
+  const style = {transparent:row.querySelector('.panel-transparent').checked,background:row.querySelector('.panel-background').value,show_title:row.querySelector('.panel-show-title').checked,show_gift_name:row.querySelector('.panel-show-gift-name').checked,gift_text_gap:Number(row.querySelector('.panel-text-gap').value)};
   for (const key of Object.keys(Overtime.textGroups)) {
     const group = row.querySelector(`[data-text-group="${key}"]`);
     style[key] = {font:group.querySelector('.text-font').value.trim(),size:Number(group.querySelector('.text-size').value),color:group.querySelector('.text-color').value,stroke_color:group.querySelector('.text-stroke-color').value,stroke_width:Number(group.querySelector('.text-stroke-width').value)};
@@ -322,8 +323,8 @@ function addPanelEntry(list, entry = {gift_id:0,gift_name:'',text:''}) {
 function addPanelStyleSettings(row,panel) {
   const style = Overtime.normalizePanelStyle(panel.style), controls = document.createElement('details');
   controls.className = 'panel-style-settings';
-  controls.innerHTML = `<summary>样式设置 <span>背景 · 字体 · 描边</span></summary><div class="panel-style-background"><label><input type="checkbox" class="panel-transparent"${style.transparent ? ' checked' : ''}>背景透明</label><label>背景颜色<input type="color" class="panel-background" value="${style.background}" aria-label="背景颜色"></label></div><div class="panel-style-target"><label>设置文字<select class="panel-text-target">${Object.entries(Overtime.textGroups).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select></label><button type="button" class="text-button" data-panel-action="outline-preset">黑字白描边</button></div>${Object.entries(Overtime.textGroups).map(([key,label]) => {const text = style[key];return `<fieldset data-text-group="${key}"${key !== 'title' ? ' hidden' : ''} aria-label="${label}样式"><div class="panel-style-fields"><label class="panel-font-field">字体<input class="text-font" list="panel-fonts" value="${escapeHtml(text.font)}" maxlength="60" required placeholder="选择或输入字体名称"></label><label>字号（px）<input type="number" class="text-size" value="${text.size}" min="8" max="120" step="1" required></label><label>文字颜色<input type="color" class="text-color" value="${text.color}"></label><label>描边颜色<input type="color" class="text-stroke-color" value="${text.stroke_color}"></label><label>描边粗细（px）<input type="number" class="text-stroke-width" value="${text.stroke_width}" min="0" max="8" step="0.5" required></label></div></fieldset>`;}).join('')}<p class="overtime-note">描边设为0可关闭。字体可选常用字体，也可输入本机已安装的字体名称。</p>`;
-  controls.querySelector('.panel-style-target').insertAdjacentHTML('beforebegin',`<div class="panel-style-layout"><label><input type="checkbox" class="panel-show-gift-name"${style.show_gift_name ? ' checked' : ''}>显示礼物名称</label><label>礼物与文案间距（px）<input type="number" class="panel-text-gap" value="${style.gift_text_gap}" min="0" max="200" step="1" required></label></div><p class="overtime-note">图片大小随显示文字的字号自动调整。</p>`);
+  controls.innerHTML = `<summary>样式设置 <span>背景 · 字体 · 描边</span></summary><div class="panel-style-background"><label><input type="checkbox" class="panel-transparent"${style.transparent ? ' checked' : ''}>背景透明</label><label>背景颜色<input type="color" class="panel-background" value="${style.background}" aria-label="背景颜色"></label></div><div class="panel-style-target"><label>设置文字<select class="panel-text-target">${Object.entries(Overtime.textGroups).map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select></label><button type="button" class="text-button" data-panel-action="outline-preset">黑字白描边</button></div>${Object.entries(Overtime.textGroups).map(([key,label]) => {const text = style[key];return `<fieldset data-text-group="${key}"${key !== 'title' ? ' hidden' : ''} aria-label="${label}样式"><div class="panel-style-fields"><label class="panel-font-field">字体<input class="text-font" data-font value="${escapeHtml(text.font)}" maxlength="80" required autocomplete="off" placeholder="选择或输入字体名称"></label><label>字号（px）<input type="number" class="text-size" value="${text.size}" min="8" max="120" step="1" required></label><label>文字颜色<input type="color" class="text-color" value="${text.color}"></label><label>描边颜色<input type="color" class="text-stroke-color" value="${text.stroke_color}"></label><label>描边粗细（px）<input type="number" class="text-stroke-width" value="${text.stroke_width}" min="0" max="8" step="0.5" required></label></div></fieldset>`;}).join('')}<p class="overtime-note">描边设为0可关闭。点字体框会列出电脑里装的全部字体（每个都按自己的样子显示），也可以直接输入名字。</p>`;
+  controls.querySelector('.panel-style-target').insertAdjacentHTML('beforebegin',`<div class="panel-style-layout"><label><input type="checkbox" class="panel-show-title"${style.show_title ? ' checked' : ''}>显示标题行</label><label><input type="checkbox" class="panel-show-gift-name"${style.show_gift_name ? ' checked' : ''}>显示礼物名称</label><label>礼物与文案间距（px）<input type="number" class="panel-text-gap" value="${style.gift_text_gap}" min="0" max="200" step="1" required></label></div><p class="overtime-note">图片大小随显示文字的字号自动调整。</p>`);
   const preview = row.querySelector('.gift-panel-preview'), wrapper = document.createElement('div');
   wrapper.className = 'gift-panel-preview-wrap'; preview.classList.add('gift-panel-surface');
   preview.before(controls,wrapper); wrapper.append(preview);

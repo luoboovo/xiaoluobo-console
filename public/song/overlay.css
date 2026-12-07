@@ -177,3 +177,11 @@ body.preview.live{background:#5f5e5a}
 .editable [data-part]:hover{outline:.12rem dashed rgba(240,107,143,.7);outline-offset:.15rem;border-radius:.6rem}
 .dragging-layout,.dragging-layout *{cursor:grabbing!important;user-select:none}
 .dragging-layout [data-part].dragging{outline:.14rem solid #f06b8f;outline-offset:.15rem;z-index:6}
+
+/* 控制台里每块单独选的字体 */
+#board[data-font-title] #title{font-family:var(--font-title)}
+#board[data-font-tip] .tip{font-family:var(--font-tip)}
+#board[data-font-goal] .goal{font-family:var(--font-goal)}
+#board[data-font-cd] .cd-info{font-family:var(--font-cd)}
+#board[data-font-now] .now-text{font-family:var(--font-now)}
+#board[data-font-list] .win,#board[data-font-list] .count{font-family:var(--font-list)}

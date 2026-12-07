@@ -104,3 +104,8 @@
 .look-images img{position:absolute;height:auto;max-width:none;user-select:none}
 .overtime-overlay:not(.gift-panel-surface)>.overlay-header,.overtime-overlay:not(.gift-panel-surface)>.timer-panel{position:relative;z-index:1}
 .overtime-overlay:not(.gift-panel-surface)>.timer-panel.placed{position:absolute;flex:none;min-height:0}
+
+/* 控制台里选了字体时才换掉皮肤自带的字体 */
+body[data-font-clock] .countdown{font-family:var(--font-clock)!important}
+body[data-font-done] .done-text strong,body[data-font-done] .done-text small{font-family:var(--font-done)!important}
+body[data-font-fx] .gift-fx-label strong,body[data-font-fx] .gift-fx-label small,body[data-font-fx] .gift-fx-pa{font-family:var(--font-fx)!important}

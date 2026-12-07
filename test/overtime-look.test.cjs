@@ -17,8 +17,8 @@ async function fixture(t) {
 }
 
 test('加班机外观：默认值、颜色 / 不透明度 / 下班文字的校验', () => {
-  assert.deepEqual(normalizeLook(), { skin:'default', images:[], clock:null, background:'#526e82', opacity:93, text_color:'#fff8e7', done_text:'下班！' });
-  assert.deepEqual(normalizeLook({ background:'#FF00AA', opacity:0, text_color:'#000000', done_text:'  今天到此为止  ' }), { skin:'default', images:[], clock:null, background:'#ff00aa', opacity:0, text_color:'#000000', done_text:'今天到此为止' });
+  assert.deepEqual(normalizeLook(), { skin:'default', images:[], clock:null, background:'#526e82', opacity:93, text_color:'#fff8e7', done_text:'下班！', fonts:{ clock:'', done:'', fx:'' } });
+  assert.deepEqual(normalizeLook({ background:'#FF00AA', opacity:0, text_color:'#000000', done_text:'  今天到此为止  ' }), { skin:'default', images:[], clock:null, background:'#ff00aa', opacity:0, text_color:'#000000', done_text:'今天到此为止', fonts:{ clock:'', done:'', fx:'' } });
   for (const bad of [{ background:'red' }, { text_color:'#12345' }, { opacity:-1 }, { opacity:101 }, { opacity:50.5 }, { opacity:'50' }, { done_text:'' }, { done_text:'   ' }, { done_text:'字'.repeat(21) }, { done_text:5 }, null, []])
     assert.throws(() => normalizeLook(bad), undefined, JSON.stringify(bad));
   assert.equal(normalizeLook({ done_text:'🎉'.repeat(20) }).done_text.length, 40, '按字数算，不按编码长度');
@@ -37,7 +37,7 @@ test('保存外观不影响倒计时；改时间设置、导入旧配置都保�
   const before = machine.snapshot();
   const after = await machine.action({ action:'look', look:{ skin:'neon', background:'#000000', opacity:0, text_color:'#ffd34a', done_text:'收工啦' } });
   assert.equal(after.mode, 'running'); assert.equal(after.remaining, before.remaining);
-  assert.deepEqual(after.config.look, { skin:'neon', images:[], clock:null, background:'#000000', opacity:0, text_color:'#ffd34a', done_text:'收工啦' });
+  assert.deepEqual(after.config.look, { skin:'neon', images:[], clock:null, background:'#000000', opacity:0, text_color:'#ffd34a', done_text:'收工啦', fonts:{ clock:'', done:'', fx:'' } });
   await assert.rejects(machine.action({ action:'look', look:{ ...after.config.look, skin:'nope' } }), /皮肤/);
   await assert.rejects(machine.action({ action:'look', look:{ done_text:'' } }), /下班文字/);
   assert.equal(machine.snapshot().config.look.done_text, '收工啦', '保存失败不改原来的外观');

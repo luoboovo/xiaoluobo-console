@@ -8,7 +8,7 @@
   const source = new LuoboEvents('/api/events?giftwall=1');
   source.addEventListener('gift-wall', event => {
     const state = JSON.parse(event.data);
-    fx.rules = state.settings.fx;
+    fx.rules = state.settings.fx; fx.avatarFrame = state.settings.record.frame;
     enabled = !!state.enabled;
     if (!enabled) { fx.clear(); GiftEffects.forget(); }
   });

@@ -66,6 +66,23 @@
   const panelRules = (panel, rules) => rules.filter(rule => panel.all_rules || panel.gift_keys.includes(ruleKey(rule)));
   const panelEntries = (panel, rules) => panel.template === 'custom' ? panel.entries : panelRules(panel,rules).map(rule => ({gift_id:rule.gift_id,gift_name:rule.gift_name,text:ruleText(rule)}));
   const textGroups = {title:'面板标题',gift:'礼物名称',effect:'作用文字'};
+  // 字体名：空 = 默认；不要引号、分号、尖括号这些（和 lib/fonts.cjs 一样）
+  const FONT_NAME = /^[^"'`\\;{}<>\u0000-\u001f\u007f]{1,80}$/u;
+  function fontName(value) {
+    if (value === undefined || value === null) return '';
+    if (typeof value !== 'string') throw new Error('字体无效');
+    const name = value.trim().replace(/\s+/g,' ');
+    if (name && !FONT_NAME.test(name)) throw new Error('字体名字里有不支持的符号');
+    return name;
+  }
+  function fontMap(input, keys) {
+    if (input === undefined || input === null) input = {};
+    if (typeof input !== 'object' || Array.isArray(input)) throw new Error('字体设置无效');
+    return Object.fromEntries(keys.map(key => [key, fontName(input[key])]));
+  }
+  // 加班机浮窗里能单独设字体的几块；合体模式里的几块
+  const LOOK_FONTS = { clock:'倒计时数字', done:'下班文字', fx:'送礼特效文字' };
+  const COMBO_FONTS = { title:'面板标题', name:'礼物名', effect:'作用文字', float:'飘字' };
   function normalizePanelStyle(input = {}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('面板样式无效');
     const color = (value,fallback) => {
@@ -75,22 +92,26 @@
     };
     const transparent = input.transparent ?? false;
     if (typeof transparent !== 'boolean') throw new Error('背景透明设置无效');
+    // show_title：显示标题行（关掉后画面上只剩礼物列表）
+    const show_title = input.show_title ?? true;
+    if (typeof show_title !== 'boolean') throw new Error('标题显示设置无效');
     const show_gift_name = input.show_gift_name ?? false, gift_text_gap = input.gift_text_gap ?? 6;
     if (typeof show_gift_name !== 'boolean') throw new Error('礼物名称显示设置无效');
     if (!Number.isInteger(gift_text_gap) || gift_text_gap < 0 || gift_text_gap > 200) throw new Error('礼物与文案间距须为0–200px的整数');
-    const style = {transparent,background:color(input.background,'#526e82'),show_gift_name,gift_text_gap};
+    const style = {transparent,background:color(input.background,'#526e82'),show_title,show_gift_name,gift_text_gap};
     for (const key of Object.keys(textGroups)) {
       const text = input[key] ?? {};
       if (!text || typeof text !== 'object' || Array.isArray(text)) throw new Error('文字样式无效');
       const size = text.size ?? (key === 'title' ? 24 : 18), font = text.font ?? 'Microsoft YaHei', stroke_width = text.stroke_width ?? 0;
-      if (!Number.isInteger(size) || size < 8 || size > 120 || typeof font !== 'string' || !/^[\p{L}\p{N} ._-]{1,60}$/u.test(font) || !Number.isFinite(stroke_width) || stroke_width < 0 || stroke_width > 8 || stroke_width * 2 % 1) throw new Error('字号须为8–120，描边为0–8，字体请填写有效名称');
-      style[key] = {size,font,color:color(text.color,'#ffffff'),stroke_color:color(text.stroke_color,'#ffffff'),stroke_width};
+      if (!Number.isInteger(size) || size < 8 || size > 120 || typeof font !== 'string' || !FONT_NAME.test(font.trim()) || !Number.isFinite(stroke_width) || stroke_width < 0 || stroke_width > 8 || stroke_width * 2 % 1) throw new Error('字号须为8–120，描边为0–8，字体请填写有效名称');
+      style[key] = {size,font:font.trim(),color:color(text.color,'#ffffff'),stroke_color:color(text.stroke_color,'#ffffff'),stroke_width};
     }
     return style;
   }
   function applyPanelStyle(element,input) {
     const style = normalizePanelStyle(input);
     element.dataset.transparent = String(style.transparent);
+    element.dataset.showTitle = String(style.show_title);
     element.dataset.showGiftName = String(style.show_gift_name);
     element.style.setProperty('--panel-background',style.background);
     element.style.setProperty('--gift-text-gap',`${style.gift_text_gap}px`);
@@ -99,7 +120,7 @@
     for (const key of Object.keys(textGroups)) {
       const text = style[key];
       element.style.setProperty(`--${key}-size`,`${text.size}px`);
-      element.style.setProperty(`--${key}-font`,`${JSON.stringify(text.font)}, sans-serif`);
+      element.style.setProperty(`--${key}-font`,root.LuoboFonts ? root.LuoboFonts.family(text.font,'sans-serif') : `${JSON.stringify(text.font)}, sans-serif`);
       element.style.setProperty(`--${key}-color`,text.color);
       // 旧直播浏览器不支持 HTML 的 paint-order，零模糊阴影描边始终位于文字后面。
       const radius = text.stroke_width / 2;
@@ -151,13 +172,13 @@
       object(item);
       const text = typeof item.text === 'string' ? item.text.trim() : '';
       if (!text || [...text].length > 100) throw new Error('常显文字需要1～100个字');
-      return { text, ...box(item,'常显文字'), size:int(item.size ?? 32,10,200,'常显文字字号'), color:color(item.color ?? '#ffffff'), stroke:color(item.stroke ?? '#000000'), bold:bool(item.bold ?? true), align:pick(item.align ?? 'center',COMBO_ALIGNS,'对齐方式') };
+      return { text, ...box(item,'常显文字'), font:fontName(item.font), size:int(item.size ?? 32,10,200,'常显文字字号'), color:color(item.color ?? '#ffffff'), stroke:color(item.stroke ?? '#000000'), bold:bool(item.bold ?? true), align:pick(item.align ?? 'center',COMBO_ALIGNS,'对齐方式') };
     });
     return {
       enabled:bool(merged.enabled), width:int(merged.width,240,3840,'画面宽度'), height:int(merged.height,120,3840,'画面高度'), clock:box(merged.clock,'时钟'),
       panel:{ box:box(panel.box,'礼物面板'), theme:pick(panel.theme,COMBO_THEMES,'面板样式'), title, flow:pick(panel.flow,{row:1,column:1},'排列方式'), per_line:int(panel.per_line,1,20,'每排数量'), lines:panel.lines.map(value => int(value,1,20,'每排个数')), card:pick(panel.card,COMBO_CARDS,'卡片样式'), align:pick(panel.align,COMBO_ALIGNS,'对齐方式'), size:int(panel.size,40,250,'卡片大小'), gap:int(panel.gap,0,60,'卡片间距'), opacity:int(panel.opacity,0,100,'底板不透明度'), show_name:bool(panel.show_name), order:keys(panel.order), hidden:keys(panel.hidden), labels },
       float:{ enabled:bool(float.enabled), box:box(float.box,'飘字区域'), style:pick(float.style,COMBO_FLOAT_STYLES,'飘字方式'), size:int(float.size,12,80,'飘字字号'), seconds:int(float.seconds,3,30,'飘字时长'), show_user:bool(float.show_user), show_icon:bool(float.show_icon) },
-      texts, add_color:color(merged.add_color), reduce_color:color(merged.reduce_color)
+      texts, add_color:color(merged.add_color), reduce_color:color(merged.reduce_color), fonts:fontMap(merged.fonts, Object.keys(COMBO_FONTS))
     };
   }
   // 按控制台里排的顺序列出礼物；没排过的新礼物接在最后。all = 连隐藏的也列出（控制台排序用）。
@@ -196,7 +217,7 @@
     const text = floatText(item,combo.float.show_user), chars = [...`${text.who}${text.what}${text.amounts.map(amount => amount.text).join('')}`].reduce((sum,char) => sum + (/[ -~]/.test(char) ? .68 : 1.08),0);
     return (chars + 6) * combo.float.size / layout.speed;
   }
-  const api = { COMBO_THEMES, COMBO_CARDS, COMBO_FLOAT_STYLES, COMBO_ALIGNS, DEFAULT_COMBO, normalizeCombo, comboRules, comboLines, comboKind, comboEffect, floatText, floatLayout, floatClear, parseMinutes, parseSeconds, RULE_UNITS, formatDuration, operations, ruleText, avatarUrl, ruleKey, panelRules, panelEntries, textGroups, normalizePanelStyle, applyPanelStyle };
+  const api = { FONT_NAME, fontName, fontMap, LOOK_FONTS, COMBO_FONTS, COMBO_THEMES, COMBO_CARDS, COMBO_FLOAT_STYLES, COMBO_ALIGNS, DEFAULT_COMBO, normalizeCombo, comboRules, comboLines, comboKind, comboEffect, floatText, floatLayout, floatClear, parseMinutes, parseSeconds, RULE_UNITS, formatDuration, operations, ruleText, avatarUrl, ruleKey, panelRules, panelEntries, textGroups, normalizePanelStyle, applyPanelStyle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Overtime = api;
 })(globalThis);

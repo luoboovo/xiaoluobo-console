@@ -66,9 +66,14 @@ async function test(input) { try { await api('/api/gift-wall/test', input); } ca
 
 // —— 设置 ——
 const fields = form => [...form.elements].filter(el => el.name);
+// 礼物记录表单的名字可以带点（frame.on、fonts.name）：按路径读写；勾选框是开关、数字框是数字、其他（下拉、字体）是文字
+const getPath = (obj, name) => name.split('.').reduce((v, k) => v?.[k], obj);
+const setPath = (obj, name, value) => { const keys = name.split('.'), last = keys.pop(); keys.reduce((v, k) => v[k] ??= {}, obj)[last] = value; };
+const valueOf = el => el.type === 'checkbox' ? el.checked : el.type === 'number' || el.type === 'range' ? Number(el.value) : el.value.trim();
+function showFrameBy() { const by = recordForm.elements['frame.by'].value; for (const el of recordForm.querySelectorAll('[data-frame-by]')) el.hidden = el.dataset.frameBy !== by; }
 function readSettings() {
   const s = structuredClone(current.settings);
-  for (const el of fields(recordForm)) s.record[el.name] = el.type === 'checkbox' ? el.checked : Number(el.value);
+  for (const el of fields(recordForm)) setPath(s.record, el.name, valueOf(el));
   for (const el of fields(fxForm)) { const [group, key] = el.name.split('.'); s.fx[group][key] = el.type === 'checkbox' ? el.checked : Number(el.value); }
   s.fx.custom = readCustom();
   return s;
@@ -113,6 +118,7 @@ $('#gift-wall-add-range').addEventListener('click', () => addRule({ type: 'range
 customList.addEventListener('click', event => { const b = event.target.closest('[data-remove]'); if (!b) return; b.closest('li').remove(); changed({ target: b }); });
 function changed(event) {
   if (event.target.type === 'range') showOutput(event.target);
+  if (event.target.name === 'frame.by') showFrameBy();
   if (event.target.type === 'number' && (!event.target.checkValidity() || event.target.value === '')) return;
   dirty = true; clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
@@ -249,7 +255,8 @@ function render(state) {
   view.classList.toggle('gift-wall-locked', !!state.locked);
   if (!dirty) {
     const active = document.activeElement;
-    for (const el of fields(recordForm)) if (el !== active) { const v = state.settings.record[el.name]; if (el.type === 'checkbox') el.checked = v; else el.value = v; }
+    for (const el of fields(recordForm)) if (el !== active) { const v = getPath(state.settings.record, el.name); if (el.type === 'checkbox') el.checked = v; else el.value = v ?? ''; if (el.matches('[data-font]')) window.LuoboFonts?.preview(el); }
+    showFrameBy();
     for (const el of fields(fxForm)) if (el !== active) { const [group, key] = el.name.split('.'); const v = state.settings.fx[group][key]; if (el.type === 'checkbox') el.checked = v; else el.value = v; showOutput(el); }
     renderCustom(state.settings.fx.custom || []);
   }
