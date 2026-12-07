@@ -6,7 +6,7 @@ const path = require('node:path');
 const { OvertimeMachine, normalizeConfig, rollTogether } = require('../lib/overtime.cjs');
 
 const both = { gift_name:'命运骰', gift_id:10, operation:'random_both', value:-30, value_max:30 };
-const config = { initial_text:'600', time_unit:'分钟', clear_lock_default_unlocked:true, gift_rules:[both] };
+const config = { initial_text:'100000', time_unit:'分钟', clear_lock_default_unlocked:true, gift_rules:[both] };
 const seq = list => { let i = 0; return () => list[Math.min(i++, list.length - 1)]; };
 
 test('随机加减「先判断加减」：先抽方向，再按这个方向每份各抽', () => {
@@ -32,7 +32,8 @@ test('随机加减「先判断加减」：一笔礼物不会又加又减，有�
     const change = BigInt(machine.snapshot().remaining) - start;
     const { added, reduced } = machine.state.history[0];
     assert.ok(added === '0' || reduced === '0', '一笔里不会又加又减');
-    if (change) assert.ok(change * (change > 0n ? 1n : -1n) >= 600n && change * (change > 0n ? 1n : -1n) <= 18000n, `一起变了 ${change} 秒`);
+    // 减到 0 就停（倒计时不会变负），那一笔只减了剩下的那点，不算
+    if (change && machine.snapshot().remaining !== '0') assert.ok(change * (change > 0n ? 1n : -1n) >= 600n && change * (change > 0n ? 1n : -1n) <= 18000n, `一起变了 ${change} 秒`);
     seen.add(change > 0n ? '+' : change < 0n ? '-' : '0');
   }
   assert.ok(seen.has('+') && seen.has('-'), JSON.stringify([...seen]));
