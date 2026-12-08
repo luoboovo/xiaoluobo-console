@@ -50,6 +50,11 @@ dialog.danmaku-bubble-dialog{width:880px;max-width:94vw;text-align:left;padding:
 .danmaku-danger{color:#d9534f}
 @media(max-width:760px){.danmaku-bubble-editor{grid-template-columns:1fr}}
 
+.danmaku-locked{margin-left:6px;padding:1px 6px;border-radius:999px;background:#fde8ef;color:#c2416f;font-size:11px;font-style:normal;font-weight:600;vertical-align:1px}
+body.dark .danmaku-locked{background:#4a3440;color:#e6aec4}
+.danmaku-stash{margin-top:12px;border:1px dashed var(--line);border-radius:10px;padding:8px 10px}.danmaku-stash[hidden]{display:none}
+.danmaku-stash summary{cursor:pointer;font-size:12px;font-weight:600}.danmaku-stash summary span{font-weight:400;color:var(--muted);margin-left:4px}
+.danmaku-stash .lottery-help{margin:8px 0}.danmaku-stash li{opacity:.85}
 .danmaku-builtin{margin-left:6px;padding:1px 6px;border-radius:999px;background:#e8f1ff;color:#3a6fd8;font-size:11px;font-style:normal;font-weight:600;vertical-align:1px}
 
 .danmaku-custom-tip{border:0;background:#fdf0f4;color:#b0587a;font-size:11px;font-weight:500;border-radius:20px;padding:3px 9px;margin-left:6px;vertical-align:middle;cursor:pointer}.danmaku-custom-tip:hover{background:#fbe2eb}

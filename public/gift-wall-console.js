@@ -18,18 +18,26 @@ const stage = view.querySelector('.gift-wall-stage');
 new ResizeObserver(() => stage.style.setProperty('--gw-scale', Math.max(0.45, Math.min(1.1, stage.clientWidth / 1000)).toFixed(3))).observe(stage);
 
 // —— 试一下 ——
-// 用当前平台礼物库里的真礼物（礼物库自己存的图）：每个价位挑一个最接近的，覆盖所有卡片档位；B站再加盲盒和开通舰长。
+// 用当前平台礼物库里的真礼物（礼物库自己存的图），覆盖所有卡片档位：抖音每个价位挑一个最接近的；B站用常见礼物，再加盲盒和开通舰长。
 const yuanOf = g => g.coinType === 'douyin' ? g.price / 10 : g.coinType === 'silver' ? 0 : g.price / 1000;
 const yuanText = y => (Math.round(y * 100) / 100) + '元';
+// B站常见礼物（名字, 元）：每个卡片档位一个——普通、小心意、贴心、豪华、至尊、传说
+const BILI_COMMON = [['小花花', 0.1], ['粉丝团灯牌', 1], ['告白花束', 22], ['星愿水晶球', 100], ['守护之翼', 200], ['小电视飞船', 1245]];
+// 盲盒里爆出来的候选
+const BILI_BOX = [['情书', 5.2], ['干杯', 6.6], ['B坷垃', 9.9], ['星河入梦', 19.9], ['告白花束', 19.9]];
 function chooseGifts(list) {
   const boxes = list.filter(g => g.icon && /盲盒/.test(g.name) && yuanOf(g) > 0), box = boxes.find(g => g.name === '心动盲盒') || boxes[0];
   const pool = list.filter(g => g.icon && yuanOf(g) > 0 && !/盲盒/.test(g.name)), used = new Set();
   const near = target => { let best = null, gap = Infinity; for (const g of pool) { if (used.has(g.id)) continue; const d = Math.abs(Math.log(yuanOf(g) / target)); if (d < gap) { gap = d; best = g; } } if (best) used.add(best.id); return best; };
   const douyin = pool.some(g => g.coinType === 'douyin');
-  const out = (douyin ? [0.1, 1, 9.9, 52, 99.9, 300, 1314, 3000] : [0.1, 1, 10, 52, 300, 1314]).map(near).filter(Boolean).map(g => ({ giftId: g.id, name: g.name, yuan: yuanOf(g) }));
+  // B站礼物库里混着各个直播间的定制 / 联名礼物，按价格挑容易挑到别人家的；先用大家都认识的常见礼物，库里没有才按价格挑
+  const named = (name, yuan) => { const same = pool.filter(g => g.name === name && !used.has(g.id)), g = same.find(x => Math.abs(yuanOf(x) - yuan) < 0.01) || same[0]; if (g) used.add(g.id); return g || near(yuan); };
+  const out = (douyin ? [0.1, 1, 9.9, 52, 99.9, 300, 1314, 3000].map(near) : BILI_COMMON.map(([name, yuan]) => named(name, yuan))).filter(Boolean).map(g => ({ giftId: g.id, name: g.name, yuan: yuanOf(g) }));
   if (!douyin) {
-    // 盲盒：按钮是盲盒本身，送出去的记录是「盲盒 爆出 某个礼物」
-    const inside = box && near(yuanOf(box)); if (inside) out.splice(3, 0, { giftId: inside.id, imageId: box.id, name: box.name, blind: box.name, yuan: yuanOf(inside) });
+    // 盲盒：按钮是盲盒本身，送出去的记录是「盲盒 爆出 某个礼物」（爆出来的也挑常见礼物里价格最接近的）
+    const inner = BILI_BOX.map(([name, yuan]) => pool.find(g => g.name === name && Math.abs(yuanOf(g) - yuan) < 0.01 && !used.has(g.id))).filter(Boolean);
+    const inside = box && (inner.sort((a, b) => Math.abs(Math.log(yuanOf(a) / yuanOf(box))) - Math.abs(Math.log(yuanOf(b) / yuanOf(box))))[0] || near(yuanOf(box)));
+    if (inside) { used.add(inside.id); out.splice(3, 0, { giftId: inside.id, imageId: box.id, name: box.name, blind: box.name, yuan: yuanOf(inside) }); }
     out.splice(out.length - 2, 0, { icon: '⚓', gift: '舰长', name: '舰长', yuan: 138, guard: 3, guardBuy: true });
   }
   return out;

@@ -67,12 +67,26 @@ $('#danmaku-bg-remove').addEventListener('click', () => act({ action: 'backgroun
 const LENGTHS = { auto: '自动', short: '短', long: '长' };
 const lengthSwitch = b => b.length ? `<span class="danmaku-length" role="group" aria-label="${escapeHtml(b.name)}长短">${Object.entries(LENGTHS).map(([key, label]) => `<button type="button" data-bubble-length="${key}" data-id="${escapeHtml(b.id)}" aria-pressed="${b.length === key}">${label}</button>`).join('')}</span>` : '';
 const WHO = { all: '所有观众', fans: '粉丝牌 / 粉丝团', guard: '舰长及以上' };
+// 在用的气泡在上面，收起来的放进下面的收纳盒；萝卜专属气泡（locked）一直在用，没有「收起」
+const bubbleRow = b => `<li><span class="danmaku-bubble-thumb"><img src="${escapeHtml(b.image)}" alt=""></span><span class="danmaku-bubble-info"><b>${escapeHtml(b.name)}${b.builtin ? '<em class="danmaku-builtin">内置</em>' : ''}${b.locked ? '<em class="danmaku-locked">必须使用</em>' : ''}</b><span>口令「${escapeHtml(b.keyword)}」· ${WHO[b.who]} · ${b.users} 人${b.on ? '在用' : '换过'}</span>${b.on ? lengthSwitch(b) : ''}</span>`
+  + (b.locked ? '' : `<button type="button" class="text-button" data-bubble-on="${b.on ? '' : '1'}" data-id="${escapeHtml(b.id)}">${b.on ? '收起' : '打开'}</button>`)
+  + `<button type="button" class="text-button" data-bubble-edit="${escapeHtml(b.id)}">编辑</button></li>`;
 function renderBubbles(list) {
-  $('#danmaku-bubbles').innerHTML = list.length ? list.map(b => `<li><span class="danmaku-bubble-thumb"><img src="${escapeHtml(b.image)}" alt=""></span><span class="danmaku-bubble-info"><b>${escapeHtml(b.name)}${b.builtin ? '<em class="danmaku-builtin">内置</em>' : ''}</b><span>口令「${escapeHtml(b.keyword)}」· ${WHO[b.who]} · ${b.users} 人在用</span>${lengthSwitch(b)}</span><button type="button" class="text-button" data-bubble-edit="${escapeHtml(b.id)}">编辑</button></li>`).join('') : '<li class="danmaku-empty">还没有定制气泡</li>';
+  const open = list.filter(b => b.on), stashed = list.filter(b => !b.on);
+  $('#danmaku-bubbles').innerHTML = open.length ? open.map(bubbleRow).join('') : '<li class="danmaku-empty">还没有在用的定制气泡</li>';
+  $('#danmaku-stash').hidden = !stashed.length;
+  $('#danmaku-stash-count').textContent = `${stashed.length} 个`;
+  $('#danmaku-stash-list').innerHTML = stashed.map(bubbleRow).join('');
 }
-$('#danmaku-bubbles').addEventListener('click', event => {
+for (const list of ['#danmaku-bubbles', '#danmaku-stash-list']) $(list).addEventListener('click', event => {
   const length = event.target.closest('[data-bubble-length]');
   if (length) { act({ action: 'bubble_length', id: length.dataset.id, length: length.dataset.bubbleLength }, false).catch(() => {}); return; }
+  const toggle = event.target.closest('[data-bubble-on]');
+  if (toggle) {
+    const on = toggle.dataset.bubbleOn === '1', name = current.bubbles.find(b => b.id === toggle.dataset.id)?.name || '气泡';
+    act({ action: 'bubble_on', id: toggle.dataset.id, on }).then(() => toast(on ? `「${name}」打开了，观众发口令就能换上` : `「${name}」收进收纳盒了`), () => {});
+    return;
+  }
   const id = event.target.closest('[data-bubble-edit]')?.dataset.bubbleEdit;
   if (id) openEditor(current.bubbles.find(b => b.id === id));
 });
@@ -107,7 +121,7 @@ function openEditor(bubble) {
   f.name.value = editing.name; f.keyword.value = bubble ? editing.keyword : ''; f.who.value = editing.who;
   for (const side of ['left', 'right', 'top', 'bottom']) f[side].value = editing.box[side];
   f.width.value = editing.width; f.font.value = editing.font; f.family.value = editing.family || ''; window.LuoboFonts?.preview(f.family); f.color.value = editing.color; f.colorHex.value = editing.color.toUpperCase();
-  $('#danmaku-bubble-delete').hidden = !bubble;
+  $('#danmaku-bubble-delete').hidden = !bubble || bubble.locked; // 萝卜专属气泡删不掉
   $('#danmaku-bubble-title').textContent = bubble ? `编辑「${bubble.name}」` : '新建定制气泡';
   drawEditor();
   dialog.showModal();
@@ -192,7 +206,7 @@ const DEMO = [
   { type: 'gift', user: '总督殿下', giftName: '舰长', guardName: '舰长', count: 1, guardPrice: 198000, guard: 1 }
 ];
 function demoEvents() {
-  const bubble = current?.bubbles?.[0];
+  const bubble = current?.bubbles?.find(b => b.on);
   if (!bubble) return DEMO;
   return [...DEMO.slice(0, 3),
     { type: 'chat', user: '萝卜头', text: bubble.keyword, bubbleCommand: { text: `换上了「${bubble.name}」气泡` } },

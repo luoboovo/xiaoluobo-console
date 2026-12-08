@@ -83,7 +83,7 @@
   }
 
   const DEFAULT_RULES = {
-    rise: { on: true, min: 0, amount: 3, speed: 1, sway: 1, jelly: 1, twitch: 1, size: 1 },
+    rise: { on: true, min: 0, amount: 3, speed: 1, sway: 1, jelly: 1, twitch: 1, size: 1, fade: 1 },
     pile: { on: true, min: 10 },
     fireworks: { on: true, min: 100, amount: 1 },
     pileMax: 260, pileIdle: 7
@@ -340,12 +340,14 @@
         this.later(() => {
           if (this.floaters.length >= MAX_FLOATERS) return;
           const o = this.rules.rise, size = rand(46, 64) * (gift.yuan >= 50 ? 1.25 : 1) * (o.size || 1);
-          this.floaters.push({ x: rand(this.w * 0.08, this.w * 0.92), y: this.h + size, size, d: size * 1.25, speed: rand(55, 85), amp: rand(10, 26), freq: rand(0.6, 1.1), phase: rand(0, 6.28), t: 0, jt: 0, sprite: icon, face, nextTwitch: rand(0.6, 1.6), twitch: -1 });
+          this.floaters.push({ x: rand(this.w * 0.08, this.w * 0.92), y: this.h + size, size, d: size * 1.25, speed: rand(55, 85), amp: rand(10, 26), freq: rand(0.6, 1.1), phase: rand(0, 6.28), t: 0, jt: 0, sprite: icon, face, nextTwitch: rand(0.6, 1.6), twitch: -1, fadeJ: rand(0.8, 1.2) });
         }, i * rand(120, 260) / Math.max(0.3, this.rules.rise.speed || 1));
       }
     }
     stepFloaters(dt, ctx) {
-      const o = this.rules.rise, speed = o.speed ?? 1, sway = o.sway ?? 1, jelly = o.jelly ?? 1, twitch = o.twitch ?? 1;
+      const o = this.rules.rise, speed = o.speed ?? 1, sway = o.sway ?? 1, jelly = o.jelly ?? 1, twitch = o.twitch ?? 1, fade = clamp(o.fade ?? 1, 0, 3);
+      // 往上渐渐消失：fade 越大越早开始淡（1 ≈ 飘到四成高开始淡、一成高没了；3 ≈ 刚飘起来就慢慢淡；0 = 不淡，直接飘出屏幕）
+      // 每个礼物消失的高度错开一点，淡的同时稍微变小一点，看着像飘远了
       for (const f of this.floaters) {
         f.t += dt; f.jt += dt * jelly; f.y -= f.speed * speed * dt;
         const x = f.x + Math.sin(f.t * f.freq * Math.PI * 2 * Math.sqrt(speed) + f.phase) * f.amp * sway;
@@ -366,7 +368,15 @@
           hop = Math.sin(k * Math.PI) * 10;
           if (k >= 1) f.twitch = -1;
         }
-        const fadeIn = Math.min(1, f.t / 0.4), fadeOut = Math.min(1, Math.max(0, (f.y + f.size) / (this.h * 0.25)));
+        const fadeIn = Math.min(1, f.t / 0.4);
+        let fadeOut = 1;
+        if (fade > 0) {
+          const end = this.h * 0.1 * fade * f.fadeJ, start = end + this.h * (0.12 + 0.18 * fade) * f.fadeJ;
+          const k = clamp((f.y - end) / (start - end), 0, 1);
+          fadeOut = k * k * (3 - 2 * k); // 先慢后快再慢，不会「啪」一下没了
+          if (fadeOut <= 0) { f.gone = true; continue; }
+          const shrink = 1 - (1 - fadeOut) * 0.18 * Math.min(1, fade); sx *= shrink; sy *= shrink;
+        } else fadeOut = Math.min(1, Math.max(0, (f.y + f.size) / (this.h * 0.08)));
         ctx.globalAlpha = fadeIn * fadeOut;
         this.place(ctx, x, f.y - hop, rot, sx, sy);
         const d = f.d;
@@ -375,7 +385,7 @@
       }
       this.reset(ctx); ctx.globalAlpha = 1;
       const list = this.floaters; let n = 0;
-      for (const f of list) if (f.y > -f.size * 1.5) list[n++] = f;
+      for (const f of list) if (!f.gone && f.y > -f.size * 1.5) list[n++] = f;
       list.length = n;
     }
 

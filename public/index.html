@@ -457,8 +457,12 @@
             </fieldset></form>
           </article>
           <article class="lottery-card"><div class="lottery-card-title"><h2>定制气泡 <button type="button" class="danmaku-custom-tip" data-contact-open title="打开联系方式">(可接定制联系我~)</button></h2><button type="button" class="text-button" id="danmaku-bubble-new">新建气泡</button></div>
-            <p class="lottery-help">上传一整张气泡图，框好文字放哪。观众发口令（比如「切换萝卜专属气泡」）就换上，发「切换默认气泡」换回。</p>
+            <p class="lottery-help">上传一整张气泡图，框好文字放哪。观众发口令（比如「切换萝卜专属气泡」）就换上，发「切换默认气泡」换回。用不上的气泡点「收起」放进下面的收纳盒，要用时再打开；萝卜专属气泡一直在用。</p>
             <ul id="danmaku-bubbles" class="danmaku-bubbles"></ul>
+            <details id="danmaku-stash" class="danmaku-stash"><summary>收纳的气泡 <span id="danmaku-stash-count"></span></summary>
+              <p class="lottery-help">收起来的气泡，观众发口令换不上；已经换上的观众先显示默认气泡，打开后自动换回来。</p>
+              <ul id="danmaku-stash-list" class="danmaku-bubbles"></ul>
+            </details>
           </article>
           <article class="lottery-card"><div class="lottery-card-title"><h2>气泡身份</h2></div><ul class="danmaku-legend">
             <li><i class="dot normal"></i><span><b>普通观众</b>白色气泡</span></li>
@@ -535,6 +539,7 @@
               <label class="danmaku-range">果冻弹跳<input type="range" name="rise.jelly" min="0.3" max="3" step="0.1"><output></output></label>
               <label class="danmaku-range">抽动频率<input type="range" name="rise.twitch" min="0" max="3" step="0.1"><output></output></label>
               <label class="danmaku-range">礼物大小<input type="range" name="rise.size" min="0.5" max="2" step="0.1"><output></output></label>
+              <label class="danmaku-range">往上渐隐<input type="range" name="rise.fade" min="0" max="3" step="0.1"><output></output></label>
             </div>
             <div class="gift-wall-rule"><label class="danmaku-check"><input type="checkbox" name="pile.on">🧺 堆满屏幕</label><label class="gift-wall-min">礼物 ≥<input name="pile.min" type="number" min="0" max="1000000" step="1">元</label></div>
             <div class="gift-wall-rule"><label class="danmaku-check"><input type="checkbox" name="fireworks.on">🎆 放烟花</label><label class="gift-wall-min">礼物 ≥<input name="fireworks.min" type="number" min="0" max="1000000" step="1">元</label></div>
