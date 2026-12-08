@@ -80,7 +80,7 @@ test('定制气泡：口令切换、换回默认、权限、名字口令不能�
   try {
     const board = await new DanmakuBoard(dir).init();
     assert.deepEqual(board.state.bubbles.map(b => b.keyword), ['切换萝卜专属气泡', '切换诉诉专属气泡', '切换茵茵专属气泡', '切换茵茵气泡2', '切换萌萌专属气泡', '切换绘绘的专属气泡', '切换小企鹅专属气泡', '切换小糖专属气泡', '切换安澜专属气泡', '切换沐沐的专属气泡', '切换沐沐的专属气泡2'], '十一个内置气泡');
-    assert.deepEqual(board.state.bubbles.filter(b => b.on).map(b => b.id), ['luobo'], '只有萝卜专属气泡在用，别的内置气泡收纳着');
+    assert.ok(board.state.bubbles.every(b => b.on), '内置气泡默认都在用');
     for (const id of ['susu', 'yinyin', 'yinyin2', 'mengmeng', 'huihui', 'xiaoqie', 'xiaotang', 'anlan', 'angel-bunny', 'mumu2']) await board.action({ action: 'delete_bubble', id });
     await assert.rejects(board.action({ action: 'delete_bubble', id: 'luobo' }), /萝卜专属气泡必须使用/);
     assert.deepEqual((await new DanmakuBoard(dir).init()).state.bubbles.map(b => b.id), ['luobo'], '删掉的内置气泡不会再冒出来，萝卜专属气泡删不掉');
@@ -374,17 +374,16 @@ test('沐沐的专属气泡2：老用户升级后补上，小女孩和右端蝴�
   } finally { await fs.rm(all, { recursive: true, force: true }); }
 });
 
-test('气泡收纳：新装只有萝卜专属气泡在用；收起来口令不管用、在用的观众先用默认气泡，再打开就恢复；萝卜专属气泡收不起来；老用户的气泡保持在用', async () => {
+test('气泡收纳：默认都在用，自己选哪个收起来；收起来口令不管用、在用的观众先用默认气泡，再打开就恢复；萝卜专属气泡收不起来；老用户的气泡保持在用', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'xiaoluobo-danmaku-'));
   try {
     const board = await new DanmakuBoard(dir).init();
     const snap = board.snapshot().bubbles;
     assert.equal(snap.find(b => b.id === 'luobo').locked, true); assert.equal(snap.find(b => b.id === 'susu').locked, false);
     const fan = { type: 'chat', uid: 21, platform: 'bilibili', user: '诉诉' };
-    assert.equal(board.command({ ...fan, text: '切换诉诉专属气泡' }), null, '收纳着的气泡口令当普通弹幕');
-    await board.action({ action: 'bubble_on', id: 'susu', on: true });
-    assert.equal(board.command({ ...fan, text: '切换诉诉专属气泡' }).bubble, 'susu');
+    assert.equal(board.command({ ...fan, text: '切换诉诉专属气泡' }).bubble, 'susu', '默认在用，口令直接能换');
     await board.action({ action: 'bubble_on', id: 'susu', on: false });
+    assert.equal(board.command({ ...fan, text: '切换诉诉专属气泡' }), null, '收纳着的气泡口令当普通弹幕');
     assert.equal(board.bubbleFor(fan), '', '收起来以后先用默认气泡');
     assert.equal((await new DanmakuBoard(dir).init()).state.bubbles.find(b => b.id === 'susu').on, false, '收纳存盘后还在');
     await board.action({ action: 'bubble_on', id: 'susu', on: true });
