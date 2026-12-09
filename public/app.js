@@ -1,5 +1,6 @@
 import { $, giftById, escapeHtml, image, toast, api, setPlatform } from './console-shared.js';
 import './idle-kick-card.js';
+import './sidebar-tabs.js';
 import { openLicense } from './license-console.js';
 // 「小萝卜机器人多开」打开的设置页（/?bot=1）：只留扫码登录、直播间、直播机器人和实时消息，游戏和礼物那些都不显示。
 const BOT_MODE = new URLSearchParams(location.search).has('bot') || sessionStorage.getItem('xlb-bot-mode') === '1';
@@ -24,16 +25,18 @@ function renderState(next) {
   const first = !state; state = next;
   const douyin=state.config.platform==='douyin';setPlatform(douyin?'douyin':'bilibili');
   $('#chat-count').textContent = state.stats.chat; $('#received-gift-count').textContent = state.stats.gift;
+  renderLiveStrip();
   const stamp = JSON.stringify([state.version, state.config, state.live, state.account, state.gifts]);
   if (stamp === stateUiStamp) return;
   stateUiStamp = stamp;
   $('#live-platform').value=douyin?'douyin':'bilibili';
   $('#live-heading').textContent=douyin?'抖音直播':'B 站直播';
-  $('#platform-pill-label').textContent=douyin?'抖音直播':'B 站直播';
+  renderLiveChrome();
   $('.live-card .bili-tile').textContent=douyin?'抖':'B';
   $('#platform-note').textContent=douyin?'先登录抖音，关闭登录窗口后连接网页版直播间。礼物需要有效登录态。':'切换平台会暂停当前玩法；两平台的礼物、店铺配置和统计分别保存。';
   $('[data-coin="gold"]').hidden=douyin;
   $('#app-version').textContent = state.version ? `小萝卜 · v${state.version}` : '小萝卜';
+  $('#settings-version').textContent = $('#settings-about-version').textContent = $('#app-version').textContent;
   if (first) $('#room-input').value = state.config.room;
   status($('#live-status'), state.live.status);
   const liveBusy = ['connecting', 'reconnecting'].includes(state.live.status);
@@ -53,6 +56,84 @@ function renderState(next) {
   $('#sync-button').disabled = $('#library-sync').disabled = state.gifts.syncing;
   window.dispatchEvent(new CustomEvent('console-state', { detail: state }));
 }
+// —— 首页「直播驾驶舱」：连上直播间后，大标语和连接卡片收起来，换成一条直播信息（时长、弹幕、礼物、人气） ——
+let stripTimer;
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':'); };
+function renderLiveStrip() {
+  const live = state.live, on = !BOT_MODE && live.status === 'connected', douyin = state.config.platform === 'douyin';
+  $('#console-view').classList.toggle('is-live', on);
+  $('#live-strip').hidden = !on;
+  if (!on) { clearInterval(stripTimer); stripTimer = null; return; }
+  $('#strip-tile').textContent = douyin ? '抖' : 'B';
+  $('#strip-badge').textContent = live.liveStatus === 1 ? '直播中' : '未开播';
+  $('#strip-badge').classList.toggle('off', live.liveStatus !== 1);
+  $('#strip-title').textContent = live.title || `房间 ${live.roomId}`;
+  $('#strip-chat').textContent = (state.stats.chat || 0).toLocaleString();
+  $('#strip-gift').textContent = (state.stats.gift || 0).toLocaleString();
+  $('#strip-people-label').textContent = douyin ? '在线' : '人气';
+  $('#strip-people').textContent = (state.stats.people || 0).toLocaleString();
+  const tick = () => { $('#strip-duration').textContent = `已连接 ${clock(Date.now() - (state.live.connectedAt || Date.now()))}`; };
+  tick(); if (!stripTimer) stripTimer = setInterval(() => { if (!$('#console-view').hidden && !document.hidden) tick(); }, 1000);
+}
+$('#strip-disconnect').addEventListener('click', async () => {
+  try { await api('/api/live/disconnect', { room: state.config.room }); toast('已断开，下次打开控制台不会自动连接'); }
+  catch (error) { toast(error.message, true); }
+});
+// 「正在运行」：玩法总开关打开的玩法，点一下进那个页面。
+const featureView = id => id === 'song_request' ? 'song' : id.replace(/_/g, '-');
+function renderHomeRunning(list) {
+  const running = list.filter(feature => feature.enabled && !feature.locked && navButton(featureView(feature.id)));
+  $('#home-running').hidden = BOT_MODE || !running.length;
+  $('#home-running-list').replaceChildren(...running.map(feature => {
+    const source = navButton(featureView(feature.id)), button = document.createElement('button'), name = document.createElement('span'), badge = document.createElement('span');
+    button.type = 'button'; button.className = 'home-running-item ' + (Array.from(source.classList).find(c => c.startsWith('tone-')) || ''); button.dataset.view = featureView(feature.id);
+    name.className = 'home-running-name'; name.textContent = source.textContent.trim();
+    badge.className = 'home-running-badge'; badge.textContent = '运行中';
+    button.append(source.querySelector('.tool-icon').cloneNode(true), name, badge); return button;
+  }));
+}
+// —— 每个页面都看得到的直播状态：右上角药丸 + 断线时顶部横幅（带重连倒计时） ——
+let bannerTimer, recoveredTimer, lastLiveStatus = '';
+const livePlatform = () => state.config.platform === 'douyin' ? '抖音' : 'B站';
+const liveRetrying = live => live.status === 'reconnecting' || (live.status === 'connecting' && live.retries > 0);
+function renderLiveChrome() {
+  const live = state.live, pill = $('#live-pill'), banner = $('#live-banner');
+  const tone = live.status === 'connected' ? 'ok' : live.status === 'error' ? 'bad' : ['connecting', 'reconnecting', 'authorizing'].includes(live.status) ? 'wait' : '';
+  pill.className = `platform-pill live-pill ${tone}`;
+  $('#platform-pill-label').textContent = `${livePlatform()} · ${live.status === 'connected' ? `已连接 ${live.roomId || ''}`.trim() : liveRetrying(live) ? '重连中' : { connecting: '连接中', authorizing: '等待授权', error: '连接失败' }[live.status] || '未连接'}`;
+  clearInterval(bannerTimer); bannerTimer = null;
+  const recovering = live.status === 'connected' && ['reconnecting', 'error'].includes(lastLiveStatus);
+  lastLiveStatus = liveRetrying(live) ? 'reconnecting' : live.status;
+  if (recovering) {
+    showBanner('ok', '已经重新连上直播间，弹幕和礼物恢复接收。', false);
+    clearTimeout(recoveredTimer); recoveredTimer = setTimeout(() => { if (state.live.status === 'connected') banner.hidden = true; }, 3000);
+    return;
+  }
+  if (live.status === 'connected' && !banner.hidden && banner.classList.contains('ok')) return;
+  clearTimeout(recoveredTimer);
+  if (liveRetrying(live)) {
+    const reason = live.error && !/正在重/.test(live.error) ? live.error.replace(/[。，,]$/, '') : '和直播间的连接断了一下';
+    const tick = () => {
+      const seconds = Math.ceil(((state.live.retryAt || 0) - Date.now()) / 1000);
+      showBanner('wait', `${reason}，${seconds > 0 ? `${seconds} 秒后` : '正在'}自动重连${live.retries ? `（第 ${live.retries} 次）` : ''}。玩法保持原样，数据不会丢。`, true);
+    };
+    tick(); bannerTimer = setInterval(tick, 1000);
+  } else if (live.status === 'error') showBanner('bad', `${livePlatform()}直播间没连上：${(live.error || '原因未知').replace(/^(B站|抖音)[：:]\s*/, '')}`, false, '重新连接');
+  else banner.hidden = true;
+}
+function showBanner(tone, text, retrying, retryLabel = '立即重连') {
+  const banner = $('#live-banner');
+  banner.className = `live-banner ${tone}`; banner.hidden = false;
+  $('#live-banner-text').textContent = text;
+  $('#live-banner-stop').hidden = !retrying;
+  $('#live-banner-retry').hidden = tone === 'ok'; $('#live-banner-retry').textContent = retryLabel;
+}
+async function liveAction(path) {
+  try { await api(path, { room: state.config.room || $('#room-input').value.trim() }); }
+  catch (error) { toast(error.message, true); }
+}
+$('#live-banner-retry').addEventListener('click', () => liveAction('/api/live/connect'));
+$('#live-banner-stop').addEventListener('click', () => liveAction('/api/live/disconnect'));
 async function loadGifts() {
   gifts = await api('/api/gifts');
   giftById.clear();
@@ -80,7 +161,19 @@ function renderNavigation(view){
     chip.type='button';chip.className='nav-recent-item';chip.dataset.view=item;chip.title='最近用过：'+source.textContent.trim();
     chip.append((source.querySelector('.tool-icon')||source.querySelector('svg')).cloneNode(true),source.textContent.trim());return chip;
   }));
+  renderHomeRecent();
   renderHomeTools();
+}
+// 首页「最近用过」：最近打开过的 4 个工具，放大一点，常用的不用在全部工具里找。
+function renderHomeRecent(){
+  const list=$('#home-recent-list');if(!list)return;
+  const items=recentViews.filter(item=>navButton(item)&&!navButton(item).hidden).slice(0,4);
+  $('#home-recent').hidden=BOT_MODE||!items.length;
+  list.replaceChildren(...items.map(item=>{
+    const source=navButton(item),button=document.createElement('button'),label=document.createElement('span');
+    button.type='button';button.className='home-recent-item '+(Array.from(source.classList).find(name=>name.startsWith('tone-'))||'');button.dataset.view=item;
+    label.textContent=source.textContent.trim();button.append(source.querySelector('.tool-icon').cloneNode(true),label);return button;
+  }));
 }
 // 主页「全部工具」：按顶部导航的分组生成方形图标，名字跟着导航变（比如面馆换成汉堡店）
 const homeTools=$('#home-tools');let homeToolsStamp='';
@@ -188,7 +281,7 @@ export function switchView(view) {
   for(const id of ['#overtime-frame','#overtime-media-frame']) $(id).contentWindow.postMessage({type:'overtime-preview-visibility',visible:view==='overtime'},location.origin);
   document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === view));
   closeNavGroups();renderNavigation(view);
-  if (view === 'gifts') { renderGifts(); window.scrollTo(0, 0); }
+  if (view === 'gifts') { renderGifts(); document.body.scrollTo(0, 0); }
   else $('#gift-grid').replaceChildren();
   if (view === 'console') renderEvents();
   else { eventRows.clear(); $('#events-list').replaceChildren(); }
@@ -278,6 +371,23 @@ $('#sync-button').addEventListener('click', syncGifts); $('#library-sync').addEv
 $('#gift-search').addEventListener('input', () => { visible = 72; renderGifts(); });
 $('#gift-sort').addEventListener('change', () => { visible = 72; renderGifts(); });
 $('#load-more').addEventListener('click', () => { visible += 72; renderGifts(); });
+// 配置弹窗：左边分类，右边一次只显示一类。
+function selectSettingsPane(name) {
+  const tabs = Array.from(document.querySelectorAll('[data-settings-pane]'));
+  if (!tabs.some(tab => tab.dataset.settingsPane === name && !tab.hidden)) name = 'license';
+  for (const tab of tabs) { const on = tab.dataset.settingsPane === name; tab.classList.toggle('active', on); tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; }
+  for (const pane of document.querySelectorAll('.settings-pane')) pane.hidden = pane.dataset.pane !== name;
+  $('.settings-body').scrollTop = 0;
+}
+document.addEventListener('click', event => { const tab = event.target.closest('[data-settings-pane]'); if (tab) selectSettingsPane(tab.dataset.settingsPane); });
+$('.settings-nav').addEventListener('keydown', event => {
+  const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0; if (!step) return;
+  const tabs = Array.from(document.querySelectorAll('[data-settings-pane]')).filter(tab => !tab.hidden);
+  const next = tabs[(tabs.findIndex(tab => tab.classList.contains('active')) + step + tabs.length) % tabs.length];
+  event.preventDefault(); selectSettingsPane(next.dataset.settingsPane); next.focus();
+});
+selectSettingsPane('license');
+$('#settings-update-check').addEventListener('click', () => $('#update-check').click());
 $('#settings-button').addEventListener('click', async () => {
   $('#settings-dialog').showModal();
   try{
@@ -288,6 +398,7 @@ $('#settings-button').addEventListener('click', async () => {
   }catch(error){$('#diagnostics-status').textContent='无法读取日志状态：'+error.message;}
 });
 const renderPublicView=info=>{
+  $('#public-nav-badge').hidden=false;$('#public-nav-badge').textContent=info.enabled&&info.running?'开':'关';
   $('#public-view-enabled').checked=info.enabled;$('#public-view-port').value=info.port;$('#public-view-external').value=info.external||'';
   $('#public-view-status').textContent=!info.enabled?'未开启：外面无法访问':info.running?`已开启，监听端口 ${info.port}`:`开启失败：${info.error||'未知错误'}`;
   $('#public-view-links').replaceChildren(...(info.enabled&&info.running?info.links:[]).map(link=>{const row=document.createElement('p'),code=document.createElement('code'),copy=document.createElement('button');code.textContent=link;copy.type='button';copy.className='text-button';copy.textContent='复制';copy.onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('只读地址已复制');}catch(error){toast(error.message,true);}};row.append(code,' ',copy);return row;}));
@@ -350,9 +461,7 @@ else if (BOT_MODE) {
   switchView('console');
   document.title = '小萝卜机器人 · 设置'; $('.brand-sub').textContent = '机器人';
   // 配置里和机器人无关的两段（开机启动由多开程序管、公网只读访问）不显示。
-  for (const heading of document.querySelectorAll('#settings-dialog h3')) if (['开机启动', '公网只读访问'].includes(heading.textContent.trim())) {
-    for (let el = heading; el && (el === heading || el.tagName !== 'H3'); el = el.nextElementSibling) el.hidden = true;
-  }
+  for (const name of ['startup', 'public']) { $(`[data-settings-pane="${name}"]`).hidden = true; $(`#settings-pane-${name}`).remove(); }
 }
 else syncPreviewFrames('console');
 (async () => {
@@ -414,6 +523,7 @@ function featureBar(id) {
 }
 function renderFeatureBars(list) {
   if (!Array.isArray(list)) return;
+  renderHomeRunning(list);
   for (const feature of list) {
     const bar = featureBar(feature.id); if (!bar) continue;
     const input = bar.querySelector('input');

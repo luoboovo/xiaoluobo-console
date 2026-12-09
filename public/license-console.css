@@ -1,23 +1,33 @@
 /* 配置 → 授权 */
-.license-section{display:grid;gap:10px;margin:4px 0 18px}
-.license-machine{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.license-machine span{color:var(--muted,#7a8794);font-size:13px}
-.license-machine code{font-size:17px;font-weight:700;letter-spacing:.04em;padding:6px 10px;border-radius:10px;background:rgba(120,140,160,.12);user-select:all}
+.license-machine-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.license-machine code{font:600 20px/1.3 Consolas,ui-monospace,monospace;letter-spacing:.06em;color:var(--text);user-select:all}
+.license-machine .button{margin-left:auto;min-height:36px;font-size:14px}
 #license-status{margin:0}
-#license-status.license-bad{color:#d1495b}
-.license-features{display:flex;flex-wrap:wrap;gap:6px}
+#license-status.license-bad{color:#b3404f}
+.license-features{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;align-items:start}
 .license-features:empty{display:none}
-.license-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(120,140,160,.14);color:var(--muted,#7a8794)}
-.license-chip.open{background:rgba(46,160,100,.14);color:#1f8a55}
-#license-code{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px 10px;border-radius:10px;border:1px solid rgba(120,140,160,.35);background:transparent;color:inherit;word-break:break-all}
-#license-policy{margin:0;color:#c98a14;font-size:12px}
+.license-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface)}
+.license-card-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.license-card-head b{font-size:15px;font-weight:600}.license-card-head small{font-size:13px;color:var(--muted)}
+.license-card-state{margin-left:auto;font-size:12px;padding:2px 8px;border-radius:8px;background:#fdf3d8;color:#7a5a12}
+.license-card.open .license-card-state{background:#e3f3ea;color:#2f6b4f}
+.license-card p{margin:6px 0 0;font-size:13px;line-height:1.7;color:var(--muted)}
+#license-policy{margin:0;color:#9a6a10;font-size:13px}
 #license-policy:empty{display:none}
+.license-activate{border-radius:16px;background:#fbf6ee;padding:18px;display:grid;gap:10px}
+.license-activate-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.license-activate h4{margin:0;font-size:16px;font-weight:600}
+.license-modes{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface)}
+.license-modes button{border:0;background:transparent;border-radius:9px;padding:6px 14px;font-size:14px;color:var(--muted)}
+.license-modes button.active{background:#2c343c;color:#fff}
+.license-redeem{display:flex;gap:10px;flex-wrap:wrap}
+#license-redeem-code{flex:1 1 240px;min-width:0;height:46px;box-sizing:border-box;padding:0 14px;border-radius:12px;border:1px solid rgba(112,142,173,.35);background:var(--surface);color:var(--text);font:16px/1.4 Consolas,ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+#license-code{width:100%;box-sizing:border-box;min-height:84px;resize:vertical;font:13px/1.5 Consolas,ui-monospace,monospace;padding:10px 12px;border-radius:12px;border:1px solid rgba(112,142,173,.35);background:var(--surface);color:inherit;word-break:break-all}
+.license-activate .settings-note{margin:0}
+body.dark .license-activate{background:#2f3a3a}body.dark .license-card-state{background:#484537;color:#e3cd98}body.dark .license-card.open .license-card-state{background:#32493f;color:#9fceb5}
+body.dark .license-modes button.active{background:#d9e3ed;color:#1f2a36}
 /* 锁着的功能 */
 .feature-bar.locked{cursor:pointer;opacity:.85}
 .feature-bar.locked .feature-switch{opacity:.4}
 .robot-feature.locked{opacity:.6;cursor:pointer}
 .robot-feature.locked b::after{content:' 🔒'}
-.license-redeem{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:rgba(255,143,179,.12);border:1px dashed rgba(224,87,127,.45)}
-.license-redeem span{font-weight:700}
-#license-redeem-code{flex:1;min-width:220px;font:15px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px;border-radius:10px;border:1px solid rgba(120,140,160,.35);background:transparent;color:inherit}
-.license-or{margin:2px 0 -4px;color:var(--muted,#7a8794);font-size:13px}

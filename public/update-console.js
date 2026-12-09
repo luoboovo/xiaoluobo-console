@@ -12,6 +12,9 @@ function render(next){
   $('#update-check').hidden=!u.supported;
   $('#update-check').disabled=pending||['checking','downloading','installing'].includes(u.status);
   $('#update-check').textContent=u.status==='checking'?'检查中…':'检查更新';
+  // 配置 → 关于和更新 里的按钮跟底部那个一样
+  const settingsCheck=document.getElementById('settings-update-check');
+  if(settingsCheck){settingsCheck.hidden=!u.supported;settingsCheck.disabled=$('#update-check').disabled;settingsCheck.lastChild.textContent=u.status==='checking'?'检查中…':'检查更新';}
   const show=u.supported&&latest&&(['downloading','installing'].includes(u.status)||u.status==='error'&&latest||u.status==='available'&&hiddenVersion!==latest.version);
   banner.hidden=!show;banner.className='update-banner '+u.status;
   if(!show)return;

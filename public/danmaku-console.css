@@ -1,17 +1,17 @@
 .danmaku-workspace{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
 .danmaku-preview{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
-.danmaku-preview-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;font-size:11px;color:var(--muted)}
+.danmaku-preview-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;font-size:13px;color:var(--muted)}
 .danmaku-preview-top>div{display:flex;gap:14px}
 .danmaku-stage{display:flex;justify-content:center;padding:0 20px 20px;background:repeating-conic-gradient(var(--surface-soft) 0 25%,var(--surface) 0 50%) 0 0/20px 20px}
 .danmaku-stage iframe{width:420px;max-width:100%;height:640px;border:0;border-radius:14px;display:block;box-shadow:var(--shadow)}
 .danmaku-sidebar{display:flex;flex-direction:column;gap:18px;min-width:0}
-.lottery-card .danmaku-check{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12px;color:var(--text);line-height:1.5;cursor:pointer}
+.lottery-card .danmaku-check{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--text);line-height:1.5;cursor:pointer}
 .lottery-card .danmaku-check input{flex:none;width:auto;margin:0}
 #danmaku-settings .lottery-help{margin:-4px 0 14px}
 .danmaku-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}
-.danmaku-legend li{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted)}
+.danmaku-legend li{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .danmaku-legend span{display:flex;flex-direction:column;gap:1px}
-.danmaku-legend b{font-size:12px;color:var(--text);font-weight:600}
+.danmaku-legend b{font-size:13px;color:var(--text);font-weight:600}
 .danmaku-legend .dot{flex:none;width:26px;height:18px;border-radius:5px;border:1px solid var(--line)}
 .dot.normal{background:#fff}.dot.fans{background:#95ec69}.dot.star{background:linear-gradient(135deg,#ffe1f0,#ead9ff);border-color:#f6c4e3}
 .dot.guard3{background:linear-gradient(135deg,#e6f1ff,#d6e6ff);border-color:#a9c9ff}.dot.guard2{background:linear-gradient(135deg,#f1e4ff,#e2cfff);border-color:#caa6ff}.dot.guard1{background:linear-gradient(120deg,#fff3cf,#ffe08a);border-color:#f2c45a}
@@ -25,14 +25,14 @@
 .danmaku-bg-thumb{height:90px;border-radius:10px;border:1px solid var(--line);background:var(--surface-soft) center/cover no-repeat;margin:0 0 12px}
 .danmaku-bubbles{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .danmaku-bubbles li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface-soft)}
-.danmaku-bubbles li.danmaku-empty{justify-content:center;color:var(--muted);font-size:11px;padding:14px}
+.danmaku-bubbles li.danmaku-empty{justify-content:center;color:var(--muted);font-size:13px;padding:14px}
 .danmaku-bubble-thumb{flex:none;width:64px;height:38px;display:grid;place-items:center;background:repeating-conic-gradient(#0000000d 0 25%,#0000 0 50%) 0 0/10px 10px;border-radius:6px;overflow:hidden}
 .danmaku-bubble-thumb img{max-width:100%;max-height:100%;object-fit:contain}
 .danmaku-bubble-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.danmaku-bubble-info b{font-size:12px}.danmaku-bubble-info span{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.danmaku-bubble-info b{font-size:13px}.danmaku-bubble-info span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .danmaku-legend-note{margin:12px 0 0}
 .danmaku-bubble-info .danmaku-length{display:flex;align-self:flex-start;margin-top:4px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.danmaku-length button{border:0;background:none;padding:3px 12px;font:inherit;font-size:11px;color:var(--muted);cursor:pointer}
+.danmaku-length button{border:0;background:none;padding:3px 12px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
 .danmaku-length button[aria-pressed=true]{background:#07c160;color:#fff}
 dialog.danmaku-bubble-dialog{width:880px;max-width:94vw;text-align:left;padding:26px}
 .danmaku-bubble-editor{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:14px}
@@ -41,21 +41,21 @@ dialog.danmaku-bubble-dialog{width:880px;max-width:94vw;text-align:left;padding:
 .danmaku-bubble-stage{position:relative;width:100%;border-radius:12px;background:repeating-conic-gradient(var(--surface-soft) 0 25%,var(--surface) 0 50%) 0 0/16px 16px;border:1px solid var(--line);overflow:hidden}
 .danmaku-bubble-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 .danmaku-bubble-stage.empty{aspect-ratio:16/9!important}.danmaku-bubble-stage.empty img,.danmaku-bubble-stage.empty .danmaku-bubble-box{display:none}
-.danmaku-bubble-stage #danmaku-bubble-placeholder{display:none;position:absolute;inset:0;margin:0;place-items:center;color:var(--muted);font-size:12px}
+.danmaku-bubble-stage #danmaku-bubble-placeholder{display:none;position:absolute;inset:0;margin:0;place-items:center;color:var(--muted);font-size:13px}
 .danmaku-bubble-stage.empty #danmaku-bubble-placeholder{display:grid}
 .danmaku-bubble-box{position:absolute;display:flex;align-items:center;outline:2px dashed #07c160;outline-offset:0;background:#07c16014;overflow:hidden;font-weight:600;line-height:1.35;word-break:break-word}
 .danmaku-bubble-fields{padding:16px}
-.lottery-card .danmaku-color{display:flex;align-items:center;gap:10px}.lottery-card .danmaku-color>span{font-size:11px;color:var(--muted,#7e8b9b)}.lottery-card .danmaku-color .danmaku-hex{width:96px;height:28px;margin:0;padding:2px 8px;font-family:ui-monospace,Consolas,monospace;text-transform:uppercase}.lottery-card .danmaku-color .danmaku-hex.invalid{border-color:#e5484d;outline-color:#e5484d}.lottery-card .danmaku-color input{width:46px;height:28px;padding:2px;margin:0}
+.lottery-card .danmaku-color{display:flex;align-items:center;gap:10px}.lottery-card .danmaku-color>span{font-size:13px;color:var(--muted,#7e8b9b)}.lottery-card .danmaku-color .danmaku-hex{width:96px;height:28px;margin:0;padding:2px 8px;font-family:ui-monospace,Consolas,monospace;text-transform:uppercase}.lottery-card .danmaku-color .danmaku-hex.invalid{border-color:#e5484d;outline-color:#e5484d}.lottery-card .danmaku-color input{width:46px;height:28px;padding:2px;margin:0}
 .danmaku-dialog-actions{display:flex;align-items:center;gap:10px;margin-top:18px}.danmaku-dialog-actions span{flex:1}
 .danmaku-danger{color:#d9534f}
 @media(max-width:760px){.danmaku-bubble-editor{grid-template-columns:1fr}}
 
-.danmaku-locked{margin-left:6px;padding:1px 6px;border-radius:999px;background:#fde8ef;color:#c2416f;font-size:11px;font-style:normal;font-weight:600;vertical-align:1px}
+.danmaku-locked{margin-left:6px;padding:1px 6px;border-radius:999px;background:#fde8ef;color:#c2416f;font-size:13px;font-style:normal;font-weight:600;vertical-align:1px}
 body.dark .danmaku-locked{background:#4a3440;color:#e6aec4}
 .danmaku-stash{margin-top:12px;border:1px dashed var(--line);border-radius:10px;padding:8px 10px}.danmaku-stash[hidden]{display:none}
-.danmaku-stash summary{cursor:pointer;font-size:12px;font-weight:600}.danmaku-stash summary span{font-weight:400;color:var(--muted);margin-left:4px}
+.danmaku-stash summary{cursor:pointer;font-size:13px;font-weight:600}.danmaku-stash summary span{font-weight:400;color:var(--muted);margin-left:4px}
 .danmaku-stash .lottery-help{margin:8px 0}.danmaku-stash li{opacity:.85}
-.danmaku-builtin{margin-left:6px;padding:1px 6px;border-radius:999px;background:#e8f1ff;color:#3a6fd8;font-size:11px;font-style:normal;font-weight:600;vertical-align:1px}
+.danmaku-builtin{margin-left:6px;padding:1px 6px;border-radius:999px;background:#e8f1ff;color:#3a6fd8;font-size:13px;font-style:normal;font-weight:600;vertical-align:1px}
 
-.danmaku-custom-tip{border:0;background:#fdf0f4;color:#b0587a;font-size:11px;font-weight:500;border-radius:20px;padding:3px 9px;margin-left:6px;vertical-align:middle;cursor:pointer}.danmaku-custom-tip:hover{background:#fbe2eb}
+.danmaku-custom-tip{border:0;background:#fdf0f4;color:#b0587a;font-size:13px;font-weight:500;border-radius:20px;padding:3px 9px;margin-left:6px;vertical-align:middle;cursor:pointer}.danmaku-custom-tip:hover{background:#fbe2eb}
 body.dark .danmaku-custom-tip{background:#4a3440;color:#e6aec4}body.dark .danmaku-custom-tip:hover{background:#573b4a}

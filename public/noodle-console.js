@@ -375,7 +375,7 @@ document.addEventListener('click', async event => {
   if (presetRename && !saving && !editing) presetDialog(presetRename.dataset.presetRename);
   if (presetUse && !saving && !editing) {
     saving = true; fields();
-    try { await action('preset_use', { id: presetUse.dataset.presetUse }); setEditing(false); switchView('noodle'); window.scrollTo(0, 0); }
+    try { await action('preset_use', { id: presetUse.dataset.presetUse }); setEditing(false); switchView('noodle'); document.body.scrollTo(0, 0); }
     catch (error) { toast(error.message, true); }
     finally { saving = false; fields(); }
   }
