@@ -1,9 +1,11 @@
-const { app, BrowserWindow, safeStorage, dialog, screen, ipcMain, session, shell, Tray, Menu, desktopCapturer } = require('electron');
+const { app, BrowserWindow, safeStorage, dialog, screen, ipcMain, session, shell, Tray, Menu, desktopCapturer, crashReporter } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { startServer } = require('./server.cjs');
 
 app.setName('小萝卜游戏控制台');
+// 主进程、画面、显卡等任何进程崩溃都在本机留一份转储（不上传），下次启动记进日志，导出日志就能看出是崩溃还是被结束。
+try { crashReporter.start({ uploadToServer: false, compress: true }); } catch {}
 let runtime, window, overtimeWindow, mediaWindow, overtimeSize, mediaSize, drag, diagnostics, stopDiagnostics, closing = false;
 // 挂在后台：开机自启动时不弹窗口、点 × 只收到右下角托盘，托盘右键「退出」才真正关掉。
 let tray = null, background = false, trayHinted = false;
@@ -114,6 +116,10 @@ else {
     diagnostics=require('./lib/diagnostics.cjs').createDiagnostics(dataDir);
     await diagnostics.ready;
     stopDiagnostics=require('./lib/desktop-diagnostics.cjs').monitorDesktop(app,diagnostics);
+    require('./lib/crash-dumps.cjs').scanCrashDumps(app.getPath('crashDumps')).then(({fresh,removed,total})=>{
+      for(const dump of fresh)diagnostics?.log('error','crash.dump_found',dump);
+      if(removed.length)diagnostics?.log('info','crash.dumps_pruned',{removed:removed.length,kept:total});
+    }).catch(error=>diagnostics?.log('warn','crash.scan_failed',{error}));
     const secrets = {
       load: async () => {
         try { return JSON.parse(safeStorage.decryptString(await fs.readFile(secretPath))); }
@@ -242,8 +248,10 @@ else {
       event.preventDefault(); window.hide();
       if (!trayHinted && tray) { trayHinted = true; tray.displayBalloon({ iconType: 'info', title: '小萝卜游戏控制台还在后台运行', content: '点右下角托盘图标可以重新打开；右键图标选「退出」才会真正关掉。' }); }
     });
-    window.on('query-session-end', () => { closing = true; });
-    window.on('session-end', () => { closing = true; });
+    // 关机 / 注销时 Windows 会直接结束程序，来不及走正常退出：先记一笔，免得下次被当成崩溃。
+    const sessionEnd = event => () => { closing = true; diagnostics?.log('warn', event, {}); diagnostics?.flush().catch(() => {}); };
+    window.on('query-session-end', sessionEnd('desktop.session_ending'));
+    window.on('session-end', sessionEnd('desktop.session_end'));
     await window.loadURL(runtime.url);
     window.on('closed',quitIfOnlyMedia);
     // 开机自启动 + 挂在后台：不弹窗口，只在托盘里

@@ -1072,4 +1072,4 @@ if (!DEMO && typeof LuoboEvents === 'function') {
 }
 
 newState();
-load().then(() => requestAnimationFrame(frame)).catch(err => { document.body.insertAdjacentHTML('beforeend', '<p style="color:#fff;padding:20px">素材加载失败：' + err + '</p>'); });
+load().then(() => requestAnimationFrame(frame)).catch(err => { const p = document.createElement('p'); p.style.color = '#fff'; p.style.padding = '20px'; p.textContent = '素材加载失败：' + err; document.body.append(p); });

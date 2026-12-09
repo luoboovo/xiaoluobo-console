@@ -20,7 +20,7 @@ const { createPlatformGames } = require('./lib/platform-games.cjs');
 const { exempt: idleExempt } = require('./lib/idle-kick.cjs');
 const { uploadAsset,serveAsset } = require('./lib/feeding-assets.cjs');
 const { pruneAssets,assetNames } = require('./lib/asset-cleanup.cjs');
-const { generatePanel } = require('./lib/game-panels.cjs');
+const { createPanelGenerator } = require('./lib/game-panels.cjs');
 const { WebSocketServer } = require('ws');
 const {MODES:LOTTERY_MODES}=require('./lib/lottery.cjs');
 const { LiveRobot, AI_PROVIDERS } = require('./lib/robot.cjs');
@@ -153,6 +153,7 @@ async function startServer(options = {}) {
   let actions = Promise.resolve(), giftBatch, pendingGifts=0, liveStamp='';
   // Every state-changing operation runs in order; a failed step never blocks the next one.
   const enqueue = work => { const run = actions.then(work); actions = run.catch(() => {}); return run; };
+  const generatePanelOnce=createPanelGenerator({diagnostics});
   // 上传素材只增不减会占满系统盘；启动时和改完设置后，清理已不在任何规则里的素材。
   let pruneTimer,pruning=Promise.resolve();
   const prune=()=>{pruning=pruning.then(async()=>{for(const game of Object.values(games)){
@@ -555,7 +556,7 @@ async function startServer(options = {}) {
     '/api/danmaku/action': async (input,scoped) => {const state=await enqueue(scoped(()=>danmaku.action(input)));schedulePrune();return {ok:true,state:{...state,enabled:features.isOn('danmaku')}};},
     '/api/mower/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>mower.action(input)))}),
     '/api/battle/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>battle.action(input)))}),
-    '/api/panels/generate': async (input,scoped) => ({ok:true,panel:await enqueue(scoped(()=>generatePanel(input.game,{noodle,overtime,feeding,mower,battle})))}),
+    '/api/panels/generate': async (input,scoped) => ({ok:true,panel:await generatePanelOnce(input.game,{noodle,overtime,feeding,mower,battle},work=>enqueue(scoped(work)))}),
     '/api/overtime/action': async (input,scoped) => {const state=await enqueue(scoped(()=>overtime.action(input)));schedulePrune();return {ok:true,state};},
     '/api/noodle/motion': input => ({ok:true,accepted:noodle.motion(input)}),
     '/api/noodle/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>noodle.action(input)))}),
@@ -664,7 +665,11 @@ async function startServer(options = {}) {
     '/api/avatar': async (res,url) => {
       const face = safeFace(url.searchParams.get('url'));
       if (!face) { res.statusCode=400; return { error: '头像地址无效' }; }
-      const {body,type} = await avatars.get(face);
+      // 头像拿不到（断网、图片失效）是常事：页面会换成默认头像，这里不当成程序错误记日志。
+      let image;
+      try { image = await avatars.get(face); }
+      catch (error) { res.statusCode = error.status || 400; res.setHeader('Cache-Control','no-store'); return { error: error.message }; }
+      const {body,type} = image;
       res.writeHead(200,{'Content-Type':type,'Cache-Control':'public, max-age=600'});
       res.end(body);
     },
@@ -774,7 +779,10 @@ async function startServer(options = {}) {
         return;
       }
       if (!await servePublic(res, path.join(__dirname, 'public'), url.pathname,images,path.join(services.dataDir,'render-cache'))) return json({ error: '页面不存在' }, 404);
-    } catch (error) { diagnostics?.log('error','http.error',{method:req.method,path:req.url?.split('?')[0],error});if (!res.headersSent) json({ error: error.message }, error.status || 400); else res.end(); }
+    } catch (error) {
+      // 带 4xx 状态的是预期内的拒绝（比如“上一个还在生成，请稍等”）：只记一条提醒，不当成程序出错、不带堆栈。
+      if (error.status >= 400 && error.status < 500) diagnostics?.log('warn','http.rejected',{method:req.method,path:req.url?.split('?')[0],status:error.status,message:error.message});
+      else diagnostics?.log('error','http.error',{method:req.method,path:req.url?.split('?')[0],error});if (!res.headersSent) json({ error: error.message }, error.status || 400); else res.end(); }
   };
   const server = http.createServer((req, res) => handle(req, res, false));
   // 萝卜割草：同一时刻只让一个画面（主画面）算战斗，它的每帧经这里转给其他割草画面，所以操作窗口、
