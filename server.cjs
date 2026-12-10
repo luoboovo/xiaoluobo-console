@@ -31,13 +31,14 @@ const { roomId } = require('./lib/protocol.cjs');
 const { PublicView } = require('./lib/public-view.cjs');
 const { EntrancePlayer } = require('./lib/entrance-player.cjs');
 const { DrawGuessHub } = require('./lib/draw-guess-hub.cjs');
+const { FuwengHub } = require('./lib/fuweng-hub.cjs');
 const { NowPlaying } = require('./lib/now-playing.cjs');
 const { LicenseManager, readMachineId, formatMachine, readDefaultPolicy } = require('./lib/license.cjs');
 const { LICENSE_PUBLIC_KEY, LICENSE_CLOUD_PUBLIC_KEY } = require('./lib/license-key.cjs');
 
 // Overlay pages subscribe to one channel; everything else is a console page.
-const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink','draw-qr']), roulette:new Set(['roulette']), dice:new Set(['dice']), song:new Set(['song-request','song-audio']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']), giftwall:new Set(['gift-wall','gift-wall-gift','gift-wall-try','gift-wall-clear']) };
-const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics','draw-ink','song-audio']);
+const CHANNELS = { bomb:new Set(['number-bomb']), draw:new Set(['draw-guess','draw-ink','draw-qr']), roulette:new Set(['roulette']), dice:new Set(['dice']), fuweng:new Set(['fuweng','fuweng-cue','fuweng-qr']), song:new Set(['song-request','song-audio']), blackjack:new Set(['blackjack']), mower:new Set(['mower']), battle:new Set(['battle']), lottery:new Set(['lottery']), feeding:new Set(['feeding','feeding-motion','feeding-physics']), overtime:new Set(['overtime','overtime-clock','overtime-media']), scene:new Set(['noodle','noodle-motion']), danmaku:new Set(['message','danmaku-history','danmaku','danmaku-demo']), entrance:new Set(['entrance','entrance-assets']), giftwall:new Set(['gift-wall','gift-wall-gift','gift-wall-try','gift-wall-clear']) };
+const MOTION = new Set(['noodle-motion','feeding-motion','feeding-physics','draw-ink','song-audio','fuweng-cue']);
 // High-frequency frames bypass the 100ms state coalescing.
 // 礼物墙的每一份礼物都要送到，不能被 100ms 合并掉。
 const REALTIME = new Set([...MOTION,'overtime-clock','overtime-media','entrance','entrance-assets','gift-wall-gift','gift-wall-try','gift-wall-clear']);
@@ -45,7 +46,9 @@ const accepts = (client, type, data) => client.channel ? CHANNELS[client.channel
 const BODY_LIMITS = { '/api/robot/blindbox/import':5*1024*1024, '/api/templates/import':MAX_PACKAGE_BYTES, '/api/diagnostics/client':32768, '/api/feeding/motion':300000, '/api/gift-wall/image':4*1024*1024, '/api/gift-wall/long-image':42*1024*1024 };
 const CLIENT_EVENTS = ['runtime_error','promise_error','page_stall','resource_error','operation_error'];
 const DRAW_PLAYER_FILES = ['/draw/','/draw-guess/player.js','/draw-guess/player.css','/draw-guess/ink.js'];
-const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/draw-guess/','/roulette/','/dice/','/blackjack/','/mower/','/danmaku/','/battle/','/entrance/','/song/','/gift-record/','/gift-effects/'];
+// 像素大富翁的扫码玩家页：页面和图片本身不含数据，进游戏靠链接里的访问码
+const fuwengPlayerFile = pathname => pathname === '/fuweng/play/' || /^\/fuweng\/(?:play\.(?:js|css)|board\.json|assets\/[a-z0-9-]+\.webp)$/.test(pathname);
+const CLIENT_PAGES = ['/','/noodle/','/overtime/','/feeding/','/lottery/','/number-bomb/','/draw-guess/','/roulette/','/dice/','/fuweng/','/blackjack/','/mower/','/danmaku/','/battle/','/entrance/','/song/','/gift-record/','/gift-effects/'];
 
 // 机器码每次启动只读一次系统（测试里会反复启动）。
 let machineOnce;
@@ -59,7 +62,7 @@ async function startServer(options = {}) {
   const common={dataDir:services.dataDir,seedDir:services.seedDir,templates,feedingLegacyFiles:options.feedingLegacyFiles||[]};
   games.bilibili=await createPlatformGames({...common,platform:'bilibili',catalog:services.biliGifts.length>=12?services.biliGifts:require('./data/gifts.json').list,legacyFiles:options.overtimeLegacyFiles||[]});
   games.douyin=await createPlatformGames({...common,platform:'douyin',catalog:services.dyGifts.length>=12?services.dyGifts:require('./data/douyin-gifts.json').list,source:games.bilibili.noodle});
-  let {noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,blackjack,mower,battle,danmaku,idleKick,song}=games[services.platform];
+  let {noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,fuweng,blackjack,mower,battle,danmaku,idleKick,song}=games[services.platform];
   // 当前连接的直播间的主播账号：B站来自房间信息的 uid，抖音来自直播网页 roomInfo.anchor。
   const liveAnchor=()=>{
     const live=services.state.live||{};
@@ -254,6 +257,7 @@ async function startServer(options = {}) {
     // 21点的庄家就是主播：连上直播间后庄家位置换成主播的昵称和头像
     blackjack.setDealer(liveAnchor()).catch(error=>services.addEvent('system','',`21点：${error.message}`));
     drawGuess.setHostProfile(liveAnchor()).catch(error=>services.addEvent('system','',`你画我猜：${error.message}`));
+    fuweng.setHostProfile(liveAnchor());
     // 直播间标题变了（连上 / 换房间 / 断开），弹幕姬的默认群名跟着变。
     if((state.live?.title||'')!==danmakuTitle){danmakuTitle=state.live?.title||'';broadcast('danmaku',danmakuState());}
     if(diagnostics){
@@ -266,6 +270,8 @@ async function startServer(options = {}) {
   robotRooms.on('robot',(id,state)=>broadcast('robot',{...state,room:id}));
   // 主直播间的专属进场视频：在自己的画面（/entrance/）里排队播，不和加班机素材混；音量按机器人里每个视频单独设。
   const drawHub=new DrawGuessHub({game:()=>drawGuess,diagnostics});
+  const fuwengHub=new FuwengHub({game:()=>fuweng,allowed:()=>license.allows('fuweng')});
+  fuweng.on('key',()=>broadcast('fuweng-qr',{at:Date.now()}));
   const entrance=new EntrancePlayer({mediaDir:()=>path.join(games[services.platform].dir,'overtime-media'),volumeOf:uid=>robot.entranceVolume(uid),mediaList:()=>robot.config.entrance.list.map(item=>item.media)});
   entrance.on('cue',cue=>broadcast('entrance',cue));
   // 名单里的视频清单：画面拿到后在后台提前下载、存在播放那台电脑上（外网带宽小也只下一次）。
@@ -308,13 +314,13 @@ async function startServer(options = {}) {
     // Gifts, chat and avatar updates share one ordered batch. Queuing avatars and chat as separate steps
     // split a busy room's gifts into one batch (and one full save) per gift. Manual actions still close the batch.
     if (!giftBatch || giftBatch.tail !== actions || giftBatch.events.length >= 128) {
-      const batch = {events:[],gifts:0,noodle,overtime,feeding,numberBomb,drawGuess,roulette,dice,blackjack,mower,battle,song,lotteries:Object.values(lottery)};
+      const batch = {events:[],gifts:0,noodle,overtime,feeding,numberBomb,drawGuess,roulette,dice,fuweng,blackjack,mower,battle,song,lotteries:Object.values(lottery)};
       const receive = actions.then(async () => {
         const started=performance.now();
         diagnostics?.context({operation:'gift.batch',batchSize:batch.gifts,pendingGifts});
         try {
         if (giftBatch === batch) giftBatch = null;
-        const faceTargets=[...batch.lotteries,batch.numberBomb,batch.drawGuess,batch.roulette,batch.dice,batch.blackjack,batch.song];
+        const faceTargets=[...batch.lotteries,batch.numberBomb,batch.drawGuess,batch.roulette,batch.dice,batch.fuweng,batch.blackjack,batch.song];
         // Number bomb and lottery never take gifts, so they replay avatars and chat in arrival order.
         for(const {event,face} of batch.events){
           if(event.face)for(const target of faceTargets)await target.rememberFace(event).catch(error=>services.addEvent('system','',`游戏头像：${error.message}`));
@@ -323,6 +329,7 @@ async function startServer(options = {}) {
           if(features.isOn('draw_guess'))await Promise.resolve().then(()=>batch.drawGuess.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`你画我猜：${error.message}`));
           if(features.isOn('roulette'))await Promise.resolve().then(()=>batch.roulette.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`西部轮盘：${error.message}`));
           if(features.isOn('dice'))await Promise.resolve().then(()=>batch.dice.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`摇骰子：${error.message}`));
+          if(features.isOn('fuweng'))await Promise.resolve().then(()=>batch.fuweng.receiveChat({...event,face})).catch(error=>services.addEvent('system','',`像素大富翁：${error.message}`));
           if(features.isOn('blackjack'))await Promise.resolve().then(()=>batch.blackjack.receiveChat({...event,face,anchor:isAnchor(event)})).catch(error=>services.addEvent('system','',`21点：${error.message}`));
           if(features.isOn('lottery'))await Promise.resolve().then(async()=>{for(const target of batch.lotteries)await target.receiveChat({...event,face});}).catch(error=>services.addEvent('system','',`抽奖：${error.message}`));
           if(features.isOn('mower'))await Promise.resolve().then(()=>batch.mower.receiveChat({...event,face})).catch(error=>services.addEvent('system','',`萝卜割草：${error.message}`));
@@ -379,6 +386,9 @@ async function startServer(options = {}) {
     game.dice.on('state',current(state=>broadcast('dice',state)));
     game.song.on('state',current(state=>broadcast('song-request',state)));
     game.dice.on('error-message',current(message=>services.addEvent('system','',`摇骰子：${message}`)));
+    game.fuweng.on('state',current(state=>broadcast('fuweng',state)));
+    game.fuweng.on('cue',current(cue=>broadcast('fuweng-cue',cue)));
+    game.fuweng.on('error-message',current(message=>services.addEvent('system','',`像素大富翁：${message}`)));
     game.blackjack.on('state',current(state=>broadcast('blackjack',state)));
     game.mower.on('state',current(state=>broadcast('mower',state)));
     game.battle.on('state',current(state=>broadcast('battle',state)));
@@ -418,6 +428,7 @@ async function startServer(options = {}) {
     if(client.channel==='draw'){send(client,'draw-guess',drawGuess.snapshot());return send(client,'draw-ink',drawGuess.inkSnapshot());}
     if(client.channel==='roulette')return send(client,'roulette',roulette.snapshot());
     if(client.channel==='dice')return send(client,'dice',dice.snapshot());
+    if(client.channel==='fuweng')return send(client,'fuweng',fuweng.snapshot());
     if(client.channel==='song')return send(client,'song-request',song.snapshot());
     if(client.channel==='blackjack')return send(client,'blackjack',blackjack.snapshot());
     if(client.channel==='mower'){
@@ -450,14 +461,14 @@ async function startServer(options = {}) {
     const scene=client.channel==='scene';
     if(!scene)send(client,'state',services.state);
     sendNoodle(client,noodleFrames(noodle.snapshot()));
-    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'license',license.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'idle-kick',idleKick.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'song-request',song.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());send(client,'gift-wall',giftWallState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
+    if(!scene){for(const room of snapshotRooms.keys())send(client,'gift-snapshot',snapshotState(room));send(client,'features',features.snapshot());send(client,'license',license.snapshot());send(client,'overtime',overtime.snapshot());send(client,'feeding',feeding.snapshot());send(client,'number-bomb',numberBomb.snapshot());send(client,'idle-kick',idleKick.snapshot());send(client,'draw-guess',drawGuess.snapshot());send(client,'roulette',roulette.snapshot());send(client,'dice',dice.snapshot());send(client,'fuweng',fuweng.snapshot());send(client,'song-request',song.snapshot());send(client,'blackjack',blackjack.snapshot());send(client,'mower',mower.snapshot());send(client,'battle',battle.snapshot());send(client,'danmaku',danmakuState());send(client,'gift-wall',giftWallState());for(const target of Object.values(lottery))send(client,'lottery',target.snapshot());send(client,'robot',{...robot.snapshot(),room:'main'});for(const entry of robotRooms.extra.values())send(client,'robot',{...entry.robot.snapshot(),room:entry.id});send(client,'robot-rooms',robotRooms.list());send(client,'update',updateState());}
     if(!client.consoleOnly)send(client,'noodle-motion',noodle.motionSnapshot());
   };
   const download=(res,filename,data)=>{res.setHeader('Content-Disposition',`attachment; filename=${filename}`);return data;};
 
   // POST handlers receive the parsed JSON body; `scoped` rejects work queued before a platform switch.
   const postRoutes = {
-    '/api/public-view': async input => {await publicView.update({enabled:input.enabled,port:input.port,external:input.external,resetToken:input.resetToken===true});await applyPublic();broadcast('draw-qr',{at:Date.now()});return publicState();},
+    '/api/public-view': async input => {await publicView.update({enabled:input.enabled,port:input.port,external:input.external,resetToken:input.resetToken===true});await applyPublic();broadcast('draw-qr',{at:Date.now()});broadcast('fuweng-qr',{at:Date.now()});return publicState();},
     '/api/diagnostics/client': input => {
       if(!diagnostics)return {ok:true};
       if(!Array.isArray(input.entries)||input.entries.length>10||input.entries.some(entry=>!entry||!CLIENT_EVENTS.includes(entry.event)||!CLIENT_PAGES.includes(entry.page)||typeof entry.message!=='string'||entry.message.length>2000||entry.stack!==undefined&&(typeof entry.stack!=='string'||entry.stack.length>6000)))throw new Error('诊断记录格式无效');
@@ -490,11 +501,12 @@ async function startServer(options = {}) {
         await drawGuess.deactivate();
         await roulette.deactivate();
         await dice.deactivate();
+        await fuweng.deactivate();
         await blackjack.deactivate();
         await mower.deactivate();
         await battle.deactivate();
         await services.selectPlatform(input.platform);
-        ({noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,blackjack,mower,battle,danmaku,idleKick,song}=games[input.platform]);
+        ({noodle,overtime,feeding,lottery,numberBomb,drawGuess,roulette,dice,fuweng,blackjack,mower,battle,danmaku,idleKick,song}=games[input.platform]);
         pendingStates.clear();pendingMessages.length=0;avatars.clear();peopleSent=null;
         broadcast('state',services.state);broadcast('noodle',noodle.snapshot());broadcast('overtime',overtime.snapshot());broadcast('overtime-media',null);pushEntranceAssets();
         broadcast('feeding',feeding.snapshot());
@@ -502,6 +514,7 @@ async function startServer(options = {}) {
         broadcast('draw-guess',drawGuess.snapshot());drawHub.attach();
         broadcast('roulette',roulette.snapshot());
         broadcast('dice',dice.snapshot());
+        broadcast('fuweng',fuweng.snapshot());fuwengHub.attach();
         await song.setPlayer(nowPlaying?.state||{});if(audioInfo)await song.setAudio({...audioInfo,available:true});syncListening();
         broadcast('song-request',song.snapshot());
         broadcast('blackjack',blackjack.snapshot());
@@ -541,6 +554,7 @@ async function startServer(options = {}) {
     '/api/roulette/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>roulette.action(input?.action==='host_join'?{...input,anchor:liveAnchor()}:input)))}),
     '/api/song/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>song.action(input)))}),
     '/api/dice/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>dice.action(input?.action==='host_join'?{...input,anchor:liveAnchor()}:input)))}),
+    '/api/fuweng/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>fuweng.action(input)))}),
     '/api/blackjack/action': async (input,scoped) => ({ok:true,state:await enqueue(scoped(()=>blackjack.action(input)))}),
     '/api/danmaku/demo': input => {
       const DEMO_TYPES=['chat','gift','member','social','like'];
@@ -645,6 +659,9 @@ async function startServer(options = {}) {
     '/api/draw-guess/qr': async () => {const link=drawLinks().links[0];return {link:link||'',image:link?await QRCode.toDataURL(link,{width:360,margin:1,color:{dark:'#1f2a44',light:'#ffffff'}}):''};},
     '/api/roulette/state': () => roulette.snapshot(),
     '/api/dice/state': () => dice.snapshot(),
+    '/api/fuweng/state': () => fuweng.snapshot(),
+    '/api/fuweng/links': () => fuwengLinks(),
+    '/api/fuweng/qr': async () => {const link=fuwengLinks().links[0];return {link:link||'',image:link?await QRCode.toDataURL(link,{width:360,margin:1,color:{dark:'#2a1f4a',light:'#ffffff'}}):''};},
     '/api/song/state': () => song.snapshot(),
     '/api/blackjack/state': () => blackjack.snapshot(),
     '/api/mower/state': () => mower.snapshot(),
@@ -732,7 +749,7 @@ async function startServer(options = {}) {
     if (viewer) {
       const asked = new URL(req.url, 'http://viewer');
       // 你画我猜的观众页面：不用公网只读的访问码（页面本身不含数据，进游戏靠链接里的游戏访问码）。
-      if (req.method === 'GET' && DRAW_PLAYER_FILES.includes(asked.pathname)) { try { if (await servePublic(res, path.join(__dirname, 'public'), asked.pathname, images, path.join(services.dataDir,'render-cache'))) return; } catch {} return json({ error: '页面不存在' }, 404); }
+      if (req.method === 'GET' && (DRAW_PLAYER_FILES.includes(asked.pathname) || fuwengPlayerFile(asked.pathname))) { try { if (await servePublic(res, path.join(__dirname, 'public'), asked.pathname, images, path.join(services.dataDir,'render-cache'))) return; } catch {} return json({ error: '页面不存在' }, 404); }
       const auth = publicView.authorize(req, asked);
       if (!auth) return json({ error: '需要访问码：请用控制台「配置 → 公网只读访问」里复制的完整地址打开' }, 401);
       // 第一次带 ?key= 打开：存进 Cookie 后跳回不带访问码的地址，页面里的脚本、图片和推送都靠 Cookie 通过。
@@ -855,6 +872,10 @@ async function startServer(options = {}) {
       if(!readonly&&`http://${req.headers.host}`!==origin){socket.destroy();return;}
       drawHub.handleUpgrade(req,socket,head,new URL(req.url,'http://player'));return;
     }
+    if(req.url?.split('?')[0]==='/fuweng/socket'){
+      if(!readonly&&`http://${req.headers.host}`!==origin){socket.destroy();return;}
+      fuwengHub.handleUpgrade(req,socket,head,new URL(req.url,'http://player'),{readonly});return;
+    }
     if(req.url?.split('?')[0]!=='/api/events/socket'){socket.destroy();return;}
     if(readonly){
       // 公网只读：要有访问码（Cookie），来源页面必须是同一个地址，防止别的网站借用浏览器里的 Cookie。
@@ -883,6 +904,7 @@ async function startServer(options = {}) {
   };
   const publicState=()=>publicView.snapshot(!!publicServer,publicError);
   // 观众链接：公网端口开着时给外网/局域网地址（外面的观众只能走这个端口），本机地址只给主播自己试。
+  const fuwengLinks=()=>{const suffix=`/fuweng/play/?k=${encodeURIComponent(fuweng.key)}`;return {links:publicServer?publicView.origins().map(base=>base+suffix):[],external:!!publicView.settings.external,external_address:publicView.settings.external,port:publicView.settings.port,public_enabled:publicView.settings.enabled,public_running:!!publicServer,local:origin+suffix,host:`${origin}/fuweng/play/#host=${encodeURIComponent(fuweng.hostToken)}`};};
   const drawLinks=()=>{const key=drawGuess.state.key,suffix=`/draw/?k=${encodeURIComponent(key)}`;return {links:publicServer?publicView.origins().map(base=>base+suffix):[],external:!!publicView.settings.external,external_address:publicView.settings.external,port:publicView.settings.port,public_enabled:publicView.settings.enabled,public_running:!!publicServer,local:origin+suffix};};
   try{
     await new Promise((resolve,reject)=>{const failed=error=>reject(error);server.once('error',failed);server.listen(options.port??0,'127.0.0.1',()=>{server.removeListener('error',failed);resolve();});});
@@ -992,16 +1014,16 @@ async function startServer(options = {}) {
   const close = async () => {
     closed=true;clearTimeout(autoSyncTimer);clearInterval(giftSyncTicker);syncListening();
     for (const timer of [idleTimer, mowerWatchdog, battleWatchdog, lotteryTimer, drawTimer, physicsTimer, keepAlive, sealTimer, cleanupTimer, overtimeTimer, checkpointTimer]) clearInterval(timer);
-    await stopPublic();drawHub.close();await license.close().catch(()=>{});
+    await stopPublic();drawHub.close();fuwengHub.close();await license.close().catch(()=>{});
     clearTimeout(pruneTimer); entrance.stop(); liveMemory.close(); services.close(); await snapshotSync; for(const record of snapshotRooms.values())await record.close(); await robot.close(); await robotRooms.close(); await actions; await pruning;
-    for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.drawGuess.close();await game.roulette.close();await game.dice.close();await game.song.close();await game.blackjack.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
+    for(const game of Object.values(games)){game.overtime.close();await game.overtime.checkpoint();await game.feeding.close();await game.numberBomb.close();await game.drawGuess.close();await game.roulette.close();await game.dice.close();await game.fuweng.close();await game.song.close();await game.blackjack.close();await game.mower.close();await game.battle.close();for(const target of Object.values(game.lottery))await target.close();}
     await services.flush();
     mediaListeners.clear();clearTimeout(broadcastTimer);clearTimeout(peopleTimer); pendingStates.clear(); pendingMessages.length = 0; avatars.clear();
     for (const client of clients) client.end();
     const stopped = new Promise(resolve => server.close(resolve)); server.closeAllConnections(); await stopped;
     await images.close();
   };
-  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get idleKick(){return idleKick;},get drawGuess(){return drawGuess;},drawHub,get roulette(){return roulette;},get dice(){return dice;},get song(){return song;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,license,entrance,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
+  return { url: origin, services, get noodle(){return noodle;},get overtime(){return overtime;},get feeding(){return feeding;},get lottery(){return lottery;},get numberBomb(){return numberBomb;},get idleKick(){return idleKick;},get drawGuess(){return drawGuess;},drawHub,get roulette(){return roulette;},get dice(){return dice;},get fuweng(){return fuweng;},get song(){return song;},get blackjack(){return blackjack;},get mower(){return mower;},get battle(){return battle;},robot,robotRooms,license,entrance,aiKeyPages:new Set(Object.values(AI_PROVIDERS).map(p=>p.keyUrl).filter(url=>url.startsWith('https://'))),onOvertimeMedia(listener){mediaListeners.add(listener);}, close };
 }
 
 if (require.main === module) {

@@ -21,6 +21,8 @@ const SPECS = {
     ['玩家', '.bomb-participants, article:nth-of-type(4)'], ['玩法设置', 'article:nth-of-type(1), .roulette-sound, .idle-kick-card']] },
   'dice-view': { aside: '.bomb-sidebar', tabs: [
     ['玩家', '.bomb-participants, #dice-guesses-card, article:nth-of-type(5)'], ['玩法设置', 'article:nth-of-type(1), .roulette-sound, .idle-kick-card']] },
+  'fuweng-view': { aside: '.bomb-sidebar', tabs: [
+    ['玩家', '.bomb-participants, .fuweng-link-card'], ['玩法设置', '.fuweng-settings-card'], ['奖惩列表', '.fuweng-lists-card']] },
   'blackjack-view': { aside: '.bomb-sidebar', tabs: [
     ['玩家', '.bomb-participants, article:nth-of-type(4)'], ['玩法设置', 'article:nth-of-type(1), .roulette-sound, .idle-kick-card']] },
   'draw-view': { aside: '.bomb-sidebar', tabs: [

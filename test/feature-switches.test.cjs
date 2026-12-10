@@ -32,7 +32,7 @@ test('玩法总开关：默认全关，关着的玩法收不到直播间的礼�
   let app = await startServer({ dataDir: dir, seedDir: dir });
   try {
     const list = await (await fetch(app.url + '/api/features')).json();
-    assert.deepEqual(list.map(f => [f.id, f.name, f.enabled]), [['noodle', '弹幕面馆', false], ['feeding', '小萝卜吃吃吃', false], ['lottery', '抽奖工具', false], ['number_bomb', '数字炸弹', false], ['draw_guess', '你画我猜', false], ['roulette', '西部轮盘', false], ['dice', '摇骰子', false], ['blackjack', '21点', false], ['mower', '萝卜割草', false], ['battle', '泽小酱闯关', false], ['song_request', '点歌台', false], ['overtime', '加班机', false], ['danmaku', '弹幕姬', false], ['gift_wall', '礼物墙', false]]);
+    assert.deepEqual(list.map(f => [f.id, f.name, f.enabled]), [['noodle', '弹幕面馆', false], ['feeding', '小萝卜吃吃吃', false], ['lottery', '抽奖工具', false], ['number_bomb', '数字炸弹', false], ['draw_guess', '你画我猜', false], ['roulette', '西部轮盘', false], ['dice', '摇骰子', false], ['fuweng', '像素大富翁', false], ['blackjack', '21点', false], ['mower', '萝卜割草', false], ['battle', '泽小酱闯关', false], ['song_request', '点歌台', false], ['overtime', '加班机', false], ['danmaku', '弹幕姬', false], ['gift_wall', '礼物墙', false]]);
     assert.equal(list.find(f => f.id === 'gift_wall').locked, true, '礼物墙默认上锁');
     let got = spy(app);
     app.services.addGift({ type: 'gift', giftId: 1, transactionId: 'a', count: 1, uid: 1, user: '观众' });

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#7b5cff"><title>像素大富翁 · 扫码一起玩</title><link rel="stylesheet" href="/fuweng/play.css"><script src="/fuweng/play.js" defer></script></head>
+<body>
+<header class="top"><h1>🎲 像素大富翁</h1><span id="phase-chip" class="chip">连接中…</span></header>
+<main>
+  <section id="seat-view" class="card" hidden>
+    <h2>点你的号码入座</h2>
+    <p id="seat-hint" class="hint"></p>
+    <div id="seat-grid" class="seat-grid"></div>
+    <p id="seat-empty" class="hint" hidden></p>
+  </section>
+  <section id="join-view" class="card" hidden>
+    <h2>主播一起玩</h2>
+    <label class="field">你的名字<input id="join-name" maxlength="12" placeholder="直播间里大家认得你的名字" autocomplete="nickname"></label>
+    <p class="label">选一个棋子</p>
+    <div id="join-pieces" class="pieces"></div>
+    <button id="join-go" class="big" type="button">加入游戏</button>
+    <p id="join-note" class="hint"></p>
+  </section>
+
+  <section id="play-view" hidden>
+    <section class="me card">
+      <div class="me-row"><span id="me-seat" class="seat-badge"></span><span class="me-piece"><img id="me-piece" alt=""></span><div class="me-text"><b id="me-name"></b><span id="me-sub"></span></div><button id="me-edit" class="ghost" type="button">换棋子</button></div>
+      <div id="me-stats" class="stats"></div>
+    </section>
+
+    <section class="card action">
+      <p id="status" class="status"></p>
+      <div id="dice" class="dice" hidden><img id="dice-img" alt=""></div>
+      <div id="prompt" class="prompt" hidden><p id="prompt-title"></p><div id="prompt-buttons" class="prompt-buttons"></div><div class="bar"><i id="prompt-bar"></i></div></div>
+      <button id="roll" class="big roll" type="button">🎲 摇骰子</button>
+      <p id="last" class="last" hidden></p>
+    </section>
+
+    <section class="card">
+      <div class="tabs" role="tablist"><button class="tab active" data-tab="cards" type="button">我的卡片</button><button class="tab" data-tab="rank" type="button">排行榜</button><button class="tab" data-tab="map" type="button">我在哪</button></div>
+      <ol id="cards" class="list"></ol>
+      <ol id="rank" class="list" hidden></ol>
+      <div id="map" class="map" hidden><img src="/fuweng/assets/map.webp" alt="地图"><div id="map-dots"></div></div>
+    </section>
+
+    <section id="edit-view" class="card" hidden>
+      <h2 id="edit-title">选你的棋子</h2>
+      <label class="field" id="edit-name-field">名字<input id="edit-name" maxlength="12"></label>
+      <div id="edit-pieces" class="pieces"></div>
+      <div class="row"><button id="edit-save" class="big" type="button">保存</button><button id="edit-cancel" class="ghost" type="button">取消</button></div>
+      <button id="leave" class="text danger" type="button">离座</button>
+    </section>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+<div id="conn" class="conn">连接中…</div>
+</body></html>

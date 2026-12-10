@@ -1,0 +1,16 @@
+.tone-fuweng{--tile:#ff9fd8;--tile2:#d457a8;--ink:#8c2a6d}
+.fuweng-preview{background:#1f1a33;border-color:#3a2f5c}.fuweng-preview .bomb-preview-top{color:#e6dcff;gap:10px;align-items:center}
+#fuweng-hint{margin-right:auto;padding:4px 10px;border-radius:999px;background:#3a2f5c;color:#ffd27a}
+.fuweng-preview .text-button{color:#e6dcff;font-size:13px}.fuweng-preview .lottery-spin{background:#d457a8}
+#fuweng-log{list-style:none;padding:0;margin:0;max-height:255px;overflow:auto}
+#fuweng-log li:not(.lottery-empty){border-top:1px solid var(--line);padding:9px 0}
+#fuweng-log li>div{display:flex;justify-content:space-between;gap:12px}#fuweng-log strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}#fuweng-log span{font-size:12px;color:var(--muted);flex:none}
+.fuweng-score{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;font-weight:600}
+#fuweng-players{max-height:520px;overflow:auto}
+#fuweng-settings{display:flex;flex-direction:column;gap:10px}#fuweng-settings .lottery-field-pair{gap:10px}
+.fuweng-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-size:13px}
+.fuweng-list textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.6}
+.fuweng-lists-card .lottery-card-title{align-items:center}
+#fuweng-lists-note:empty,#fuweng-form-note:empty{display:none}
+.fuweng-seat{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;margin-right:2px;border-radius:7px;background:var(--tone-fuweng,#7b5cff);color:#fff;font-size:12px;font-weight:800}
+.fuweng-unseat{font-size:12px;padding:2px 6px;flex:none}

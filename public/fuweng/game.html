@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>像素大富翁 · 小萝卜</title>
+<link rel="stylesheet" href="/fuweng/game.css">
+<script src="/events.js"></script><script src="/diagnostics.js"></script><script src="/fuweng/game.js" defer></script>
+</head>
+<body>
+<div id="fit"><div id="stage">
+  <div id="world">
+    <img id="map" src="/fuweng/assets/map.webp" alt="">
+    <div id="layer-tiles"></div>
+    <div id="layer-own"></div>
+  </div>
+  <div id="spot"></div>
+
+  <!-- overview HUD -->
+  <div id="hud">
+    <div id="title">像素大富翁</div>
+    <div id="board-panel"><div class="ph">💰 富豪榜</div><ol id="rank"></ol></div>
+    <div id="queue"><b>排队掷骰</b><span id="queue-list">暂无</span></div>
+    <div id="help"></div>
+  </div>
+
+  <div class="bar" id="barTop"></div><div class="bar" id="barBot"></div>
+  <div id="banner"><img alt=""><div><div class="who"></div><div class="sub"></div></div></div>
+  <div id="coins-chip"><img src="/fuweng/assets/item-coin.webp" alt=""><span></span></div>
+  <div id="dice"><img src="/fuweng/assets/dice-1.webp" alt=""></div>
+  <div id="mini"><img src="/fuweng/assets/map.webp" alt=""><div class="view"></div></div>
+  <div id="fork"></div>
+  <div id="toast"></div>
+  <div id="paused-note" hidden></div>
+  <div id="ask" hidden><div class="t"></div><div class="sub"></div><div class="timer"><i></i></div></div>
+  <div id="join-card" hidden><div class="jt">报名中</div><div class="jbody"><img id="join-qr" alt="扫码加入" hidden><div class="jtext"><p id="join-text"></p><p id="join-count"></p></div></div><ul id="join-list" hidden></ul></div>
+  <div id="mini-qr" hidden><img alt="扫码加入"><span>扫码加入</span></div>
+  <div id="dare"><div class="card"><div class="t">大冒险！</div><div class="name"></div><div class="c"></div><div class="timer"><i></i></div></div></div>
+</div></div>
+
+<div id="connection" role="status">连接中…</div>
+</body>
+</html>
