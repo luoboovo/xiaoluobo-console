@@ -1,0 +1,57 @@
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}
+/* 黑底 + 透明玻璃：只用白色的深浅分层次，没有彩色大字。冷光给行、暖光给列，都很淡 */
+body{--line:#ffffff1f;--text:#f3f4f6;--soft:#ffffff99;--faint:#ffffff5c;--num:'Bahnschrift','DIN Alternate','Segoe UI',sans-serif;font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:var(--text);background:#08090c;-webkit-font-smoothing:antialiased}
+body.clear{background:transparent}
+[hidden]{display:none!important}
+/* 横屏 1280×720，竖屏 900×高度自适应，整体缩放到窗口大小 */
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;display:grid}
+body.clear #haze{inset:10px;border-radius:40px;border:1px solid #ffffff24;background:linear-gradient(155deg,#12141acc,#090a0ec7);box-shadow:inset 0 1px 0 #ffffff24}body.clear #haze i{display:none}
+#stage.wide{width:1280px;height:720px;grid-template:auto minmax(0,1fr) auto auto / 820px minmax(0,1fr);column-gap:40px;padding:34px 44px 34px 34px}
+.wide #board{grid-area:1/1/5/2}.wide #head{grid-area:1/2}.wide #tray{grid-area:2/2}.wide #player{grid-area:3/2}.wide #queue{grid-area:4/2}
+#stage.tall{width:900px;grid-template:auto auto auto auto auto / minmax(0,1fr);row-gap:20px;padding:34px;align-content:center}
+.tall #head{order:-1;text-align:center}
+/* 玻璃后面的光：几团很暗的柔光，玻璃才有东西可透 */
+#haze{position:absolute;z-index:-1;inset:0}#haze i{position:absolute;border-radius:50%;animation:drift 26s ease-in-out infinite alternate}
+#haze i:nth-child(1){width:820px;height:820px;left:-180px;top:-300px;background:radial-gradient(#4a5f7e8c,transparent 66%)}
+#haze i:nth-child(2){width:760px;height:760px;right:-200px;bottom:-320px;background:radial-gradient(#6a57677d,transparent 66%);animation-duration:34s;animation-direction:alternate-reverse}
+#haze i:nth-child(3){width:560px;height:560px;left:38%;top:46%;background:radial-gradient(#37545c75,transparent 66%);animation-duration:41s}
+@keyframes drift{to{transform:translate(90px,60px) scale(1.12)}}
+#head{position:relative;min-width:0}
+h1{margin:0;font-size:34px;font-weight:600;line-height:1.3;letter-spacing:.08em;white-space:nowrap}.tall h1{font-size:46px}
+#trigger{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px;font-size:16px;color:var(--soft)}.tall #trigger{justify-content:center;font-size:21px}
+#trigger span{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 15px 0 9px;border:1px solid var(--line);border-radius:19px;background:#ffffff0d;white-space:nowrap}#trigger img{width:26px;height:26px;object-fit:contain}#trigger b{font-weight:600;color:var(--text)}.tall #trigger span{height:48px;border-radius:24px;padding:0 20px 0 13px}.tall #trigger img{width:32px;height:32px}
+#trigger small{flex-basis:100%;font-size:14px;line-height:1.6;color:var(--faint)}.tall #trigger small{font-size:18px}
+/* 格子板：一整块毛玻璃 */
+#board{position:relative;display:grid;grid-template:28px repeat(6,minmax(0,1fr)) / 28px repeat(6,minmax(0,1fr));gap:8px;padding:14px 20px 20px 14px;border:1px solid var(--line);border-radius:30px;background:linear-gradient(155deg,#ffffff17,#ffffff08 42%,#ffffff05);box-shadow:inset 0 1px 0 #ffffff24,0 30px 70px -30px #000}
+.tall #board{grid-template-rows:32px repeat(6,112px);grid-template-columns:32px repeat(6,minmax(0,1fr))}
+body.clear #board{background:linear-gradient(155deg,#ffffff14,#ffffff08),#0a0b0f66;box-shadow:inset 0 1px 0 #ffffff24}
+.num{display:grid;place-items:center;font:400 17px/1 var(--num);color:var(--faint);transition:color .18s}.tall .num{font-size:21px}.num.on{color:#fff}
+.cell{display:grid;place-items:center;text-align:center;white-space:pre;line-height:1.5;font-weight:500;border-radius:16px;background:#ffffff0e;box-shadow:inset 0 1px 0 #ffffff14;color:#ffffffd9;min-width:0;overflow:hidden;transition:opacity .45s,color .25s,background-color .35s}
+.locked .cell{opacity:.36}.locked .cell.lit{opacity:1;color:#fff}
+.crossed .cell.lit{opacity:.5}.cell.hit,.crossed .cell.hit{opacity:1;background:#ffffffeb;color:#0b0c10}
+.opened .cell,.opened .num{opacity:.3}.opened .cell.hit{opacity:0}
+/* 展示完以后一直亮着的中奖格子 */
+.kept .cell.hit{font-weight:700;box-shadow:0 0 0 3px #ffffff2e,0 0 44px #ffffff5c}
+/* 在行列之间滑动的两条玻璃 */
+.bar{position:absolute;left:0;top:0;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .4s;will-change:transform}
+#bar-row{border:1px solid #cfe3ff8c;background:linear-gradient(#d6e7ff30,#d6e7ff12);box-shadow:inset 0 1px 0 #ffffff66,0 0 34px #bcd6ff26}
+#bar-col{border:1px solid #ffe3cd8c;background:linear-gradient(90deg,#ffe9d830,#ffe9d812);box-shadow:inset 0 1px 0 #ffffff66,0 0 34px #ffdcc226}
+.bar.on{opacity:1}.opened .bar{opacity:.25}
+/* 骰子和读数 */
+#tray{position:relative;min-height:0;display:flex;flex-direction:column}#dice{flex:1;min-height:0;width:calc(100% + 68px);margin:0 -34px;display:block}.tall #dice{flex:none;width:100%;height:300px;margin:-27px 0}
+#readout{flex:none;display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;margin-top:-6px}#readout>i{height:34px;background:var(--line)}
+#readout p{margin:0;display:flex;align-items:baseline;justify-content:center;gap:12px;color:var(--faint)}#readout span{font-size:16px}#readout b{width:34px;font:300 52px/1 var(--num);font-variation-settings:'wght' 300;color:#ffffff2e;transition:color .25s}#readout p.on b{color:#fff}#readout p.on span{color:var(--soft)}
+.tall #readout{width:520px;margin:0 auto}.tall #readout b{font-size:64px;width:42px}.tall #readout span{font-size:20px}
+/* 正在玩的人、排队 */
+#player{min-width:0;margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}.tall #player{margin:0;padding:22px 0 0;display:grid;justify-content:center}
+.who{display:flex;align-items:center;gap:14px;min-width:0;min-height:52px}.face{flex:none;position:relative;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;overflow:hidden;background:#ffffff1a;box-shadow:inset 0 0 0 1px #ffffff40;font-size:21px;font-weight:500}.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.who div{min-width:0}.who strong{display:block;max-width:300px;font-size:21px;line-height:1.4;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who em{font-style:normal;font-size:15px;color:var(--soft)}.tall .who strong{max-width:600px;font-size:27px}.tall .who em{font-size:19px}
+#queue{min-width:0;min-height:52px;margin-top:14px;font-size:15px;line-height:1.75;color:var(--faint)}#queue p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#queue b{font-weight:500;color:var(--soft)}.tall #queue{margin:-12px 0 0;text-align:center;font-size:19px;min-height:66px}
+/* 开奖：中奖的格子展开成一块黑玻璃 */
+#card{position:absolute;z-index:3;overflow:hidden;border:1px solid #ffffff38;background:linear-gradient(160deg,#1d2026c4,#0b0c10d1 46%,#08090cdb);box-shadow:inset 0 1px 0 #ffffff40,0 40px 100px -10px #000d;backdrop-filter:blur(26px)}
+#card-body{position:absolute;left:50%;top:50%;width:560px;height:320px;margin:-160px 0 0 -280px;padding:34px 40px 36px;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;text-align:center}
+.card-who{display:flex;align-items:center;gap:12px;max-width:100%;font-size:19px;color:var(--soft)}.card-who .face{width:38px;height:38px;font-size:16px}#card-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#card-text{align-self:center;margin:0;white-space:pre;font-weight:600;line-height:1.35;letter-spacing:.04em}#card-foot{margin:0;font-size:16px;letter-spacing:.06em;color:var(--faint)}#card-foot b{font-weight:500;color:var(--text)}
+#card-time{position:absolute;left:0;right:0;bottom:0;height:2px;background:#ffffff14}#card-time i{display:block;height:100%;background:#ffffffb3;transform-origin:0 0}
+#connection{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#15171cf2;border:1px solid var(--line);padding:8px 18px;border-radius:20px;font-size:13px;color:var(--soft)}
+#announce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

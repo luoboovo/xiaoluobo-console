@@ -13,5 +13,6 @@
 .contact-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--surface-soft);text-align:left}
 .contact-label{flex:0 0 52px;font-size:13px;color:var(--muted)}
 .contact-row strong{flex:1;min-width:0;font-size:17px;font-weight:650;letter-spacing:.5px;overflow-wrap:anywhere;user-select:all}
+.contact-row .contact-link{font-size:14px;letter-spacing:0}
 .contact-row .button{min-height:32px;padding:7px 14px}
 @media(max-width:760px){.contact-button{padding:6px 10px;font-size:13px}}

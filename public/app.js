@@ -214,7 +214,7 @@ const LAZY_VIEWS = {
   mower: { modules: ['/mower-console.js'] },
   battle: { modules: ['/battle-console.js'] },
   danmaku: { scripts: ['/danmaku/skins.js'], modules: ['/danmaku-console.js'] },
-  'gift-wall': { modules: ['/gift-wall-console.js'] },
+  'gift-wall': { modules: ['/gift-wall-console.js', '/gift-video-console.js'] },
   robot: { modules: ['/robot-console.js', '/gift-snapshot-console.js'] }
 };
 const viewLoads = new Map();
@@ -492,6 +492,7 @@ else syncPreviewFrames('console');
     source.addEventListener('gift-snapshot', event => window.dispatchEvent(new CustomEvent('gift-snapshot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('robot', event => window.dispatchEvent(new CustomEvent('robot-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('features', event => renderFeatureBars(JSON.parse(event.data)));
+    source.addEventListener('relay', event => window.dispatchEvent(new CustomEvent('relay-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('license', event => window.dispatchEvent(new CustomEvent('license-state', {detail:JSON.parse(event.data)})));
     source.addEventListener('robot-rooms', event => window.dispatchEvent(new CustomEvent('robot-rooms', {detail:JSON.parse(event.data)})));
     source.addEventListener('overtime-clock', event => window.dispatchEvent(new CustomEvent('overtime-clock', { detail: JSON.parse(event.data) })));

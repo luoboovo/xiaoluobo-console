@@ -97,7 +97,8 @@ code{font-family:ui-monospace,Consolas,monospace}
   .ops .link{margin:0}
   .toast{bottom:18px;max-width:92%}
 }
-#features-source{margin-top:8px}
+.button.small{padding:4px 14px;font-size:12px;border-radius:99px}
+.field-head .sync-features{margin-left:auto}
 .days-input{width:80px}
 #batch-codes{font-size:13px;letter-spacing:.04em}
 #check-result{background:#f6f9fc;border-radius:12px;padding:10px 12px;color:#24323f;font-size:13px;display:flex;flex-direction:column;gap:4px}

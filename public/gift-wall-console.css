@@ -74,3 +74,20 @@
 .gift-wall-fonts{margin:6px 0 10px}.gift-wall-fonts summary{cursor:pointer;font-weight:700}.gift-wall-fonts summary span{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
 .gift-wall-fonts label{display:grid;gap:4px;margin-top:8px;font-size:14px}
 .gift-wall-rise-avatar{margin-left:auto}
+
+/* 大礼物特效 */
+#gift-video-try input{width:190px;font:inherit;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text)}
+#gift-video-total{color:var(--muted);font-size:13px}
+.gift-video-title{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;font-size:14px}
+.gift-video-search{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text)}
+.gift-video-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.gift-video-list li{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);font-size:13px}
+.gift-video-list li.empty{border:0;background:none;color:var(--muted);padding:4px 0}
+.gift-video-list img{width:30px;height:30px;object-fit:contain;flex:none}.gift-video-list i{font-style:normal;font-size:20px}
+.gift-video-list span{flex:1;min-width:0;display:flex;flex-direction:column}.gift-video-list b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gift-video-list small{color:var(--muted);font-size:12px}.gift-video-list em{font-style:normal;color:var(--muted)}.gift-video-list button{flex:none}
+.gift-video-results{margin-top:6px;max-height:340px;overflow:auto}
+#gift-video-mine{max-height:300px;overflow:auto}
+.gift-video-platforms{margin-top:14px}.gift-video-title>span{display:flex;align-items:center;gap:4px}
+.gift-video-bulk{margin:12px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);display:flex;flex-direction:column;gap:5px;font-size:13px}
+.gift-video-bulk-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.gift-video-bulk progress{width:100%;height:8px}.gift-video-bulk small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}.gift-video-bulk[hidden]{display:none}

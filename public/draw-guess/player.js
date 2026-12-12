@@ -22,6 +22,7 @@ function send(message) { if (socket?.readyState === 1) socket.send(JSON.stringif
 function connect() {
   if (!key) { $('#conn').textContent = '链接不完整，请向主播要完整的链接'; return; }
   const url = new URL('/draw/socket', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; url.searchParams.set('k', key);
+  if (params.get('r')) url.searchParams.set('r', params.get('r')); // 一键外网扫码的房间号
   socket = new WebSocket(url); authTried = false;
   socket.onopen = () => { retry = 0; $('#conn').className = 'conn ok'; };
   socket.onmessage = event => { let msg; try { msg = JSON.parse(event.data); } catch { return; } receive(msg); };
@@ -74,7 +75,9 @@ function render() {
     const topics = Object.keys(me.options);
     if (!topics.includes(pickedTopic)) pickedTopic = topics[0] || '';
     $('#topic-list').innerHTML = topics.map(id => `<button type="button" role="tab" class="topic${id === pickedTopic ? ' active' : ''}" aria-selected="${id === pickedTopic}" data-topic="${escapeHtml(id)}">${escapeHtml(me.options[id].name)}</button>`).join('');
-    $('#word-list').innerHTML = (me.options[pickedTopic]?.words || []).map((word, index) => `<button type="button" class="word" data-index="${index}">${escapeHtml(word)}</button>`).join('');
+    // 每个词下面标难度（简单 / 普通 / 困难）
+    const option = me.options[pickedTopic], LEVEL = { easy: '简单', normal: '普通', hard: '困难' };
+    $('#word-list').innerHTML = (option?.words || []).map((word, index) => { const level = option.levels?.[index]; return `<button type="button" class="word" data-index="${index}">${escapeHtml(word)}${LEVEL[level] ? `<small class="level level-${level}">${LEVEL[level]}</small>` : ''}</button>`; }).join('');
   } else pickedTopic = '';
   // 横幅：画手看到要画的词；其他人看到提示
   const drawerName = t ? `${t.seat}号 ${escapeHtml(t.drawer)}` : '';

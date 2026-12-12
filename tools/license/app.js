@@ -83,7 +83,7 @@
       form.customer.value = record.customer; form.machine.value = record.machine; form.note.value = record.note || ''; form.replaces.value = record.id;
       $('#all-features').checked = record.features[0] === '*'; renderIssueFeatures(record.features[0] === '*' ? [] : record.features);
       form.term.value = record.expires ? 'date' : 'forever'; $('#expires').value = record.expires || addMonths(1); syncTerm();
-      $('#replaces-note').textContent = `续期「${record.customer}」：生成的新激活码发给客户，粘贴后替换旧的`; $('#issued').hidden = true;
+      $('#replaces-note').textContent = `续期「${record.customer}」：生成的新激活码发给客户，粘贴后和旧的一起算，按到期晚的来`; $('#issued').hidden = true;
       show('issue');
     }
     if (op === 'revoke') {
@@ -114,25 +114,57 @@
   }
   $('#paid-list').addEventListener('change', guard(async () => { paidDraft = (await api.saveDraft($$('#paid-list input:checked').map(i => i.value))).paid; renderPolicy(); autoSync(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*')); }));
   // 功能列表从腾讯云读（新功能不用重装授权助手），和收费清单一起刷新。
+  const setSource = text => { for (const el of $$('.features-source')) el.textContent = text; };
   function renderFeaturesSource() {
     const info = state.features_info || {}, when = info.updated ? new Date(info.updated).toLocaleDateString('zh-CN') : '';
-    if (info.source !== 'online' && !info.error) { $('#features-source').textContent = '功能列表：正在读线上最新的…'; return; }
-    $('#features-source').textContent = info.source === 'online' ? `功能列表：线上最新（控制台 v${info.version}，${when} 更新），共 ${state.features.length} 个`
+    if (info.source !== 'online' && !info.error) { setSource('功能列表：正在读线上最新的…'); return; }
+    setSource(info.source === 'online' ? `功能列表：线上最新（控制台 v${info.version}，${when} 更新），共 ${state.features.length} 个`
       : info.source === 'cache' ? `功能列表：没读到线上的（${info.error}），先用上次读到的（控制台 v${info.version}）`
-      : `功能列表：没读到线上的${info.error ? `（${info.error}）` : ''}，先用自带的`;
+      : `功能列表：没读到线上的${info.error ? `（${info.error}）` : ''}，先用自带的`);
   }
+  // 读线上最新的列表，返回比原来多出来的功能名字和有没有变化。
   async function loadFeatures() {
-    const result = await api.refreshFeatures();
+    const before = state.features, result = await api.refreshFeatures();
     state.features = result.features; state.features_info = result.features_info;
     renderFeaturesSource();
+    return { added: result.features.filter(f => !before.some(b => b.id === f.id)).map(f => f.name), changed: JSON.stringify(before) !== JSON.stringify(result.features) };
   }
   async function loadOnline() {
-    await loadFeatures().catch(() => {});
     try { online = await api.onlinePolicy(); } catch (error) { online = undefined; toast(message(error), true); }
     if (!state.draft && online) paidDraft = online.paid;
-    renderPolicy();
   }
-  $('#policy-reload').addEventListener('click', guard(async () => { await loadOnline(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*')); }));
+  // 重画几处功能勾选，已经勾上的保留。
+  function redrawFeatures() {
+    const ticked = list => $$(`${list} input:checked`).map(i => i.value);
+    renderIssueFeatures(ticked('#feature-list'));
+    if (redeemOn) { renderBatchFeatures(ticked('#batch-features')); renderRedeem(); }
+    renderPolicy(); renderRecords();
+  }
+  // 点「同步功能列表」（loud）：功能列表和收费清单都重读。自动的那种：列表没变就不动界面。
+  let featuresBusy = null, lastFeatures = 0;
+  async function syncFeatures(loud = false) {
+    if (featuresBusy) { if (!loud) return; await featuresBusy.catch(() => {}); }
+    const work = (async () => {
+      lastFeatures = Date.now();
+      const { added, changed } = await loadFeatures(), error = state.features_info?.error;
+      if (loud || changed) { await loadOnline(); redrawFeatures(); }
+      if (error) { if (loud) toast(`没同步上：${error}`, true); }
+      else if (added.length) toast(`功能列表已更新，新增：${added.join('、')}`);
+      else if (loud && online !== undefined) toast(changed ? '功能列表已更新' : `已经是最新的，共 ${state.features.length} 个功能`);
+    })();
+    featuresBusy = work;
+    try { await work; } finally { if (featuresBusy === work) featuresBusy = null; }
+  }
+  for (const button of $$('.sync-features')) button.addEventListener('click', guard(async () => {
+    for (const b of $$('.sync-features')) { b.disabled = true; b.textContent = '同步中…'; }
+    try { await syncFeatures(true); }
+    finally { for (const b of $$('.sync-features')) { b.disabled = false; b.textContent = '同步功能列表'; } }
+  }));
+  // 一直开着也能拿到新功能：切回来时（隔 30 秒以上）读一次，开着不动每 5 分钟读一次。
+  const autoFeatures = gap => { if (booted && !document.hidden && Date.now() - lastFeatures > gap) syncFeatures().catch(() => {}); };
+  document.addEventListener('visibilitychange', () => autoFeatures(30000));
+  window.addEventListener('focus', () => autoFeatures(30000));
+  setInterval(() => autoFeatures(290000), 60000);
   $('#publish').addEventListener('click', guard(async () => {
     const paid = $$('#paid-list input:checked').map(i => i.value);
     if (!confirm(paid.length ? `发布后这些功能要授权才能用：\n${paid.map(nameOf).join('、')}\n\n确定发布？` : '发布后所有功能都免费，确定？')) return;
@@ -265,8 +297,8 @@
     renderIssueFeatures([]); $('#expires').value = addMonths(1); syncTerm();
     if (redeemOn) { renderBatchFeatures([]); $('#batch-expires').value = addMonths(1); syncBatchTerm(); }
     if (!state.key.saved) show('setup');
-    await loadOnline(); renderIssueFeatures(pickedFeatures().filter(f => f !== '*'));
-    if (redeemOn) renderBatchFeatures($$('#batch-features input:checked').map(i => i.value));
+    await loadFeatures().catch(() => {}); lastFeatures = Date.now();
+    await loadOnline(); redrawFeatures();
     booted = true; runSync();
   })();
 })();

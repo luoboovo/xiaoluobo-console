@@ -1,0 +1,77 @@
+/* 小萝卜弹幕姬 · 飘屏弹幕：整屏透明，每条弹幕是一个半透明黑底、彩色描边的小框，随机飘。
+   .fly 负责从哪飘到哪（float.js 里算），.box 是看得见的框。描边颜色：[data-edge="rainbow" | "sakura" | "ice" | "gold"]，
+   主播自己配的颜色（custom）由 float.js 直接写在框上。角上的挂件 .charm：小爱心或主播上传的形象图，大小 --charm。 */
+:root { --font-size: 26px; --fill: rgba(18, 16, 28, .35); --line: 3px; --round: 11px; --charm: 1.25em; --font: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { font: var(--font-size)/1.4 var(--font); color: #fff; }
+.sky { position: fixed; inset: 0; overflow: hidden; }
+.off, .connection { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); font-size: 22px; padding: 8px 20px; border-radius: 99px; background: rgba(0, 0, 0, .6); color: #fff; white-space: nowrap; }
+
+.fly { position: absolute; left: 0; top: 0; width: max-content; will-change: transform, opacity; }
+/* 错落叠放：新的从下面顶上来，老的往上挪。 */
+.fly.stacked { transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
+
+.box {
+  --edge: conic-gradient(from var(--turn, 0deg), #a35bff, #ff6ab0 14%, #ff9a3d 30%, #ffc94a 38%, #5b8dff 54%, #27c4e8 66%, #2fd6a3 82%, #a35bff);
+  position: relative; width: max-content; min-width: 7em; max-width: 19em;
+  padding: .42em .6em .5em .5em; border-radius: var(--round);
+  background: var(--fill);
+}
+.box[data-edge="sakura"] { --edge: conic-gradient(from var(--turn, 0deg), #ff8fc4, #ffd0e6 25%, #c79bff 50%, #ffa9d2 75%, #ff8fc4); --heart-a: #ffa6cf; --heart-b: #ff6ea9; }
+.box[data-edge="ice"] { --edge: conic-gradient(from var(--turn, 0deg), #5fd0ff, #c6f2ff 25%, #6f9bff 50%, #8fe6ff 75%, #5fd0ff); --heart-a: #9be9ff; --heart-b: #4aa8ff; }
+.box[data-edge="gold"] { --edge: conic-gradient(from var(--turn, 0deg), #ffcf5a, #fff2b8 25%, #f0a030 50%, #ffe28a 75%, #ffcf5a); --heart-a: #ffe28a; --heart-b: #f5a623; }
+/* 描边：整块渐变只留一圈边，中间挖空，透出后面的直播画面。 */
+.box::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--line); background: var(--edge); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* 挂件一半在框里、一半伸出框外（图很大时框里最多占一行字高，不压到另一行）；--out 是伸出去的那部分，.fly 按它留白。 */
+.fly { --out: max(calc(var(--charm) * .5), calc(var(--charm) - var(--font-size) * 1.2)); }
+.charm { position: absolute; width: var(--charm); height: var(--charm); animation: beat 1.8s ease-in-out infinite; }
+.charm svg, .charm img { display: block; width: 100%; height: 100%; object-fit: contain; }
+[data-at^="b"] .charm { bottom: calc(var(--out) * -1); } [data-at^="t"] .charm { top: calc(var(--out) * -1); }
+[data-at$="r"] .charm { right: 13%; } [data-at$="l"] .charm { left: 13%; }
+[data-at^="b"] .fly { padding-bottom: var(--out); } [data-at^="t"] .fly { padding-top: var(--out); }
+/* 上传的形象图贴着角、往外多伸一点，旁边那一行字给它让出位置，不会被挡住。 */
+[data-charm="image"] .charm { animation: sway 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+[data-charm="image"][data-at$="r"] .charm { right: calc(var(--charm) * -.3); } [data-charm="image"][data-at$="l"] .charm { left: calc(var(--charm) * -.3); }
+[data-charm="image"][data-at$="r"] .fly { padding-right: calc(var(--charm) * .3); } [data-charm="image"][data-at$="l"] .fly { padding-left: calc(var(--charm) * .3); }
+[data-charm="image"][data-at="br"] .who ~ :not(.charm), [data-charm="image"][data-at="tr"] .who { margin-right: max(0px, calc(var(--charm) * .76 - .5em)); }
+[data-charm="image"][data-at="bl"] .who ~ :not(.charm), [data-charm="image"][data-at="tl"] .who { margin-left: max(0px, calc(var(--charm) * .76 - .5em)); }
+@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.heart stop:first-child { stop-color: var(--heart-a, #4fe3a9); } .heart stop:last-child { stop-color: var(--heart-b, #1fb9b4); }
+@keyframes beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.18); } 24% { transform: scale(1); } }
+
+/* —— 头像 + 名字 + 身份标签 —— */
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: .1em .28em; min-width: 0; }
+.avatar { position: relative; flex: none; width: 1.3em; height: 1.3em; border-radius: 50%; overflow: hidden; }
+.avatar img, .avatar-letter { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.avatar-letter { display: grid; place-items: center; font-size: .7em; font-weight: 700; }
+.avatar img { background: #333; }
+.c0 { background: #f4a261; } .c1 { background: #7fb7be; } .c2 { background: #b392ac; } .c3 { background: #90be6d; }
+.c4 { background: #e5989b; } .c5 { background: #6d9dc5; } .c6 { background: #c9a227; } .c7 { background: #80a1d4; }
+.g3 .avatar { box-shadow: 0 0 0 .09em #5aa7ff; } .g2 .avatar { box-shadow: 0 0 0 .09em #b06bff; } .g1 .avatar { box-shadow: 0 0 0 .09em #ffc23d; }
+.name { min-width: 2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86em; font-weight: 700; }
+/* 字压在直播画面上也要看得清：一圈深色描边。 */
+.name, .said { text-shadow: 0 0 .12em rgba(0, 0, 0, .9), 0 .05em .12em rgba(0, 0, 0, .75), 0 0 .3em rgba(0, 0, 0, .45); }
+.tag { flex: none; font-size: .56em; line-height: 1.25; font-weight: 700; padding: .12em .5em; border-radius: .3em; white-space: nowrap; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+.tag-medal { background: #8d1f4c; border: 1px solid #d98aae; }
+.tag-star { background: linear-gradient(90deg, #ff6fae, #a861ff); }
+.tag-admin { background: #f0a92c; } .tag-wealth { background: #3f6fe0; } .tag-vip { background: #ef6a95; }
+.tag-g3 { background: #3b7df5; } .tag-g2 { background: #8a4cf0; } .tag-g1 { background: #e8901f; }
+
+/* —— 说的话 / 表情包 / 礼物 —— */
+.said { margin-top: .12em; font-size: .88em; color: #f4f4f8; overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.mention { color: #9fd0ff; }
+.emo { height: 1.35em; width: auto; vertical-align: -.3em; margin: 0 .05em; }
+.sticker { margin: .25em 0 .1em; line-height: 0; }
+.sticker img { display: block; width: auto; height: auto; min-width: 3em; min-height: 3em; max-width: 6.4em; max-height: 5em; object-fit: contain; border-radius: .5em; }
+.gift { display: flex; align-items: center; gap: .35em; margin-top: .12em; }
+.gift img { flex: none; width: 2.1em; height: 2.1em; object-fit: contain; }
+.gift .said { margin: 0; }
+.gift b { color: #ffd86b; }
+.price { display: inline-block; margin-right: .35em; padding: 0 .4em; border-radius: .3em; background: #e8901f; font-size: .85em; font-weight: 700; text-shadow: none; }
+.bump { animation: bump .4s ease; }
+@keyframes bump { 40% { transform: scale(1.07); } }

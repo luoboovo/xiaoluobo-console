@@ -1,3 +1,12 @@
 /* 礼物特效画面：透明、铺满整个浏览器源 */
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+/* 大礼物特效：完整放进画面、居中，盖在最上面 */
+#video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+#video[hidden] { display: none; }
+.loading{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);min-width:280px;max-width:80%;padding:14px 20px;border-radius:14px;background:rgba(20,16,12,.72);color:#fff;font:600 18px/1.4 "Microsoft YaHei","PingFang SC",sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.loading-track{height:8px;margin:10px 0 6px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}
+.loading-bar{width:0;height:100%;border-radius:4px;background:#ffb347;transition:width .3s}
+.loading-detail{font-size:14px;font-weight:400;opacity:.85}
+/* 正在放特效时不盖住画面 */
+#video:not([hidden])~.loading,.loading[hidden]{display:none}

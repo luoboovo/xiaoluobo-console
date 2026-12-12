@@ -2,6 +2,9 @@
 (function () {
   'use strict';
   const fx = new GiftEffects(document.getElementById('fx'));
+  // 控制台预览里不出声，免得和直播软件里的重复
+  const preview = new URLSearchParams(location.search).has('preview');
+  const video = new GiftVideoPlayer(document.getElementById('video'), { muted: preview, saved: preview ? null : GiftVideoCache.get });
   let enabled = false;
   const url = src => src && /^https:\/\//.test(src) ? '/api/avatar?url=' + encodeURIComponent(src) : src || '';
   const withImages = async gift => ({ ...gift, faceImg: await GiftEffects.loadImage(url(gift.face)), iconImg: await GiftEffects.loadImage(url(gift.iconUrl)) });
@@ -10,7 +13,7 @@
     const state = JSON.parse(event.data);
     fx.rules = state.settings.fx; fx.avatarFrame = state.settings.record.frame;
     enabled = !!state.enabled;
-    if (!enabled) { fx.clear(); GiftEffects.forget(); }
+    if (!enabled) { fx.clear(); video.clear(); GiftEffects.forget(); }
   });
   source.addEventListener('gift-wall-gift', async event => {
     if (!enabled) return;
@@ -23,5 +26,10 @@
     const { kind, gift } = JSON.parse(event.data), full = await withImages(gift);
     fx.play({ ...full, fx: [kind], count: kind === 'pile' ? 25 : kind === 'fireworks' ? 10 : 1 });
   });
-  source.addEventListener('gift-wall-clear', () => fx.clear());
+  source.addEventListener('gift-wall-clear', () => { fx.clear(); video.clear(); });
+  // 大礼物特效：弹幕「🥕礼物名」或控制台点播放
+  source.addEventListener('gift-video-play', event => { if (enabled) video.play(JSON.parse(event.data)); });
+  // 控制台里下载好的特效提前存到这台电脑上（控制台预览不存）
+  source.addEventListener('gift-video-assets', event => { if (!preview) GiftVideoCache.preload(JSON.parse(event.data)); });
+  source.addEventListener('gift-video-stop', () => video.clear());
 })();

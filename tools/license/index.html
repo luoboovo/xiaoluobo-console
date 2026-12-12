@@ -29,9 +29,9 @@
           <label>机器码<input name="machine" placeholder="XLB-XXXX-XXXX-XXXX-XXXX" spellcheck="false" required></label>
         </div>
         <div class="field">
-          <div class="field-head"><b>开通的功能</b><label class="inline"><input type="checkbox" id="all-features"> 全部功能（以后新加的也算）</label><button class="link" id="paid-only" type="button">只勾收费的</button><button class="link" id="clear-features" type="button">全不勾</button></div>
+          <div class="field-head"><b>开通的功能</b><label class="inline"><input type="checkbox" id="all-features"> 全部功能（以后新加的也算）</label><button class="link" id="paid-only" type="button">只勾收费的</button><button class="link" id="clear-features" type="button">全不勾</button><button class="button ghost small sync-features" type="button">同步功能列表</button></div>
           <div id="feature-list" class="features"></div>
-          <p id="features-source" class="muted small"></p>
+          <p class="features-source muted"></p>
         </div>
         <div class="field">
           <div class="field-head"><b>期限</b></div>
@@ -72,8 +72,9 @@
       <form id="batch-form" class="card" autocomplete="off">
         <div class="card-title"><h2>生成一批兑换码</h2></div>
         <div class="field">
-          <div class="field-head"><b>开通的功能</b><label class="inline"><input type="checkbox" id="batch-all"> 全部功能（以后新加的也算）</label><button class="link" id="batch-paid-only" type="button">只勾收费的</button></div>
+          <div class="field-head"><b>开通的功能</b><label class="inline"><input type="checkbox" id="batch-all"> 全部功能（以后新加的也算）</label><button class="link" id="batch-paid-only" type="button">只勾收费的</button><button class="button ghost small sync-features" type="button">同步功能列表</button></div>
           <div id="batch-features" class="features"></div>
+          <p class="features-source muted"></p>
         </div>
         <div class="field">
           <div class="field-head"><b>期限</b></div>
@@ -116,8 +117,9 @@
         <div class="card-title"><h2>哪些功能要授权</h2><span id="online-policy" class="pill">读取中…</span></div>
         <p class="muted">勾上的功能，没有授权的客户就用不了；没勾的大家都能免费用。改完点「发布到腾讯云」，所有控制台 6 小时内生效，不用发新版。</p>
         <div id="paid-list" class="features"></div>
+        <p class="features-source muted"></p>
         <p id="policy-diff" class="muted"></p>
-        <div class="actions"><button class="button ghost" id="policy-reload" type="button">刷新线上状态</button><button class="button" id="publish" type="button">发布到腾讯云</button></div>
+        <div class="actions"><button class="button ghost sync-features" type="button">同步功能列表</button><button class="button" id="publish" type="button">发布到腾讯云</button></div>
       </div>
     </section>
 

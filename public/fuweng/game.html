@@ -19,12 +19,13 @@
   <!-- overview HUD -->
   <div id="hud">
     <div id="title">像素大富翁</div>
+    <div id="goal" hidden><div class="g"></div><div class="track"><i></i></div><div class="lead"></div></div>
     <div id="board-panel"><div class="ph">💰 富豪榜</div><ol id="rank"></ol></div>
-    <div id="queue"><b>排队掷骰</b><span id="queue-list">暂无</span></div>
+    <div id="queue"><b>轮到</b><span id="queue-list">暂无</span></div>
     <div id="help"></div>
   </div>
 
-  <div class="bar" id="barTop"></div><div class="bar" id="barBot"></div>
+  <div class="bar" id="barTop"><div id="goal-cine" hidden></div></div><div class="bar" id="barBot"></div>
   <div id="banner"><img alt=""><div><div class="who"></div><div class="sub"></div></div></div>
   <div id="coins-chip"><img src="/fuweng/assets/item-coin.webp" alt=""><span></span></div>
   <div id="dice"><img src="/fuweng/assets/dice-1.webp" alt=""></div>
@@ -33,8 +34,9 @@
   <div id="toast"></div>
   <div id="paused-note" hidden></div>
   <div id="ask" hidden><div class="t"></div><div class="sub"></div><div class="timer"><i></i></div></div>
-  <div id="join-card" hidden><div class="jt">报名中</div><div class="jbody"><img id="join-qr" alt="扫码加入" hidden><div class="jtext"><p id="join-text"></p><p id="join-count"></p></div></div><ul id="join-list" hidden></ul></div>
+  <div id="join-card" hidden><div class="jt">报名中</div><div id="join-goal" hidden></div><div class="jbody"><img id="join-qr" alt="扫码加入" hidden><div class="jtext"><p id="join-text"></p><p id="join-count"></p></div></div><ul id="join-list" hidden></ul></div>
   <div id="mini-qr" hidden><img alt="扫码加入"><span>扫码加入</span></div>
+  <div id="win" hidden><div class="wcard"><div class="cup">🏆</div><div class="whero"><img class="wface" alt=""><img class="wpiece" alt=""></div><div class="wname"></div><div class="wsub"></div><ol></ol><div class="wnext">等主播点「再来一局」</div></div></div>
   <div id="dare"><div class="card"><div class="t">大冒险！</div><div class="name"></div><div class="c"></div><div class="timer"><i></i></div></div></div>
 </div></div>
 

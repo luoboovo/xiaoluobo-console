@@ -12,6 +12,7 @@
 .license-card-state{margin-left:auto;font-size:12px;padding:2px 8px;border-radius:8px;background:#fdf3d8;color:#7a5a12}
 .license-card.open .license-card-state{background:#e3f3ea;color:#2f6b4f}
 .license-card p{margin:6px 0 0;font-size:13px;line-height:1.7;color:var(--muted)}
+.license-card p.license-card-term.soon{color:#9a6a10}body.dark .license-card p.license-card-term.soon{color:#e3cd98}
 #license-policy{margin:0;color:#9a6a10;font-size:13px}
 #license-policy:empty{display:none}
 .license-activate{border-radius:16px;background:#fbf6ee;padding:18px;display:grid;gap:10px}

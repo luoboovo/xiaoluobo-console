@@ -1,7 +1,8 @@
 import {$,api,toast,escapeHtml} from './console-shared.js';
 import {state as consoleState} from './app.js';
+import {render as renderGrid,reset as resetGrid} from './lottery-grid-console.js';
 
-const settings=$('#lottery-settings'),titles={wheel:'大转盘',duel:'决斗',scratch:'刮刮乐'},games={},drafts={};
+const settings=$('#lottery-settings'),titles={wheel:'大转盘',duel:'决斗',scratch:'刮刮乐',grid:'骰子大冒险'},games={},drafts={};
 for(const mode of Object.keys(titles))drafts[mode]={dirty:false,config:null,names:''};
 let selected='wheel',stamp='',playersStamp='',historyStamp='';
 const pending=new Set(),time=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -12,6 +13,9 @@ function render(next){
   if(next&&next.game!==selected)return;
   const game=games[selected];
   for(const button of document.querySelectorAll('[data-lottery-mode]')){const active=button.dataset.lotteryMode===selected;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));button.disabled=pending.has(selected);}
+  // 骰子大冒险是收礼物掷骰子，没有名单和报名，用自己的一套面板
+  for(const pane of document.querySelectorAll('[data-lottery-pane]'))pane.hidden=(pane.dataset.lotteryPane==='grid')!==(selected==='grid');
+  if(selected==='grid'){$('#lottery-export').href='/api/lottery/export?game=grid';if(game)renderGrid(game);return;}
   if(!game){
     $('#lottery-source-note').textContent=`正在读取${titles[selected]}独立数据源…`;
     for(const el of document.querySelectorAll('#lottery-settings input,#lottery-settings select,#lottery-settings button,#lottery-add-form textarea,#lottery-add-form button,#lottery-start,#lottery-reset,#lottery-clear,#lottery-enroll'))el.disabled=true;
@@ -41,6 +45,7 @@ function render(next){
   connectionNote();
 }
 function connectionNote(){
+  if(selected==='grid'){if(games.grid)renderGrid();return;}
   const game=games[selected],live=consoleState?.live?.status==='connected';
   $('#lottery-signup-note').textContent=drafts[selected].dirty?'当前玩法设置尚未保存，请先保存再报名或开局。':game?.enrolling&&!live?'报名已开启 · 请在控制台连接直播间':`仅加入${titles[selected]} · 同一账号只报一次 · 最多200项`;
 }
@@ -54,7 +59,7 @@ const run=work=>async event=>{event?.preventDefault();try{await work(event);}cat
 async function load(mode=selected){render(await api('/api/lottery/state?game='+mode));}
 function selectMode(mode){
   drafts[selected].names=$('#lottery-names').value;
-  selected=mode;stamp=playersStamp=historyStamp='';$('#lottery-names').value=drafts[mode].names;
+  selected=mode;stamp=playersStamp=historyStamp='';resetGrid();$('#lottery-names').value=drafts[mode].names;
   try{localStorage.setItem('lottery-game',mode);}catch{}
   $('#lottery-frame').dataset.src='/lottery/?preview=1&game='+mode;
   if(!$('#lottery-view').hidden)$('#lottery-frame').src=$('#lottery-frame').dataset.src;
@@ -72,7 +77,8 @@ $('#lottery-players').onclick=run(event=>{const button=event?.target.closest('[d
 $('#lottery-clear').onclick=()=>{if(!games[selected]?.players.length)return;$('#lottery-clear-title').textContent=`清空${titles[selected]}数据源？`;$('#lottery-clear-dialog').showModal();};
 $('#lottery-confirm-clear').onclick=run(async()=>{await action({action:'clear'});$('#lottery-clear-dialog').close();});
 $('#lottery-open').onclick=()=>window.open('/lottery/?game='+selected,'_blank');
-$('#lottery-copy').onclick=run(async()=>{await navigator.clipboard.writeText(location.origin+'/lottery/?game='+selected+'&capture=1');toast(`${titles[selected]}独立网页地址已复制，直播软件使用 1280 × 720`);});
+$('#lottery-copy').onclick=run(async()=>{if(selected==='grid'){await navigator.clipboard.writeText(location.origin+'/lottery/?game=grid');toast('骰子大冒险画面地址已复制：横屏用 1280 × 720，竖屏用 1080 × 1920，会自动排版');return;}
+  await navigator.clipboard.writeText(location.origin+'/lottery/?game='+selected+'&capture=1');toast(`${titles[selected]}独立网页地址已复制，直播软件使用 1280 × 720`);});
 addEventListener('lottery-state',event=>render(event.detail));
 addEventListener('console-state',connectionNote);
 addEventListener('view-changed',event=>{if(event.detail==='lottery')load().catch(error=>toast(error.message,true));});

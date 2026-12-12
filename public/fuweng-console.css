@@ -6,7 +6,9 @@
 #fuweng-log li:not(.lottery-empty){border-top:1px solid var(--line);padding:9px 0}
 #fuweng-log li>div{display:flex;justify-content:space-between;gap:12px}#fuweng-log strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}#fuweng-log span{font-size:12px;color:var(--muted);flex:none}
 .fuweng-score{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;font-weight:600}
-#fuweng-players{max-height:520px;overflow:auto}
+#fuweng-players{list-style:none;margin:0;padding:0;max-height:520px;overflow-y:auto}#fuweng-players li:not(.lottery-empty){display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:43px;border:1px solid var(--line);border-radius:9px;padding:6px;margin-top:5px;background:var(--surface-soft)}
+#fuweng-players .bomb-order-name{min-width:110px}#fuweng-players em{font-style:normal;font-size:12px;margin-left:4px;color:#b03f86;font-weight:700}#fuweng-players em.waiting{color:var(--muted);font-weight:400}
+#fuweng-players li.current-turn{border-color:#d457a8;background:#fdeef7}body.dark #fuweng-players li.current-turn{background:#4a2b40}body.dark #fuweng-players em{color:#ff9fd8}
 #fuweng-settings{display:flex;flex-direction:column;gap:10px}#fuweng-settings .lottery-field-pair{gap:10px}
 .fuweng-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-size:13px}
 .fuweng-list textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.6}

@@ -59,3 +59,21 @@ body.dark .danmaku-locked{background:#4a3440;color:#e6aec4}
 
 .danmaku-custom-tip{border:0;background:#fdf0f4;color:#b0587a;font-size:13px;font-weight:500;border-radius:20px;padding:3px 9px;margin-left:6px;vertical-align:middle;cursor:pointer}.danmaku-custom-tip:hover{background:#fbe2eb}
 body.dark .danmaku-custom-tip{background:#4a3440;color:#e6aec4}body.dark .danmaku-custom-tip:hover{background:#573b4a}
+/* 两种画面：手机聊天 / 飘屏弹幕 */
+.danmaku-scenes{display:flex;gap:10px;margin:0 0 16px;flex-wrap:wrap}
+.danmaku-scenes button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:11px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--muted);text-align:left}
+.danmaku-scenes b{font-size:14px;font-weight:600;color:var(--text)}.danmaku-scenes span{font-size:12px}
+.danmaku-scenes button[aria-pressed=true]{border-color:#07c160;box-shadow:inset 0 0 0 1px #07c160}
+.danmaku-float-sidebar{min-width:0}.danmaku-float-sidebar .lottery-card-title:not(:first-child){margin-top:20px}
+/* 飘屏预览：按直播画面真实大小排版再缩小；底下垫一块深浅相间的底，看得出透明和描边 */
+.danmaku-stage.float{display:block;position:relative;padding:20px;overflow:hidden}
+.danmaku-stage.float iframe{position:absolute;left:20px;top:20px;transform-origin:0 0;border-radius:24px;background:linear-gradient(125deg,#f3cfd9,#b9a8c9 38%,#5d5a70 62%,#9fb6cf)}
+.danmaku-scenes i{font-style:normal}
+.danmaku-float-sidebar .danmaku-float-room{margin:0 0 12px}
+.danmaku-float-palette{margin:0 0 14px;font-size:12px;color:var(--muted)}.danmaku-float-palette>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.danmaku-float-swatches{display:flex;flex-wrap:wrap;gap:6px}
+.lottery-card .danmaku-float-swatches input{flex:none;width:34px;height:30px;margin:0;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+.danmaku-float-sidebar .danmaku-color{margin:0 0 12px}.danmaku-float-sidebar .danmaku-color input{flex:none;width:44px;height:30px;margin:0;padding:2px}
+.danmaku-charm{display:flex;align-items:center;gap:12px;margin:0 0 12px}.danmaku-charm .lottery-help{margin:0;flex:1;min-width:0}
+.danmaku-charm-thumb{flex:none;width:64px;height:64px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:repeating-conic-gradient(#0000000d 0 25%,#0000 0 50%) 0 0/12px 12px;overflow:hidden}
+.danmaku-charm-thumb img{width:100%;height:100%;object-fit:contain}.danmaku-charm-thumb i{font-style:normal;font-size:26px}

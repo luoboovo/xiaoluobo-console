@@ -162,14 +162,44 @@ img.missing { visibility: hidden; }
 #mini-qr { position: absolute; left: 22px; bottom: 92px; z-index: 6; padding: 10px 10px 6px; border-radius: 16px; background: #fffaf0; border: 4px solid #4a2300; box-shadow: 0 5px 0 #4a2300; text-align: center; }
 #mini-qr img { display: block; width: 150px; height: 150px; }
 #mini-qr span { display: block; margin-top: 4px; font-size: 20px; font-weight: 900; color: #4a2300; }
-.cine #mini-qr { opacity: .85; }
+.cine #mini-qr { bottom: 232px; opacity: .85; }
 #ask { position: absolute; left: 73%; top: 40%; transform: translate(-50%, -50%); z-index: 7; width: 460px; padding: 20px 24px; border-radius: 24px; background: #fff8dc; border: 6px solid #4a2300; box-shadow: 0 8px 0 #4a2300; text-align: center; color: #4a2300; }
 #ask .t { font-size: 40px; font-weight: 900; }
 #ask .sub { font-size: 26px; margin-top: 6px; color: #9a6a20; }
 #ask .timer { height: 12px; margin-top: 14px; border-radius: 6px; background: #f1e3b0; overflow: hidden; }
 #ask .timer i { display: block; height: 100%; width: 100%; background: #e0a800; }
-#ask[hidden], #join-card[hidden], #mini-qr[hidden] { display: none; }
+#ask .timer[hidden], #dare .timer[hidden], #ask[hidden], #join-card[hidden], #mini-qr[hidden] { display: none; }
 #join-list { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: center; max-width: 900px; }
 #join-list li { padding: 4px 14px; border-radius: 999px; background: #fff; border: 3px solid #e8d4b0; font-size: 24px; font-weight: 800; color: #4a2300; }
 #join-list li.on { border-color: #7b5cff; background: #f1ecff; }
 #join-list[hidden] { display: none; }
+
+/* ---------- 目标金额、胜利画面 ---------- */
+#goal { position: absolute; left: 300px; top: 18px; width: 330px; padding: 6px 14px 8px; background: #fff7e0; color: #4a2300; border: 4px solid #4a2300; border-radius: 14px; box-shadow: 0 5px 0 #4a2300; }
+#goal .g { font-size: 23px; font-weight: 900; white-space: nowrap; } #goal .g b, #join-goal b, #goal-cine b { color: #e0301e; }
+#goal .track { height: 12px; margin: 5px 0 4px; border-radius: 6px; background: #f0dcae; border: 2px solid #4a2300; overflow: hidden; }
+#goal .track i { display: block; width: 0; height: 100%; background: #ffb020; transition: width .8s; }
+#goal .lead { font-size: 15px; font-weight: 800; color: #9a5a00; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#goal:not([hidden]) ~ #queue { top: 128px; }
+#goal-cine { height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 32px; font-weight: 900; color: #fff; white-space: nowrap; }
+#goal-cine b { color: #ffcf3a; font-size: 40px; } #goal-cine span { margin-left: 22px; font-size: 24px; color: #cfc4f5; }
+#join-goal { margin: 0 0 18px; padding: 8px 18px; border-radius: 14px; background: #ffe89a; border: 3px solid #4a2300; font-size: 32px; font-weight: 900; }
+#goal[hidden], #goal-cine[hidden], #join-goal[hidden], #win[hidden] { display: none; }
+#rank li { border-radius: 6px; transition: background .4s; }
+/* 地图最上面几排：名字放到脚下，提示条往下挪，别挡住棋子 */
+.piece.active.low .tag { bottom: -30px; }
+/* 轮到的人站在最前面，同一格有别人也不会被挡住 */
+.piece.active { z-index: 2000 !important; }
+#queue.plain b { display: none; }
+.cine.toprow #toast { top: 600px; }
+#win { position: absolute; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: rgba(13, 10, 24, .62); }
+#win .wcard { min-width: 720px; max-width: 1200px; padding: 26px 60px 30px; text-align: center; color: #4a2300; background: #fff7e0; border: 8px solid #ffb020; border-radius: 32px; box-shadow: 0 0 0 6px #4a2300, 0 14px 0 6px #4a2300; animation: winpop .6s cubic-bezier(.2,1.5,.4,1); }
+@keyframes winpop { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
+#win .cup { font-size: 84px; line-height: 1.1; }
+#win .whero { display: flex; align-items: flex-end; justify-content: center; gap: 18px; margin: 4px 0 12px; }
+#win .wface { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; border: 8px solid #ffcf3a; background: #fff; } #win .wpiece { height: 130px; }
+#win .wname { font-size: 66px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#win .wsub { margin-top: 4px; font-size: 32px; font-weight: 900; color: #c05a00; }
+#win ol { list-style: none; margin: 20px 0 0; padding: 0; display: flex; justify-content: center; gap: 18px; }
+#win li { display: flex; gap: 12px; padding: 8px 22px; border-radius: 14px; background: #ffe89a; border: 3px solid #4a2300; font-size: 28px; font-weight: 900; } #win li b { color: #c05a00; }
+#win .wnext { margin-top: 20px; font-size: 22px; font-weight: 800; color: #9a7a5a; }

@@ -16,7 +16,9 @@ let follow = null, tracking = false, signs = [];
 const nx = i => board.nodes[i].x * K, ny = i => board.nodes[i].y * K;
 
 // ---------------- camera ----------------
-function clampCam(c) { const hw = W / (2 * c.s), hh = H / (2 * c.s); return { x: Math.min(Math.max(c.x, hw), W - hw), y: Math.min(Math.max(c.y, hh), H - hh), s: c.s }; }
+// 放大时上下有黑条（84px）挡着：镜头可以多往上、往下挪一点，把地图最上面、最下面那排让出来
+const BAR = 84;
+function clampCam(c) { const hw = W / (2 * c.s), hh = H / (2 * c.s) - BAR / c.s * Math.min(1, Math.max(0, (c.s - 1) / 1.5)); return { x: Math.min(Math.max(c.x, hw), W - hw), y: Math.min(Math.max(c.y, hh), H - hh), s: c.s }; }
 function toScreen(x, y) { const c = clampCam(cam); return [x * c.s + W / 2 - c.x * c.s, y * c.s + H / 2 - c.y * c.s]; }
 function camTo(x, y, s, dur) {
   const from = clampCam(cam), to = clampCam({ x, y, s });
@@ -36,7 +38,10 @@ function frame() {
   if (follow) {
     const [sx, sy] = toScreen(follow.x, follow.y - 30);
     stage.style.setProperty('--sx', sx + 'px'); stage.style.setProperty('--sy', sy + 'px');
-    $('#dice').style.left = sx + 'px'; $('#dice').style.top = (sy - 128 * c.s) + 'px';
+    // 骰子在头顶上；棋子在地图最上面几排时头顶没地方，就放到棋子左边（左边不够放右边）
+    const above = sy - 147 * c.s, room = above >= BAR + 80;
+    $('#dice').style.left = (room ? sx : sx - 230 > 90 ? sx - 230 : sx + 230) + 'px'; $('#dice').style.top = (room ? above : Math.max(sy, BAR + 80)) + 'px';
+    stage.classList.toggle('toprow', !room);
   }
   for (const s of signs) { const [x, y] = toScreen(s.wx, s.wy); s.el.style.left = x + 'px'; s.el.style.top = y + 'px'; }
   const v = $('#mini .view'), k = 288 / W;
@@ -76,7 +81,7 @@ function pieceView(p) {
   v = { id: p.id, el, dot, x: nx(p.tile), y: ny(p.tile) + 10, tile: p.tile, anim: false };
   P.set(p.id, v); return v;
 }
-function place(v) { v.el.style.left = v.x + 'px'; v.el.style.top = v.y + 'px'; v.el.style.zIndex = Math.round(v.y) + 5; }
+function place(v) { v.el.style.left = v.x + 'px'; v.el.style.top = v.y + 'px'; v.el.style.zIndex = Math.round(v.y) + 5; v.el.classList.toggle('low', v.y < 190); }
 function spread() {
   const by = new Map();
   for (const v of P.values()) if (!v.anim) (by.get(v.tile) || by.set(v.tile, []).get(v.tile)).push(v);
@@ -113,7 +118,7 @@ function hop(v, to, { teleport, ski } = {}) {
 // ---------------- effects ----------------
 function floatText(x, y, html, bad) {
   const d = document.createElement('div'); d.className = 'floattext' + (bad ? ' bad' : ''); d.innerHTML = html;
-  d.style.left = x + 'px'; d.style.top = (y - 110) + 'px'; world.appendChild(d); setTimeout(() => d.remove(), 1900);
+  d.style.left = x + 'px'; d.style.top = Math.max(y - 110, 100) + 'px'; world.appendChild(d); setTimeout(() => d.remove(), 1900);
 }
 function ringAt(t) { const r = document.createElement('div'); r.className = 'ring'; r.style.left = nx(t) + 'px'; r.style.top = (ny(t) + 8) + 'px'; r.style.zIndex = Math.round(ny(t)); world.appendChild(r); setTimeout(() => r.remove(), 1200); }
 let toastTimer;
@@ -181,10 +186,61 @@ function renderState(s) {
     `<li><span class="n">${['🥇', '🥈', '🥉'][i] || i + 1}</span><img class="ra" src="${esc(avatarOf(p))}" alt="" data-c="${esc(p.color)}"><span class="nm">${esc(label(p))}</span><span class="v">${reward ? `🎁${p.rewards} 💣${p.penalties}` : p.assets.toLocaleString()}</span></li>`).join('')
     : `<li class="empty">发「${esc(s.config.roll_keyword)}」上榜</li>`;
   for (const img of $('#rank').querySelectorAll('img[data-c]')) img.style.borderColor = img.dataset.c;
-  $('#queue-list').textContent = s.queue.length ? s.queue.slice(0, 12).join('、') + (s.queue.length > 12 ? ` 等 ${s.queue.length} 人` : '') : `暂无，发「${s.config.roll_keyword}」排队`;
+  renderGoal(s); renderWin(s);
+  // 现在几号、下一位几号
+  const now = s.turn || s.waiting, who = x => label(s.players.find(p => p.id === x.id) || x);
+  $('#queue').classList.toggle('plain', s.phase !== 'running');
+  $('#queue-list').innerHTML = s.phase === 'finished' ? '这一局结束了' : s.phase !== 'running' ? '等主播开始' : now ? `${esc(who(now))}${s.next && s.next.id !== now.id ? `　<b>下一位</b>${esc(who(s.next))}` : ''}` : s.next ? esc(who(s.next)) : `发「${esc(s.config.join_keyword)}」参加`;
+  renderWaiting(s);
   renderJoin(s);
   $('#paused-note').hidden = !s.pending_mode && !s.pending_restart;
   $('#paused-note').textContent = s.pending_restart ? '这一位走完后重开' : s.pending_mode ? `这一位走完后切换到「${s.pending_mode === 'reward' ? '奖励玩法' : '大富翁'}」` : '';
+}
+
+// 目标金额：标题旁边的大牌子（第一名的进度条）、富豪榜每个人的进度、镜头放大时的上黑条、报名卡片
+const money = n => Number(n).toLocaleString();
+const goalOf = s => s.mode === 'property' ? Number(s.config.target_coins) || 0 : 0;
+function renderGoal(s) {
+  const goal = goalOf(s), first = s.leaderboard[0], text = `🏁 总资产先到 <b>${money(goal)}</b> 就赢`;
+  for (const id of ['#goal', '#goal-cine', '#join-goal']) $(id).hidden = !goal;
+  for (const [i, li] of [...$('#rank').querySelectorAll('li:not(.empty)')].entries()) li.style.background = goal ? `linear-gradient(90deg, #ffe08a ${Math.min(100, s.leaderboard[i].assets / goal * 100)}%, transparent 0)` : '';
+  if (!goal) return;
+  $('#goal .g').innerHTML = text; $('#join-goal').innerHTML = text;
+  const pct = first ? Math.min(100, first.assets / goal * 100) : 0, lead = first && s.phase !== 'enrolling' ? `领先：${esc(label(first))} ${money(first.assets)}${first.assets < goal ? `，还差 ${money(goal - first.assets)}` : '，到了！'}` : '';
+  $('#goal .track i').style.width = pct + '%'; $('#goal .lead').innerHTML = lead || '金币和地产加起来算';
+  $('#goal-cine').innerHTML = text + (lead ? `<span>${lead}</span>` : '');
+}
+// 有人到了目标：公布前三名，一直放到主播点「再来一局」
+function renderWin(s) {
+  const top = s.phase === 'finished' ? s.finished?.top : null, box = $('#win');
+  box.hidden = !top?.length; if (box.hidden) return;
+  const w = top[0];
+  box.querySelector('.wface').src = avatarOf(w); box.querySelector('.wface').style.borderColor = w.color || '#ffcf3a';
+  box.querySelector('.wpiece').src = `/fuweng/assets/piece-${w.piece}.webp`;
+  box.querySelector('.wname').textContent = `${label(w)} 赢了！`;
+  box.querySelector('.wsub').textContent = `总资产 ${money(w.assets)}，先到 ${money(s.finished.target)}`;
+  box.querySelector('ol').innerHTML = top.slice(1).map((p, i) => `<li>${['🥈', '🥉'][i]} ${esc(label(p))}<b>${money(p.assets)}</b></li>`).join('');
+}
+
+// 轮到谁、等他摇：右边的提示牌，地图上把他的棋子点亮
+let waitStamp = '';
+function renderWaiting(s) {
+  const w = s.waiting, stamp = w ? w.id + w.deadline : '';
+  if (stamp === waitStamp) { if (w) $('#ask').hidden = false; return; }
+  const had = waitStamp; waitStamp = stamp;
+  if (!w) { if (had && !s.turn) for (const q of P.values()) q.el.classList.remove('active'); return; }
+  for (const [id, q] of P) q.el.classList.toggle('active', id === w.id);
+  const p = s.players.find(x => x.id === w.id) || w;
+  $('#ask .t').textContent = `🎲 轮到 ${label(p)}`;
+  $('#ask .sub').textContent = w.demo ? '试玩观众自己摇' : w.host ? '主播摇骰子' : w.phone ? '在手机上点「摇骰子」' : `发弹幕「${s.config.roll_keyword}」掷骰子`;
+  timerBar($('#ask .timer'), w.ms, w.deadline ? Math.max(0, w.deadline - s.now) : 0);
+  $('#ask').hidden = false;
+}
+// 倒计时条：ms 是 0 就不显示（不倒计时）
+function timerBar(box, ms, left = ms) {
+  box.hidden = !ms; if (!ms) return;
+  const bar = box.querySelector('i'); bar.style.transition = 'none'; bar.style.width = (left / ms * 100) + '%'; void bar.offsetWidth;
+  bar.style.transition = `width ${left}ms linear`; bar.style.width = '0%';
 }
 
 // ---------------- engine events ----------------
@@ -196,7 +252,7 @@ function bindEngine() {
     const v = pieceView(player);
     follow = v; tracking = false;
     for (const q of P.values()) { q.el.classList.toggle('dim', q !== v); q.el.classList.toggle('active', q === v); q.dot.classList.toggle('me', q === v); }
-    $('#banner img').src = `/fuweng/assets/piece-${player.piece}.webp`; $('#banner .who').textContent = player.name; $('#banner .sub').textContent = '的回合 · 掷骰子！';
+    $('#banner img').src = `/fuweng/assets/piece-${player.piece}.webp`; $('#banner .who').textContent = label(player); $('#banner .sub').textContent = '的回合 · 掷骰子！';
     setCoins(player.coins);
     stage.classList.add('cine');
     await camTo(v.x, v.y - 30, 2.5, pan ? T.pan : T.focus);
@@ -241,8 +297,7 @@ function bindEngine() {
   on('ask', ({ kind, price, ms, host }) => {
     $('#ask .t').textContent = kind === 'buy' ? `🏠 买下这块地？（${price}）` : `🏗️ 升级这块地？（${price}）`;
     $('#ask .sub').textContent = host ? '主播正在选…' : '在手机上选';
-    const bar = $('#ask .timer i'); bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
-    bar.style.transition = `width ${ms}ms linear`; bar.style.width = '0%';
+    timerBar($('#ask .timer'), ms);
     $('#ask').hidden = false; $('#banner .sub').textContent = '在手机上做决定…';
   });
   on('result', r => {
@@ -261,8 +316,7 @@ function bindEngine() {
       case 'dare': {
         $('#dare').className = ''; $('#dare .t').textContent = '大冒险！';
         $('#dare .name').textContent = `${r.name} 抽到了：`; $('#dare .c').textContent = r.dare;
-        const bar = $('#dare .timer i'); bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
-        bar.style.transition = `width ${r.ms}ms linear`; bar.style.width = '0%';
+        timerBar($('#dare .timer'), r.ms);
         showCard(); $('#banner .sub').textContent = '大冒险时间！'; break;
       }
       case 'reward': case 'penalty': {
@@ -270,8 +324,7 @@ function bindEngine() {
         $('#dare').className = good ? 'reward' : 'penalty';
         $('#dare .t').textContent = good ? '🎁 奖励！' : '💣 惩罚！';
         $('#dare .name').textContent = `${r.name} 踩到了：`; $('#dare .c').textContent = r.text;
-        const bar = $('#dare .timer i'); bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth;
-        bar.style.transition = `width ${r.ms}ms linear`; bar.style.width = '0%';
+        timerBar($('#dare .timer'), r.ms);
         showCard(); $('#banner .sub').textContent = good ? '运气不错！' : '哎呀，要受罚了！';
         ringAt(r.tile); break;
       }
@@ -281,8 +334,8 @@ function bindEngine() {
       case 'bank': toast(`<img src="/fuweng/assets/tile-bank.webp" alt="">银行利息 <span class="plus">+${r.amount}</span>`); break;
       case 'treasure': toast(`<img src="/fuweng/assets/tile-treasure.webp" alt="">山顶宝箱！<span class="plus">+${r.amount}</span>　下次滑雪下山`, 2200); break;
       case 'portal': toast('<img src="/fuweng/assets/tile-portal.webp" alt="">传送门！嗖——'); break;
-      case 'jam': toast(`<img src="/fuweng/assets/tile-jam.webp" alt="">堵车！${r.seconds} 秒内不能掷骰`); break;
-      case 'jam-wait': if (v) floatText(x, y, `堵车中，还要 ${r.seconds} 秒`, true); break;
+      case 'jam': toast(`<img src="/fuweng/assets/tile-jam.webp" alt="">堵车！下一轮停一次`); break;
+      case 'jam-wait': toast(`<img src="/fuweng/assets/tile-jam.webp" alt="">${esc(label(r))} 堵车，这一轮停一次`); break;
       case 'nothing': floatText(x, y, '路过～'); break;
       case 'skip': floatText(x, y, '不买，下次再说'); break;
       case 'skip-upgrade': floatText(x, y, '先不升级'); break;
@@ -299,8 +352,8 @@ function bindEngine() {
   });
 }
 
-// 名字前面带号码（扫码时点这个号码入座），主播带 👑
-const label = p => (p.id === 'host' ? '👑' : p.seat ? p.seat + ' ' : '') + p.name;
+// 名字前面带编号（按参与的先后编，轮流摇就按这个顺序，扫码时也点它入座），主播带 👑
+const label = p => `${p.seat ? p.seat + '号 ' : ''}${p.id === 'host' ? '👑' : ''}${p.name}`;
 // ---------------- 报名卡片、扫码二维码 ----------------
 let qr = { image: '' }, qrAt = 0;
 async function loadQr(force) {
@@ -313,13 +366,13 @@ function renderJoin(s) {
   const c = s.config, scan = c.join_mode === 'scan', enrolling = s.phase === 'enrolling';
   if (scan) loadQr();
  $('#help').innerHTML = scan ? `发 <b class="kw">${esc(c.join_keyword)}</b> 报名　·　<b class="kw">扫码</b> 点自己的号码入座　·　手机上摇骰子、选路、选买不买`
-    : `发 <b class="kw">${esc(c.join_keyword)}</b> 加入　·　开始后发 <b class="kw">${esc(c.roll_keyword)}</b> 掷骰子　·　岔路口发 <b class="kw">1</b> / <b class="kw">2</b> 选路`;
+    : `发 <b class="kw">${esc(c.join_keyword)}</b> 加入　·　轮到你的号就发 <b class="kw">${esc(c.roll_keyword)}</b> 掷骰子　·　岔路口发 <b class="kw">1</b> / <b class="kw">2</b> 选路`;
   $('#join-card').hidden = !enrolling;
   $('#join-qr').hidden = !(scan && qr.image); if (scan && qr.image && $('#join-qr').src !== qr.image) $('#join-qr').src = qr.image;
   $('#join-text').innerHTML = scan ? `① 发弹幕 <b>${esc(c.join_keyword)}</b> 报名<br>② 扫码点你的号码${qr.image ? '' : '<br><small>（主播还没打开扫码链接）</small>'}` : `发弹幕 <b>${esc(c.join_keyword)}</b> 加入`;
   $('#join-count').textContent = s.players.length ? `已经有 ${s.players.length} 人加入 · 等主播开始` : '等大家加入…';
   // 扫码时要认号码：报名卡片上列出「号码 名字」，已入座的打勾
-  const list = $('#join-list'), shown = s.players.slice().sort((a, b) => (a.id === 'host') - (b.id === 'host') || a.seat - b.seat).slice(0, 24);
+  const list = $('#join-list'), shown = s.players.slice(0, 24);
   list.hidden = !shown.length;
   list.innerHTML = shown.map(p => `<li class="${p.claimed && p.id !== 'host' ? 'on' : ''}">${esc(label(p))}${p.claimed && p.id !== 'host' && scan ? ' 📱' : ''}</li>`).join('') + (s.players.length > 24 ? `<li>…还有 ${s.players.length - 24} 人</li>` : '');
   const mini = $('#mini-qr'); mini.hidden = !(scan && !enrolling && qr.image);

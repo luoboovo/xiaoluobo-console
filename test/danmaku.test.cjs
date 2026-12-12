@@ -254,6 +254,7 @@ test('小企鹅专属气泡：老用户升级后补上，仓鼠和右端圆头�
     assert.ok(publicFile('/danmaku/bubbles/xiaoqie.png'));
     await board.action({ action: 'bubble_on', id: 'xiaoqie', on: true });
     assert.equal(board.command({ type: 'chat', uid: 10, platform: 'douyin', user: '小企鹅', text: '切换小企鹅专属气泡' }).bubble, 'xiaoqie');
+    await board.saving;
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
 

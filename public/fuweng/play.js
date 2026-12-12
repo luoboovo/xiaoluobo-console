@@ -23,6 +23,7 @@ function connect() {
   if (!key && !hostToken) { $('#conn').textContent = '链接不完整，请向主播要完整的链接或重新扫码'; return; }
   const url = new URL('/fuweng/socket', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   if (hostToken) url.searchParams.set('h', hostToken); else url.searchParams.set('k', key);
+  const room = new URLSearchParams(location.search).get('r'); if (room) url.searchParams.set('r', room); // 一键外网扫码的房间号
   socket = new WebSocket(url); authTried = false;
   socket.onopen = () => { retry = 0; $('#conn').className = 'conn ok'; };
   socket.onmessage = event => { let msg; try { msg = JSON.parse(event.data); } catch { return; } receive(msg); };
@@ -58,14 +59,14 @@ let justClaimed = false;
 function render() {
   if (!game) return;
   const scan = game.join_mode === 'scan' || game.host;
-  $('#phase-chip').textContent = !scan ? '弹幕玩法' : game.pending_restart ? '马上重开' : game.phase === 'running' ? '游戏中' : '报名中';
+  $('#phase-chip').textContent = !scan ? '弹幕玩法' : game.pending_restart ? '马上重开' : game.phase === 'running' ? '游戏中' : game.phase === 'finished' ? '这局结束了' : '报名中';
   $('#join-view').hidden = !!me || !game.host; $('#seat-view').hidden = !!me || game.host; $('#play-view').hidden = !me;
   if (!me && game.host) {
     if (!joinPiece) joinPiece = (game.pieces.find(p => !p.count) || game.pieces[0])?.id || 'radish';
     pieceButtons($('#join-pieces'), joinPiece, id => { joinPiece = id; render(); });
     if (!$('#join-name').value) $('#join-name').value = game.host_name;
     $('#join-go').disabled = game.full;
-    $('#join-note').textContent = game.full ? `人满了（最多 ${game.max_players} 人），先在控制台踢掉一位` : '名字默认用你直播账号的昵称。加入后和观众一起排队摇骰子，岔路口、买地都在这里点。';
+    $('#join-note').textContent = game.full ? `人满了（最多 ${game.max_players} 人），先在控制台踢掉一位` : '名字默认用你直播账号的昵称。加入后和观众一起按编号轮流摇骰子，岔路口、买地都在这里点。';
     return;
   }
   if (!me) {
@@ -82,23 +83,30 @@ function renderMe() {
   const reward = game.mode === 'reward';
   $('#me-piece').src = ART('piece-' + me.piece); $('#me-piece').parentElement.style.setProperty('--c', me.color);
   $('#me-name').textContent = me.name; $('#me-seat').textContent = game.host ? '👑' : me.seat;
-  $('#me-sub').textContent = `${PIECE_NAMES[me.piece] || ''}${me.walking ? ' · 正在走' : me.queued ? ` · 排第 ${me.queued} 位` : ''}`;
+  $('#me-sub').textContent = `你是 ${me.seat} 号 · ${PIECE_NAMES[me.piece] || ''}`;
   const stats = reward ? [['🎁 奖励', me.rewards], ['💣 惩罚', me.penalties], ['卡片', me.cards.length]] : [['💰 金币', me.coins.toLocaleString()], ['🏠 地', me.lands], ['总资产', me.assets.toLocaleString()]];
+  const goal = reward ? 0 : game.config.target_coins;
+  $('#goal').hidden = !goal;
+  if (goal) { $('#goal b').textContent = `🏁 总资产先到 ${goal.toLocaleString()} 就赢${me.assets < goal ? ` · 你还差 ${(goal - me.assets).toLocaleString()}` : ''}`; $('#goal i').style.width = Math.min(100, me.assets / goal * 100) + '%'; }
   $('#me-stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
 }
 function renderAction() {
   const running = game.phase === 'running' && !game.pending_restart, t = game.turn;
   let status;
-  if (!running) status = game.pending_restart ? '主播要重开了，等这一位走完…' : '等主播点「开始游戏」…';
+  const winner = game.phase === 'finished' && game.finished?.top[0];
+  if (winner) status = winner.id === me.id ? '🏆 你赢了！等主播开下一局' : `🏆 ${winner.seat} 号 ${winner.name} 赢了，等主播开下一局`;
+  else if (!running) status = game.pending_restart ? '主播要重开了，等这一位走完…' : '等主播点「开始游戏」…';
   else if (me.walking) status = game.prompt ? '轮到你做选择！' : t?.roll ? `你掷出了 ${t.roll} 点，走呀走～` : '轮到你啦！';
-  else if (me.jam_left) status = `堵车中，还要 ${me.jam_left} 秒`;
-  else if (me.queued) status = `排队中：前面还有 ${me.queued - 1} 人${t ? `（现在是 ${t.name} 在走）` : ''}`;
-  else status = t ? `${t.name} 正在走，你也可以摇骰子排队` : '点下面摇骰子吧！';
+  else if (me.my_turn) status = `轮到你了，快摇骰子！${game.waiting.ms ? `（${game.waiting.ms / 1000} 秒没摇就跳过）` : ''}`;
+  else {
+    const now = t || game.waiting;
+    status = `${now ? `现在是 ${now.seat} 号 ${now.name}，` : ''}${me.ahead > 1 ? `还有 ${me.ahead} 人到你` : '下一个就是你'}${me.jam ? '（堵车，这一轮停一次）' : ''}`;
+  }
   $('#status').textContent = status;
   const roll = $('#roll');
   roll.hidden = !!game.prompt;
-  roll.disabled = !running || !!me.queued || me.walking || me.jam_left > 0 || Date.now() < rolling;
-  roll.textContent = me.walking ? '🚶 走呀走…' : me.queued ? '⏳ 排队中' : '🎲 摇骰子';
+  roll.disabled = !running || !me.my_turn || Date.now() < rolling;
+  roll.textContent = me.walking ? '🚶 走呀走…' : running && !me.my_turn ? '⏳ 还没轮到你' : '🎲 摇骰子';
   renderPrompt();
 }
 let promptStamp = '';
@@ -149,7 +157,7 @@ function cue(c) {
     buy: `🏠 买下了${d.district || ''}的地（-${d.amount}）`, upgrade: `🏗️ 升到 ${d.level} 级（-${d.amount}）`, skip: '没买这块地', 'skip-upgrade': '没升级',
     home: '踩到自己的地', poor: `钱不够买这块地（要 ${d.amount}）`, toll: `💸 给 ${d.owner} 交了 ${d.amount} 过路费${d.short ? '，钱不够了！' : ''}`, bankrupt: '💥 破产了，带着本钱从起点重来',
     start: `🚩 路过起点 +${d.amount}`, chance: `❓ ${d.what}（${d.amount >= 0 ? '+' : ''}${d.amount}）`, bank: `🏦 银行利息 +${d.amount}`, treasure: `🎁 山顶宝箱 +${d.amount}`,
-    portal: '🌀 传送门！', jam: `🚗 堵车了，${d.seconds} 秒内不能摇`, 'jam-wait': `🚗 还在堵车，等 ${d.seconds} 秒`,
+    portal: '🌀 传送门！', jam: '🚗 堵车了，下一轮停一次', 'jam-wait': '🚗 堵车，这一轮停一次',
     dare: `🎲 大冒险：${d.dare}`, reward: `🎁 奖励：${d.text}`, penalty: `💣 惩罚：${d.text}`, nothing: '路过～', 'start-free': '回到起点～',
   }[d.kind];
   if (!text) return;

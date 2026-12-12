@@ -131,3 +131,44 @@ test('B站重连：连接“假在线”75 秒没消息就主动重连，只排�
   assert.equal(sockets.length,2,'旧连接后来的 close 不会再排一次重连');
   assert.equal(calls['/room/v1/Room/room_init'],1,'重连用上次查到的房间号');
 });
+
+test('B站：换掉的旧连接后来才报错，不把「连接中断」写到新连接或已断开的状态上', async t => {
+  const {ConsoleServices}=require('../lib/services.cjs'),{packet}=require('../lib/protocol.cjs');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'old-socket-'));
+  const sockets=[];
+  class FakeSocket extends EventTarget{
+    constructor(){super();this.readyState=0;sockets.push(this);setImmediate(()=>{this.readyState=1;this.dispatchEvent(new Event('open'));});}
+    send(){}
+    // B站不回关闭信号：close() 之后什么都不发生，要等服务器掐断才报错
+    close(){this.closing=true;}
+    reply(frame){const event=new Event('message');event.data=frame;this.dispatchEvent(event);}
+  }
+  const requestImpl=async url=>{
+    const endpoint=new URL(url).pathname;
+    const data=endpoint.endsWith('/room_init')?{room_id:7734200,live_status:1,uid:9}:endpoint.endsWith('/get_info')?{title:'测试直播间',live_status:1}:endpoint.endsWith('/spi')?{b_3:'test-buvid'}:endpoint.endsWith('/nav')?{isLogin:false,wbi_img:{img_url:'https://i0.hdslb.com/'+'a'.repeat(32)+'.png',sub_url:'https://i0.hdslb.com/'+'b'.repeat(32)+'.png'}}:{token:'k',host_list:[{host:'a.chat.bilibili.com',wss_port:2245}]};
+    return {body:Buffer.from(JSON.stringify({code:endpoint.endsWith('/nav')?-101:0,data})),headers:{}};
+  };
+  const events=[],services=new ConsoleServices({dataDir:dir,seedDir:dir,WebSocketImpl:FakeSocket,requestImpl,diagnostics:{log:(level,event,data)=>events.push({level,event,data})}});
+  t.after(()=>{services.disconnectLive(false);fs.rmSync(dir,{recursive:true,force:true});});
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  const serverDrops=socket=>{socket.dispatchEvent(new Event('error'));socket.dispatchEvent(new Event('close'));};
+  // 连着的时候又点了一次「连接」：旧连接被换掉，一分钟后它才报错
+  await services.connectLive('6');await settle();sockets[0].reply(packet({code:0},8));
+  await services.connectLive('6');await settle();sockets[1].reply(packet({code:0},8));
+  assert.ok(sockets[0].closing);
+  serverDrops(sockets[0]);await settle();
+  assert.equal(services.state.live.status,'connected');
+  assert.equal(services.state.live.error,'','新连接好好的，不显示连接中断');
+  assert.equal(sockets.length,2,'不会因为旧连接排重连');
+  // 点了「断开」：旧连接后来报错，不显示「正在重试」（其实没在重试）
+  services.disconnectLive(false);
+  serverDrops(sockets[1]);await settle();
+  assert.equal(services.state.live.status,'disconnected');
+  assert.equal(services.state.live.error||'','','断开了就是断开了，不显示正在重试');
+  assert.ok(!events.some(row=>row.event==='live.socket_error'),'旧连接的报错不记成直播连接出错');
+  // 正在用的连接出错照常提示
+  await services.connectLive('6');await settle();sockets[2].reply(packet({code:0},8));
+  sockets[2].dispatchEvent(new Event('error'));
+  assert.equal(services.state.live.error,'直播连接中断，正在重试');
+  assert.ok(events.some(row=>row.event==='live.socket_error'));
+});

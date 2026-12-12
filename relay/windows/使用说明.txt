@@ -1,0 +1,18 @@
+﻿小萝卜外网扫码中转 · 服务器安装包（Windows Server 2016 或更新）
+
+安装前
+1. 域名解析：play.luobo-console.top 的 A 记录指向这台服务器的公网 IP。
+2. 腾讯云防火墙：放行 TCP 80 和 TCP 443，来源选全部 IPv4。
+
+安装
+1. 把压缩包传到服务器，先解压（不要在压缩包里直接双击）。
+2. 双击「安装.bat」，弹出提示点「是」。
+3. 等到出现绿色的「全部装好了」。第一次申请证书最多等 2 分钟。
+4. 用手机流量打开 https://play.luobo-console.top/healthz ，看到 xiaoluobo-relay 就对了。
+
+以后
+- 开机自动启动，证书自动续期，不用管。
+- 更新：解压新的包，再双击一次「安装.bat」。
+- 停用：双击「卸载.bat」。
+- 程序装在 C:\xiaoluobo-relay。里面的 data 文件夹不要删，删了所有主播的扫码链接都会变。
+- 出问题：把 C:\xiaoluobo-relay\logs 里的 relay.log 和 caddy.log 发给小cc。

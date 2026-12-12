@@ -177,6 +177,63 @@ test('腾讯云的时间也算「见过的时间」', async () => {
   assert.ok(m.now() >= T0 + 40 * DAY - 1000);
 });
 
+test('好几张授权各自计时：后激活的不顶掉前面的，到期一张只锁那一张的功能', async () => {
+  const { m, clock, store } = await manager();
+  const ended = []; m.on('change', s => ended.push(s.ended.map(l => l.id)));
+  // 1 月 10 日买大富翁 3 天，1 月 12 日买机器人 7 天
+  const first = await m.activate(L.signLicense(lic({ id: 'rd-fuweng', features: ['fuweng'], expires: '2027-01-13' }), K.priv));
+  assert.deepEqual(first.activated, { features: ['fuweng'], expires: '2027-01-13' });
+  clock.t = T0 + 2 * DAY;
+  const both = await m.activate(L.signLicense(lic({ id: 'rd-robot7', features: ['robot'], expires: '2027-01-19', issued: '2027-01-12' }), K.priv));
+  assert.equal(m.allows('fuweng'), true); assert.equal(m.allows('robot'), true); assert.equal(m.allows('robot.ai'), true); assert.equal(m.allows('mower'), false);
+  assert.equal(both.licenses.length, 2);
+  assert.deepEqual(both.terms.fuweng, { expires: '2027-01-13', days_left: 2, soon: false });
+  assert.equal(both.terms.robot.expires, '2027-01-19');
+  clock.t = Date.parse('2027-01-14T00:00:01+08:00'); m.touch(); assert.equal(m.check(), true);
+  assert.equal(m.allows('fuweng'), false); assert.equal(m.allows('robot'), true); assert.equal(m.license().status, 'ok');
+  assert.deepEqual(m.terms().fuweng, { ended: '2027-01-13' });
+  clock.t = Date.parse('2027-01-20T00:00:01+08:00'); m.touch(); m.check();
+  assert.equal(m.allows('robot'), false); assert.equal(m.license().status, 'expired');
+  assert.deepEqual(ended, [[], [], ['rd-fuweng'], ['rd-robot7']]);
+  assert.equal(store.data.codes.length, 2);
+  const again = await manager({ store, now: clock.t });
+  assert.equal(again.m.allows('robot'), false);
+});
+
+test('同一个功能有好几张：按到期最晚的算；填回旧的不会变短；同一张重新填不会多一张', async () => {
+  const { m } = await manager();
+  const long = L.signLicense(lic({ id: 'long001', features: ['mower'], expires: '2027-04-10' }), K.priv), short = L.signLicense(lic({ id: 'short01', features: ['mower', 'robot'], expires: '2027-01-13' }), K.priv);
+  await m.activate(long); await m.activate(short); await m.activate(short);
+  assert.equal(m.licenses().length, 2);
+  assert.equal(m.terms().mower.expires, '2027-04-10'); assert.equal(m.terms().robot.expires, '2027-01-13');
+  assert.equal(m.codeFor('mower'), long); assert.equal(m.codeFor('robot'), short); assert.equal(m.codeFor('gift_wall'), '');
+  await m.activate(L.signLicense(lic({ id: 'forever', features: ['mower'], expires: null }), K.priv));
+  assert.deepEqual(m.terms().mower, { expires: null });
+  await m.remove(); assert.equal(m.license().status, 'none'); assert.equal(m.allows('mower'), false);
+});
+
+test('停用其中一张，别的照样能用；机器人子功能按先到期的算', async () => {
+  const { m } = await manager({ defaultPolicy: policy({ paid: ['robot', 'robot.ai', 'mower'], revoked: ['stopped'], updated: 100 }) });
+  const store = memoryStore({ code: '', codes: [L.signLicense(lic({ id: 'stopped', features: ['mower'] }), K.priv), L.signLicense(lic({ id: 'robot01', features: ['robot'], expires: '2027-01-20' }), K.priv), L.signLicense(lic({ id: 'robotai', features: ['robot.ai'], expires: '2027-03-01' }), K.priv)], seen: 0, policy: m.policyDoc });
+  const some = (await manager({ store, defaultPolicy: null })).m;
+  assert.equal(some.allows('mower'), false); assert.equal(some.allows('robot.ai'), true);
+  assert.equal(some.terms()['robot.ai'].expires, '2027-01-20');
+});
+
+test('老版本存的那一张授权自动带过来，再兑换新的也不丢', async () => {
+  const old = L.signLicense(lic({ id: 'old-one', features: ['gift_wall'], expires: null }), K.priv), store = memoryStore({ code: old, seen: T0, policy: null });
+  const { m } = await manager({ store });
+  assert.equal(m.allows('gift_wall'), true);
+  const added = L.signLicense(lic({ id: 'new-one', features: ['fuweng'] }), K.priv);
+  await m.activate(added);
+  assert.equal(m.allows('gift_wall'), true); assert.equal(m.allows('fuweng'), true);
+  assert.deepEqual(store.data.codes, [old, added]); assert.equal(store.data.code, added);
+  // 存盘失败时原来的不受影响
+  store.save = async () => { throw new Error('磁盘满了'); };
+  await assert.rejects(m.activate(L.signLicense(lic({ id: 'third-1', features: ['mower'] }), K.priv)), /磁盘满了/);
+  assert.equal(m.licenses().length, 2); assert.equal(m.allows('mower'), false);
+});
+
 // —— 接进控制台以后 ——
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -212,7 +269,7 @@ test('控制台：收费功能没授权打不开（直接调接口也不行）�
 
     const activated = await post(app, '/api/license/activate', { code: L.signLicense(lic({ features: ['robot', 'mower'], expires: '2027-01-20' }), K.priv) });
     assert.equal(activated.license.license.status, 'ok');
-    assert.deepEqual([...activated.license.locked].sort(), ['fuweng', 'gift_wall'], '其他直播间不收费，跟着机器人一起解锁；礼物墙、像素大富翁没在授权里，还锁着');
+    assert.deepEqual([...activated.license.locked].sort(), ['danmaku_float', 'fuweng', 'gift_wall', 'public_scan'], '其他直播间不收费，跟着机器人一起解锁；礼物墙、像素大富翁、外网扫码、飘屏弹幕没在授权里，还锁着');
     assert.match((await post(app, '/api/gift-wall/config', { settings: {} })).error, /礼物墙」需要授权/);
     assert.match((await post(app, '/api/features', { id: 'gift_wall', enabled: true })).error, /需要授权/);
     assert.ok((await post(app, '/api/robot/action', { action: 'toggle', enabled: true })).ok);

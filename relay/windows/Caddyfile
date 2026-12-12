@@ -1,0 +1,14 @@
+{
+	admin off
+	persist_config off
+	storage file_system {$XLB_CADDY_DATA}
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$XLB_DOMAIN} {
+	reverse_proxy 127.0.0.1:3390 {
+		header_up X-Real-IP {remote_host}
+	}
+}

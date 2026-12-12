@@ -42,7 +42,7 @@ form.addEventListener('input', () => {
 form.addEventListener('submit', event => event.preventDefault());
 
 // —— 背景 ——
-function syncOutputs(root) { for (const range of root.querySelectorAll('input[type=range]')) range.nextElementSibling.textContent = range.value + (range.name === 'blur' ? 'px' : '%'); }
+function syncOutputs(root) { for (const range of root.querySelectorAll('input[type=range]')) range.nextElementSibling.textContent = range.value + (['blur', 'line', 'round'].includes(range.name) ? 'px' : '%'); }
 function bgDraft() {
   const out = { image: current?.background.image || '' };
   for (const input of bgForm.elements) if (input.name) out[input.name] = input.type === 'range' ? Number(input.value) : input.value;
@@ -91,6 +91,92 @@ for (const list of ['#danmaku-bubbles', '#danmaku-stash-list']) $(list).addEvent
   if (id) openEditor(current.bubbles.find(b => b.id === id));
 });
 
+// —— 两种画面：手机聊天 / 飘屏弹幕。各有各的地址，可以同时加进直播软件；这里切换的是预览和右边的设置 ——
+const floatForm = $('#danmaku-float'), stage = $('.danmaku-stage');
+const remember = { get: key => { try { return localStorage.getItem(key); } catch { return null; } }, set: (key, value) => { try { localStorage.setItem(key, value); } catch {} } };
+const SCENES = {
+  phone: { path: '/danmaku/', intro: $('#danmaku-intro').textContent, note: $('#danmaku-preview-note').textContent },
+  float: { path: '/danmaku/float/', intro: '每条弹幕是一个彩色描边的小框，在直播画面上随机飘。', note: '背景是透明的，直接盖在直播画面上 · 直播软件用「复制地址」，浏览器源和直播画面一样大（横屏 1920 × 1080，竖屏 1080 × 1920）放最上面 · 预览只显示打开之后的新弹幕' }
+};
+let scene = remember.get('danmaku-scene') === 'float' ? 'float' : 'phone', portrait = remember.get('danmaku-float-portrait') === '1';
+// 飘屏按直播画面的真实大小排版，预览里整个缩小来看，和直播软件里的比例一样。
+function fitFloat() {
+  if (scene !== 'float') { frame.removeAttribute('style'); stage.style.height = ''; return; }
+  const [w, h] = portrait ? [1080, 1920] : [1920, 1080];
+  const scale = Math.min((stage.clientWidth - 40) / w, 640 / h);
+  if (scale <= 0) return;
+  Object.assign(frame.style, { width: w + 'px', height: h + 'px', maxWidth: 'none', transform: `scale(${scale})` });
+  stage.style.height = Math.round(h * scale) + 40 + 'px';
+}
+function showScene() {
+  const float = scene === 'float', src = float ? '/danmaku/float/?preview=1' : '/danmaku/?preview=1';
+  for (const button of document.querySelectorAll('[data-danmaku-scene]')) button.setAttribute('aria-pressed', String(button.dataset.danmakuScene === scene));
+  $('#danmaku-intro').textContent = SCENES[scene].intro; $('#danmaku-preview-note').textContent = SCENES[scene].note;
+  $('#danmaku-float-shop').hidden = !float;
+  $('.danmaku-sidebar').hidden = float; $('#danmaku-float-sidebar').hidden = !float;
+  $('#danmaku-float-turn').hidden = !float; $('#danmaku-float-turn').textContent = portrait ? '换成横屏' : '换成竖屏';
+  stage.classList.toggle('float', float);
+  frame.title = float ? '弹幕姬预览：飘屏弹幕' : '弹幕姬预览：微信聊天样式的弹幕和礼物';
+  if (frame.dataset.src !== src) { frame.dataset.src = src; if (frame.hasAttribute('src')) frame.src = src; }
+  fitFloat();
+}
+$('.danmaku-scenes').addEventListener('click', event => {
+  const next = event.target.closest('[data-danmaku-scene]')?.dataset.danmakuScene;
+  if (next && next !== scene) { scene = next; remember.set('danmaku-scene', scene); showScene(); }
+});
+$('#danmaku-float-turn').addEventListener('click', () => { portrait = !portrait; remember.set('danmaku-float-portrait', portrait ? '1' : '0'); showScene(); });
+new ResizeObserver(fitFloat).observe(stage);
+showScene();
+// 描边的几种颜色和形象图不是普通输入框，单独记着。
+const look = { colors: [], charm: '' };
+function floatDraft() {
+  const out = { colors: [...look.colors], charm: look.charm };
+  for (const input of floatForm.elements) if (input.name) out[input.name] = input.type === 'checkbox' ? input.checked : ['number', 'range'].includes(input.type) ? Number(input.value) : input.value.trim();
+  return out;
+}
+function drawColors() { $('#danmaku-float-colors').innerHTML = look.colors.map((value, i) => `<input type="color" data-color="${i}" value="${escapeHtml(value)}" aria-label="第 ${i + 1} 种描边颜色">`).join(''); }
+function drawLook() {
+  $('#danmaku-float-palette').hidden = floatForm.elements.edge.value !== 'custom';
+  $('#danmaku-float-add').disabled = look.colors.length >= 6; $('#danmaku-float-less').disabled = look.colors.length <= 1;
+  const thumb = $('#danmaku-charm-thumb');
+  if (look.charm) thumb.src = look.charm; else thumb.removeAttribute('src');
+  thumb.hidden = !look.charm; $('#danmaku-charm-heart').hidden = Boolean(look.charm); $('#danmaku-charm-remove').hidden = !look.charm;
+  $('#danmaku-charm-upload').textContent = look.charm ? '换一张' : '上传图片';
+}
+$('#danmaku-float-colors').addEventListener('input', event => { const i = event.target.dataset.color; if (i !== undefined) look.colors[i] = event.target.value; });
+const hsl = (h, s, l) => { const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+$('#danmaku-float-add').addEventListener('click', () => { look.colors.push(hsl(Math.random() * 360, .85, .68)); drawColors(); floatChanged(); });
+$('#danmaku-float-less').addEventListener('click', () => { look.colors.pop(); drawColors(); floatChanged(); });
+// 随机配一套：几种挨着的颜色加一个跳一点的，底色用同色系的深色，怎么配都不会太乱。
+$('#danmaku-float-dice').addEventListener('click', () => {
+  const hue = Math.random() * 360, step = 25 + Math.random() * 35;
+  look.colors = [hsl(hue, .9, .7), hsl((hue + step) % 360, .9, .74), hsl((hue + step * 2) % 360, .85, .7), hsl((hue + 180) % 360, .8, .74)];
+  floatForm.elements.edge.value = 'custom'; floatForm.elements.fill.value = hsl(hue, .35, .12);
+  drawColors(); floatChanged();
+});
+$('#danmaku-charm-upload').addEventListener('click', () => $('#danmaku-charm-file').click());
+$('#danmaku-charm-file').addEventListener('change', async event => {
+  const file = event.target.files[0]; event.target.value = '';
+  if (!file) return;
+  try {
+    const url = await upload(file); await imageSize(url);
+    // 小爱心那么大看不清人，第一次换成图片时放大一点。
+    if (!look.charm && Number(floatForm.elements.charm_size.value) <= 100) floatForm.elements.charm_size.value = 220;
+    look.charm = url; floatForm.elements.heart.checked = true;
+    floatChanged(); toast('形象换上了，大小和位置可以在下面调');
+  } catch (error) { toast(error.message, true); }
+});
+$('#danmaku-charm-remove').addEventListener('click', () => { look.charm = ''; floatForm.elements.charm_size.value = 100; floatChanged(); });
+floatForm.addEventListener('input', event => { if (event.target.type !== 'file') floatChanged(); });
+function floatChanged() {
+  syncOutputs(floatForm); drawLook();
+  const float = floatDraft();
+  // 数字框删空、正在改的时候先不动预览，等填好一个合适的数。
+  if (floatForm.checkValidity()) post({ type: 'danmaku-draft', state: { float } });
+  later('float', () => act({ action: 'float', float }).catch(() => {}));
+}
+floatForm.addEventListener('submit', event => event.preventDefault());
+
 function render(state, force = false) {
   if (!state) return;
   current = state;
@@ -98,6 +184,17 @@ function render(state, force = false) {
   if (!editing(form)) for (const [name, value] of Object.entries(state.settings)) {
     const input = form.elements[name]; if (!input) continue;
     if (input.type === 'checkbox') input.checked = value; else input.value = value;
+  }
+  if (typeof state.float_locked === 'boolean') { $('#danmaku-float-lock').hidden = !state.float_locked; $('#danmaku-float-fields').disabled = state.float_locked; }
+  // 换了直播间：样子整套换成那个直播间的，就算正在改也要换，不然会把这个直播间的样子存到那个名下。
+  const room = state.float_room?.id || '', moved = room !== look.room;
+  look.room = room;
+  if (moved) clearTimeout(timers.float);
+  $('#danmaku-float-room').textContent = state.float_room ? `正在改「${state.float_room.name || '这个直播间'}」的样子。每个直播间各存一套，换直播间会自动换成它自己的。` : '连上直播间后，样子会存给这个直播间；每个直播间各存一套，互不影响。';
+  if (state.float && (force || moved || !floatForm.contains(document.activeElement))) {
+    look.colors = [...state.float.colors]; look.charm = state.float.charm;
+    for (const [name, value] of Object.entries(state.float)) { const input = floatForm.elements[name]; if (!input) continue; if (input.type === 'checkbox') input.checked = value; else input.value = value; }
+    drawColors(); drawLook(); syncOutputs(floatForm); window.LuoboFonts?.preview(floatForm.elements.family);
   }
   const bg = state.background;
   if (!editing(bgForm)) { for (const name of ['fit', 'scale', 'x', 'y', 'opacity', 'blur']) bgForm.elements[name].value = bg[name]; syncOutputs(bgForm); bgVisibility(); }
@@ -185,10 +282,10 @@ new ResizeObserver(() => { if (dialog.open) drawEditor(); }).observe($('#danmaku
 
 // —— 打开 / 复制 / 演示 ——
 // 给直播软件的地址带 ?hd=2：按 2 倍像素渲染，在 OBS 里缩小后文字清晰。
-const address = () => `${location.origin}/danmaku/?hd=2`;
-$('#danmaku-open').addEventListener('click', () => window.open(`${location.origin}/danmaku/`, '_blank', 'noopener'));
+const address = () => location.origin + (scene === 'float' ? SCENES.float.path : '/danmaku/?hd=2');
+$('#danmaku-open').addEventListener('click', () => window.open(location.origin + SCENES[scene].path, '_blank', 'noopener'));
 $('#danmaku-copy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(address()); toast('弹幕姬高清地址已复制：浏览器源宽高填 840 × 1440，再在 OBS 里拖小到合适大小，文字更清楚'); }
+  try { await navigator.clipboard.writeText(address()); toast(scene === 'float' ? '飘屏弹幕地址已复制：浏览器源宽高填和直播画面一样大（横屏 1920 × 1080，竖屏 1080 × 1920），放在最上面' : '弹幕姬高清地址已复制：浏览器源宽高填 840 × 1440，再在 OBS 里拖小到合适大小，文字更清楚'); }
   catch { toast('复制失败，请手动复制：' + address(), true); }
 });
 const DEMO = [
@@ -217,6 +314,7 @@ let demoTimers = [];
 // 演示消息和清空都走服务器：控制台预览、打开的画面窗口、OBS 里的地址三个画面一起显示、一起清空。
 $('#danmaku-demo').addEventListener('click', () => {
   if (current?.enabled === false) { toast('弹幕姬总开关还关着，打开后再试', true); return; }
+  if (scene === 'float' && current?.float_locked) { toast('「飘屏弹幕」需要授权，请到 配置 → 授权 里激活', true); return; }
   demoTimers.forEach(clearTimeout);
   demoTimers = demoEvents().map((event, index) => setTimeout(() => api('/api/danmaku/demo', { events: [event] }).catch(error => toast(error.message, true)), index * 380));
 });

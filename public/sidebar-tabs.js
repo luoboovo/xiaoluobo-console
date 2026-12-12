@@ -14,7 +14,7 @@ const SPECS = {
   'danmaku-view': { aside: '.danmaku-sidebar', tabs: [
     ['画面', 'article:nth-of-type(1)'], ['背景', 'article:nth-of-type(2)'], ['气泡', 'article:nth-of-type(3), article:nth-of-type(4)']] },
   'gift-wall-view': { aside: '.gift-wall-sidebar', tabs: [
-    ['记录', 'article:nth-of-type(1), article:nth-of-type(4)'], ['特效', 'article:nth-of-type(2), article:nth-of-type(5)'], ['长截图', 'article:nth-of-type(3)']] },
+    ['记录', 'article:nth-of-type(1), article:nth-of-type(5)'], ['特效', 'article:nth-of-type(2), article:nth-of-type(6)'], ['大礼物', '.gift-video-card'], ['长截图', 'article:nth-of-type(4)']] },
   'bomb-view': { aside: '.bomb-sidebar', tabs: [
     ['玩家', '.bomb-participants'], ['玩法设置', 'article:nth-of-type(1), .bomb-restart-card, .idle-kick-card'], ['画面', '.bomb-scene-card']] },
   'roulette-view': { aside: '.bomb-sidebar', tabs: [
@@ -22,11 +22,11 @@ const SPECS = {
   'dice-view': { aside: '.bomb-sidebar', tabs: [
     ['玩家', '.bomb-participants, #dice-guesses-card, article:nth-of-type(5)'], ['玩法设置', 'article:nth-of-type(1), .roulette-sound, .idle-kick-card']] },
   'fuweng-view': { aside: '.bomb-sidebar', tabs: [
-    ['玩家', '.bomb-participants, .fuweng-link-card'], ['玩法设置', '.fuweng-settings-card'], ['奖惩列表', '.fuweng-lists-card']] },
+    ['玩家', '.bomb-participants'], ['玩法设置', '.fuweng-settings-card'], ['奖惩列表', '.fuweng-lists-card']] },
   'blackjack-view': { aside: '.bomb-sidebar', tabs: [
     ['玩家', '.bomb-participants, article:nth-of-type(4)'], ['玩法设置', 'article:nth-of-type(1), .roulette-sound, .idle-kick-card']] },
   'draw-view': { aside: '.bomb-sidebar', tabs: [
-    ['玩家', '.bomb-participants'], ['玩法设置', '.draw-link-card, article:nth-of-type(3), .idle-kick-card']] }
+    ['玩家', '.bomb-participants'], ['玩法设置', 'article:nth-of-type(2), .idle-kick-card']] }
 };
 const store = { get: key => { try { return localStorage.getItem(key); } catch { return null; } }, set: (key, value) => { try { localStorage.setItem(key, value); } catch {} } };
 for (const [viewId, spec] of Object.entries(SPECS)) {

@@ -62,3 +62,5 @@ button{font:inherit}
 .seat.taken{opacity:.45;border-style:dashed;cursor:default}.seat:not(.taken):active{transform:scale(.96)}
 .seat-badge{display:grid;place-items:center;min-width:38px;height:38px;padding:0 6px;border-radius:12px;background:#7b5cff;color:#fff;font-weight:900;font-size:18px;flex:none}
 .seat-badge:empty{display:none}
+.goal{margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff6d6;border:2px solid #e0a800;font-size:14px;text-align:center}
+.goal .track{height:8px;margin-top:8px;border-radius:4px;background:#f1e3b0;overflow:hidden}.goal i{display:block;height:100%;background:#e0a800;transition:width .6s}

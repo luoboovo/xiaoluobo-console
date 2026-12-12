@@ -20,10 +20,10 @@ async function enroll(game,n){for(let i=1;i<=n;i++)await chat(game,String(i),'�
 test('设置校验与猜词比对',()=>{
   const c=normalizeConfig();
   assert.equal(c.keyword,'参加你画我猜');assert.deepEqual(c.points,[5,3,1]);assert.equal(c.drawer_points,2);
-  for(const input of [{keyword:''},{choose_seconds:2},{draw_seconds:1000},{rounds:0},{points:[]},{points:[-1]},{drawer_points:1.5},{topics:['nope']},{topics:[]},{show_qr:'yes'},{custom_words:['x'.repeat(13)]}])assert.throws(()=>normalizeConfig(input));
-  // 只选自定义主题但没词 → 报错；有词 → 只剩自定义
-  assert.throws(()=>normalizeConfig({topics:['custom']}));
-  assert.deepEqual(normalizeConfig({topics:['custom'],custom_words:'小萝卜，加班机\n小萝卜'}).custom_words,['小萝卜','加班机']);
+  for(const input of [{keyword:''},{choose_seconds:2},{draw_seconds:1000},{rounds:0},{points:[]},{points:[-1]},{drawer_points:1.5},{topics:['nope']},{topics:[]},{show_qr:'yes'},{topics:['custom']},{levels:[]},{levels:['super']}])assert.throws(()=>normalizeConfig(input));
+  // 难度默认全勾；自定义种类的 id 是 u_ 开头
+  assert.deepEqual(c.levels,['easy','normal','hard']);
+  assert.deepEqual(normalizeConfig({topics:['u_abcd12','fruit'],levels:['hard','easy']}),{...c,topics:['u_abcd12','fruit'],levels:['easy','hard']});
   assert.equal(normalizeText(' 是 苹果吗？！ '),'是苹果吗');
   assert.equal(normalizeText('ＡＢＣ'),'abc');
 });
@@ -61,15 +61,17 @@ test('完整一回合：选词、弹幕猜中计分、全员猜中公布答案�
   await game.action({action:'start'});
   assert.equal(game.state.phase,'choosing');assert.equal(game.state.turn.seat,1);
   const first=game.playerView(1,seats[1]);
-  assert.ok(first.me.options.fruit.words.length===4,'画手拿到每个主题 4 个候选词');
+  assert.equal(first.me.options.fruit.words.length,5,'画手拿到每个种类 5 个候选词');
+  assert.equal(first.me.options.meme.name,'热梗');
+  assert.deepEqual(first.me.options.fruit.levels,first.me.options.fruit.words.map(w=>require('../lib/draw-guess-words.cjs').TOPICS[0].entries.find(e=>e.word===w).level),'每个候选词带难度');
   assert.equal(game.playerView(2,seats[2]).me.options,undefined,'别人看不到候选词');
   // 换一批：只换这个主题，和刚才那几个不重复，选词时间不变
   const deadline=game.state.turn.deadline,animals=first.me.options.animal.words;
   await assert.rejects(game.playerAction({action:'refresh',seat:2,token:seats[2],topic:'fruit'}),/不是你选词/);
-  await assert.rejects(game.playerAction({action:'refresh',seat:1,token:seats[1],topic:'nope'}),/没有这个主题/);
+  await assert.rejects(game.playerAction({action:'refresh',seat:1,token:seats[1],topic:'nope'}),/没有这个种类/);
   await game.playerAction({action:'refresh',seat:1,token:seats[1],topic:'fruit'});
   const view=game.playerView(1,seats[1]);
-  assert.equal(view.me.options.fruit.words.length,4);
+  assert.equal(view.me.options.fruit.words.length,5);
   assert.ok(view.me.options.fruit.words.every(w=>!first.me.options.fruit.words.includes(w)),'换一批不和刚才的重复');
   assert.deepEqual(view.me.options.animal.words,animals,'别的主题不变');
   assert.equal(game.state.turn.deadline,deadline);
@@ -106,10 +108,12 @@ test('完整一回合：选词、弹幕猜中计分、全员猜中公布答案�
 
 test('第三个以后每人 1 分；画到 60% 给一个字提示；暂停冻结时间；踢掉画手结束回合',async t=>{
   const {game,advance}=await fixture(t);await enroll(game,5);
-  await game.action({action:'configure',config:{topics:['custom'],custom_words:['冰淇淋蛋糕']}});
+  const {id}=await game.library.action({action:'add_category',name:'甜品',text:'冰淇淋蛋糕'});
+  await game.action({action:'configure',config:{topics:[id]}});
   const token=(await game.playerAction({action:'claim',seat:1})).token;
   await game.action({action:'start'});
-  await game.playerAction({action:'choose',seat:1,token,topic:'custom',index:0});
+  await game.playerAction({action:'choose',seat:1,token,topic:id,index:0});
+  assert.equal(game.snapshot().turn.topic_name,'甜品');
   for(const uid of ['2','3','4'])await chat(game,uid,'冰淇淋蛋糕');
   assert.deepEqual(game.state.turn.guessed.map(g=>g.points),[5,3,1]);
   advance(54000);await game.tick();
@@ -197,6 +201,7 @@ test('服务器：观众链接 WebSocket 入座、画画实时转给直播画面
     const key=pv.links[0].split('key=')[1];
     assert.equal((await fetch(remote+'/api/draw-guess/secret',{headers:{cookie:'luobo_view='+key}})).status,403);
     assert.equal((await fetch(remote+'/api/draw-guess/qr',{headers:{cookie:'luobo_view='+key}})).status,403);
+    assert.equal((await fetch(remote+'/api/draw-guess/library',{headers:{cookie:'luobo_view='+key}})).status,403,'词库里全是答案，公网不给');
     const links=(await (await fetch(app.url+'/api/draw-guess/secret')).json()).links;
     assert.ok(links.every(link=>link.includes(`:${port}/draw/?k=`)));
   }
@@ -263,21 +268,190 @@ test('服务器：填了内网穿透地址，观众链接和二维码都换成�
   assert.ok(!lan.links.some(link=>link.includes('frp.com')));
 });
 
-test('词库：19 个主题、近千个词、全库不重复；老存档全勾了旧主题会自动加上新主题',async t=>{
-  const {TOPICS,TOPIC_IDS,LEGACY_TOPIC_IDS}=require('../lib/draw-guess-words.cjs');
+test('词库：20 个主题（含热梗）、上千个词、全库不重复；老存档全勾了旧主题会自动加上新主题',async t=>{
+  const {TOPICS,TOPIC_IDS,LEGACY_TOPIC_IDS,V2_TOPIC_IDS}=require('../lib/draw-guess-words.cjs');
   const all=TOPICS.flatMap(t=>t.words);
-  assert.ok(TOPICS.length>=19&&all.length>=900,`现在 ${TOPICS.length} 个主题、${all.length} 个词`);
+  assert.ok(TOPICS.length>=20&&all.length>=1000,`现在 ${TOPICS.length} 个主题、${all.length} 个词`);
+  assert.ok(TOPIC_IDS.includes('meme')&&!V2_TOPIC_IDS.includes('meme'));
+  assert.equal(new Set(all.map(normalizeText)).size,all.length,'猜词比对的写法也不重复');
   assert.equal(new Set(all).size,all.length,'整个词库不重复');
   for(const topic of TOPICS)assert.ok(topic.words.length>=30&&topic.words.every(w=>w&&w.length<=12),topic.name);
   const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
   const {DrawGuess}=require('../lib/draw-guess.cjs');
-  for(const [topics,expected] of [[LEGACY_TOPIC_IDS,TOPIC_IDS],[['fruit','animal'],['fruit','animal']]]){
+  for(const [topics,expected,version] of [[LEGACY_TOPIC_IDS,TOPIC_IDS],[['fruit','animal'],['fruit','animal']],[V2_TOPIC_IDS,TOPIC_IDS,2],[V2_TOPIC_IDS.slice(1),V2_TOPIC_IDS.slice(1),2]]){
     const dir=await fs.mkdtemp(path.join(os.tmpdir(),'luobo-draw-words-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
-    await fs.writeFile(path.join(dir,'draw-guess.json'),JSON.stringify({config:{topics}}));
+    await fs.writeFile(path.join(dir,'draw-guess.json'),JSON.stringify({config:{topics},topics_version:version}));
     const game=await new DrawGuess(dir).init();
     assert.deepEqual(game.state.config.topics,expected);
     // 存过一次之后，主播再取消新主题不会又被加回来
     await game.action({action:'configure',config:{...game.state.config,topics:LEGACY_TOPIC_IDS}});await game.close?.();
     assert.deepEqual((await new DrawGuess(dir).init()).state.config.topics,LEGACY_TOPIC_IDS);
   }
+});
+
+test('内置词难度：每个词都有难度，规则按名单 → 字数 → 种类',()=>{
+  const {TOPICS,PICKED,builtinLevel}=require('../lib/draw-guess-words.cjs');
+  const all=new Set(TOPICS.flatMap(t=>t.words));
+  for(const level of ['easy','normal','hard'])for(const word of PICKED[level])assert.ok(all.has(word),`名单里的「${word}」不在词库里`);
+  const picked=[...PICKED.easy,...PICKED.normal,...PICKED.hard];
+  assert.equal(new Set(picked).size,picked.length,'一个词只能在一张名单里');
+  for(const t of TOPICS){
+    assert.equal(t.entries.length,t.words.length);
+    for(const e of t.entries)assert.ok(['easy','normal','hard'].includes(e.level),e.word);
+  }
+  const level=(id,word)=>TOPICS.find(t=>t.id===id).entries.find(e=>e.word===word).level;
+  assert.equal(level('fruit','苹果'),'easy','东西类默认简单');
+  assert.equal(level('gadget','平板电脑'),'normal','4 个字至少普通');
+  assert.equal(level('gadget','扫地机器人'),'hard','5 个字以上困难');
+  assert.equal(level('gadget','笔记本电脑'),'normal','名单优先于字数');
+  assert.equal(level('job','程序员'),'hard');assert.equal(level('job','医生'),'easy');assert.equal(level('job','司机'),'normal','人和动作类默认普通');
+  assert.equal(level('idiom','亡羊补牢'),'hard','成语默认困难');assert.equal(level('idiom','画蛇添足'),'normal');
+  assert.equal(level('meme','摸鱼'),'normal');assert.equal(level('meme','凡尔赛'),'hard','热梗默认困难');
+  assert.equal(builtinLevel('不认识的词','nature'),'hard');
+  for(const level of ['easy','normal','hard'])assert.ok(TOPICS.flatMap(t=>t.entries).filter(e=>e.level===level).length>=150,`${level} 的词够多`);
+});
+
+test('自定义词库：加种类、批量粘贴带难度、重复自动去掉、改字改难度、删除，存盘后重开还在',async t=>{
+  const {WordLibrary,parseLines}=require('../lib/draw-guess-library.cjs');
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),PREFIX));t.after(()=>removeDir(dir));
+  const file=path.join(dir,'draw-guess-words.json');
+  // 难度写法：空格、逗号、竖线、括号都行；不认识的尾巴算词的一部分
+  const parsed=parseLines('熊猫 简单\n长颈鹿\n画蛇添足,难\n火锅|3\n可乐（容易）\n冰淇淋 蛋糕\n\n'+'x'.repeat(13)+'\n！！！','hard');
+  assert.deepEqual(parsed.items,[{word:'熊猫',level:'easy'},{word:'长颈鹿',level:'hard'},{word:'画蛇添足',level:'hard'},{word:'火锅',level:'hard'},{word:'可乐',level:'easy'},{word:'冰淇淋 蛋糕',level:'hard'}]);
+  assert.equal(parsed.bad.length,2);assert.match(parsed.bad[0].reason,/太长/);assert.match(parsed.bad[1].reason,/没有字/);
+  const lib=await new WordLibrary(file).init();
+  let changes=0;lib.on('change',()=>changes++);
+  await assert.rejects(lib.action({action:'add_category',name:''}),/不能是空的/);
+  await assert.rejects(lib.action({action:'add_category',name:'一二三四五六七八九十一'}),/最多 10 个字/);
+  const animals=(await lib.action({action:'add_category',name:'动物'})).id;
+  assert.match(animals,/^u_[a-z0-9]+$/);
+  await assert.rejects(lib.action({action:'add_category',name:'动物'}),/已经有「动物」/);
+  const added=await lib.action({action:'add_words',id:animals,text:'熊猫 简单\n长颈鹿\n熊 猫\n熊猫\n袋鼠 困难',level:'normal'});
+  assert.deepEqual(added.added,['熊猫','长颈鹿','袋鼠']);
+  assert.deepEqual(added.duplicates,['熊 猫','熊猫'],'同一批里重复的（空格标点不算）也去掉');
+  assert.deepEqual(lib.entries(animals),[{word:'熊猫',level:'easy'},{word:'长颈鹿',level:'normal'},{word:'袋鼠',level:'hard'}]);
+  // 别的种类里有的词也算重复
+  const food=(await lib.action({action:'add_category',name:'食物',text:'火锅\n熊猫',level:'easy'})).id;
+  assert.deepEqual(lib.entries(food),[{word:'火锅',level:'easy'}]);
+  await assert.rejects(lib.action({action:'add_words',id:food,text:'   '}),/先写上/);
+  await assert.rejects(lib.action({action:'update_word',id:food,word:'火锅',new_word:'袋鼠'}),/已经在「动物」里了/);
+  await lib.action({action:'update_word',id:food,word:'火锅',new_word:'麻辣火锅',level:'normal'});
+  assert.deepEqual(lib.entries(food),[{word:'麻辣火锅',level:'normal'}]);
+  await assert.rejects(lib.action({action:'update_word',id:food,word:'麻辣火锅',level:'super'}),/难度只能是/);
+  await lib.action({action:'rename_category',id:food,name:'吃的'});
+  await assert.rejects(lib.action({action:'rename_category',id:food,name:'动物'}),/已经有/);
+  await lib.action({action:'delete_words',id:animals,words:['长颈鹿']});
+  await assert.rejects(lib.action({action:'delete_category',id:'u_nothere'}),/不在了/);
+  assert.ok(changes>=6);
+  assert.deepEqual(lib.summary().map(c=>[c.name,c.count,c.levels]),[['动物',2,{easy:1,normal:0,hard:1}],['吃的',1,{easy:0,normal:1,hard:0}]]);
+  // 重开：从文件读回来一模一样
+  const again=await new WordLibrary(file).init();
+  assert.deepEqual(again.snapshot().categories,lib.snapshot().categories);
+  await again.action({action:'delete_category',id:food});
+  assert.deepEqual((await new WordLibrary(file).init()).categories.map(c=>c.name),['动物']);
+});
+
+test('出题范围：选种类和难度，自定义词和内置词一起用或只用自定义，范围里没词时说清楚',async t=>{
+  const {game,advance}=await fixture(t);await enroll(game,3);
+  const lib=game.library;
+  const empty=(await lib.action({action:'add_category',name:'空的'})).id;
+  // 只选一个空的自定义种类：保存不了，说「还没有词」
+  await assert.rejects(game.action({action:'configure',config:{topics:[empty]}}),/还没有词.*管理词库/);
+  const mine=(await lib.action({action:'add_category',name:'我的',text:'小萝卜 简单\n加班机 简单\n直播间 简单\n弹幕 简单\n礼物 简单\n大航海 困难'})).id;
+  // 只要困难：内置的不勾、自定义只有 1 个困难词
+  await assert.rejects(game.action({action:'configure',config:{topics:[mine],levels:['normal']}}),/没有「普通」难度的词/);
+  await game.action({action:'configure',config:{topics:[mine],levels:['easy']}});
+  let snap=game.snapshot();
+  assert.equal(snap.range_count,5);assert.equal(snap.range_problem,'');
+  assert.deepEqual(snap.topic_list.find(x=>x.id===mine),{id:mine,name:'我的',count:6,levels:{easy:5,normal:0,hard:1},custom:true});
+  assert.equal(JSON.stringify(snap).includes('小萝卜'),false,'公开状态里没有自定义的词');
+  const token=(await game.playerAction({action:'claim',seat:1})).token;
+  await game.action({action:'start'});
+  let view=game.playerView(1,token);
+  assert.deepEqual(Object.keys(view.me.options),[mine],'只用自定义');
+  assert.equal(view.me.options[mine].name,'我的');
+  assert.deepEqual(view.me.options[mine].words.sort(),['加班机','小萝卜','弹幕','直播间','礼物'].sort(),'只出勾上的难度');
+  assert.ok(view.me.options[mine].levels.every(l=>l==='easy'));
+  await game.action({action:'finish'});
+  // 内置和自定义一起用；难度只要困难
+  await game.action({action:'configure',config:{topics:['idiom',mine],levels:['hard']}});
+  await game.action({action:'start'});
+  view=game.playerView(1,token);
+  assert.deepEqual(Object.keys(view.me.options),['idiom',mine]);
+  assert.deepEqual(view.me.options[mine].words,['大航海'],'不够 5 个就有几个给几个');
+  assert.ok(view.me.options.idiom.levels.every(l=>l==='hard')&&view.me.options.idiom.words.length===5);
+  // 游戏中把自定义种类删了：已经给出的词照样能画，种类名字还在
+  await game.playerAction({action:'choose',seat:1,token,topic:mine,index:0});
+  await lib.action({action:'delete_category',id:mine});
+  assert.equal(game.snapshot().turn.topic_name,'我的');
+  assert.deepEqual(game.snapshot().config.topics,['idiom'],'删掉的种类不再算勾上');
+  await game.action({action:'finish'});
+  // 词库删空了：开始时说出不了题
+  await game.action({action:'configure',config:{topics:['idiom'],levels:['easy']}}).then(()=>assert.fail('成语没有简单的'),error=>assert.match(error.message,/没有「简单」难度/));
+  await game.action({action:'configure',config:{topics:[empty,'idiom'],levels:['hard']}});
+  await lib.action({action:'delete_category',id:empty});
+  assert.equal(game.snapshot().range_count,43);
+  void advance;
+});
+
+test('出题范围在游戏中被删空：轮到下一位时提前结束；开始前就空了直接说出不了题',async t=>{
+  const {game,advance}=await fixture(t);await enroll(game,2);
+  const lib=game.library;
+  const id=(await lib.action({action:'add_category',name:'临时',text:'苹果派\n香蕉船'})).id;
+  await game.action({action:'configure',config:{topics:[id]}});
+  await lib.action({action:'delete_words',id,words:['苹果派','香蕉船']});
+  assert.match(game.snapshot().range_problem,/还没有词/);
+  await assert.rejects(game.action({action:'start'}),/出不了题：勾选的种类里还没有词/);
+  await lib.action({action:'add_words',id,text:'苹果派'});
+  await game.action({action:'start'});
+  assert.equal(game.state.phase,'choosing');
+  await lib.action({action:'delete_category',id});
+  await game.action({action:'skip'});
+  assert.equal(game.state.phase,'finished');assert.match(game.state.feed.find(f=>f.kind==='system'&&/没有词/.test(f.text)).text,/提前结束/);
+  void advance;
+});
+
+test('老版本的自定义词搬进词库「我的词」种类，勾着「自定义」的换成勾它；两个平台共用一份词库',async t=>{
+  const {openLibrary}=require('../lib/draw-guess-library.cjs');
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),PREFIX));t.after(()=>removeDir(root));
+  const douyin=path.join(root,'douyin');await fs.mkdir(douyin);
+  await fs.writeFile(path.join(root,'draw-guess.json'),JSON.stringify({topics_version:2,config:{topics:['fruit','custom'],custom_words:['小萝卜','加班机','小萝卜']}}));
+  await fs.writeFile(path.join(douyin,'draw-guess.json'),JSON.stringify({topics_version:2,config:{topics:['animal'],custom_words:'加班机，直播间'}}));
+  const library=openLibrary(path.join(root,'draw-guess-words.json'));
+  assert.equal(openLibrary(path.join(root,'.','draw-guess-words.json')),library,'同一个文件只开一份');
+  const bili=await new DrawGuess(root,{library}).init(),dy=await new DrawGuess(douyin,{library}).init();
+  const mine=library.categories.find(c=>c.name==='我的词');
+  assert.deepEqual(mine.words,[{word:'小萝卜',level:'normal'},{word:'加班机',level:'normal'},{word:'直播间',level:'normal'}]);
+  assert.deepEqual(bili.state.config.topics,['fruit',mine.id]);
+  assert.deepEqual(dy.state.config.topics,['animal']);
+  // 搬完存盘：旧的 custom_words 不留了，重开不会再搬
+  const saved=JSON.parse(await fs.readFile(path.join(root,'draw-guess.json'),'utf8'));
+  assert.equal(saved.config.custom_words,undefined);assert.equal(saved.topics_version,3);
+  // 一个平台改词库，另一个平台马上看到
+  let published=0;dy.on('state',()=>published++);
+  await library.action({action:'add_words',id:mine.id,text:'弹幕'});
+  assert.equal(dy.snapshot().topic_list.find(x=>x.id===mine.id).count,4);assert.ok(published>=1);
+});
+
+test('服务器：控制台能读写词库（带内置词和难度），改了词库画面状态跟着更新',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),PREFIX));t.after(()=>removeDir(dir));
+  const app=await startServer({dataDir:dir,port:0,featuresOn:true});t.after(()=>app.close());
+  const post=body=>fetch(app.url+'/api/draw-guess/library',{method:'POST',headers:{'Content-Type':'application/json',origin:app.url},body:JSON.stringify(body)}).then(async r=>({status:r.status,body:await r.json()}));
+  const lib=await (await fetch(app.url+'/api/draw-guess/library')).json();
+  assert.deepEqual(lib.categories,[]);assert.ok(lib.builtin.length>=20);
+  assert.ok(lib.builtin.find(b=>b.id==='meme').words.every(w=>w.word&&w.level));
+  const made=await post({action:'add_category',name:'游戏',text:'俄罗斯方块 普通\n贪吃蛇 简单'});
+  assert.equal(made.status,200);assert.deepEqual(made.body.added,['俄罗斯方块','贪吃蛇']);
+  const bad=await post({action:'add_category',name:'游戏'});assert.equal(bad.status,400);assert.match(bad.body.error,/已经有/);
+  const state=await (await fetch(app.url+'/api/draw-guess/state')).json();
+  assert.equal(state.topic_list.find(x=>x.custom).count,2);
+  // 文件就在用户数据目录根上（B站、抖音共用）
+  const file=JSON.parse(await fs.readFile(path.join(dir,'draw-guess-words.json'),'utf8'));
+  assert.equal(file.categories[0].name,'游戏');
+  // 切到抖音：用的还是同一份词库
+  const bili=app.drawGuess;
+  const switched=await fetch(app.url+'/api/platform',{method:'POST',headers:{'Content-Type':'application/json',origin:app.url},body:JSON.stringify({platform:'douyin'})});
+  assert.equal(switched.status,200);
+  assert.notEqual(app.drawGuess,bili);assert.equal(app.drawGuess.library,bili.library);
+  assert.equal((await (await fetch(app.url+'/api/draw-guess/library')).json()).categories[0].name,'游戏');
 });

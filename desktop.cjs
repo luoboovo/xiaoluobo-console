@@ -210,9 +210,9 @@ else {
       if(url===runtime.url+'/fuweng/')return {action:'allow',overrideBrowserWindowOptions:{title:'像素大富翁 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#1a1530',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
       if(url===runtime.url+'/dice/')return {action:'allow',overrideBrowserWindowOptions:{title:'摇骰子 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#2a140c',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
       if(url===runtime.url+'/roulette/')return {action:'allow',overrideBrowserWindowOptions:{title:'西部轮盘 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#1d120b',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
-      if([runtime.url+'/lottery/',...['wheel','duel','scratch'].map(mode=>runtime.url+'/lottery/?game='+mode)].includes(url))return {action:'allow',overrideBrowserWindowOptions:{title:'抽奖工具 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#f7f3e8',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
-      // AI 服务商「获取 Key」页面用系统浏览器打开；只放行内置的这几个地址。
-      if (runtime.aiKeyPages?.has(url)) { shell.openExternal(url).catch(error => showError('打开网页失败', error)); return { action:'deny' }; }
+      if([runtime.url+'/lottery/',...['wheel','duel','scratch','grid'].map(mode=>runtime.url+'/lottery/?game='+mode)].includes(url))return {action:'allow',overrideBrowserWindowOptions:{title:'抽奖工具 · 直播画面',width:1280,height:720,useContentSize:true,autoHideMenuBar:true,backgroundColor:'#f7f3e8',webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}}};
+      // AI 服务商「获取 Key」、爱发电购买页面用系统浏览器打开；只放行内置的这几个地址。
+      if (runtime.externalPages?.has(url)) { shell.openExternal(url).catch(error => showError('打开网页失败', error)); return { action:'deny' }; }
       return url.startsWith(runtime.url + '/noodle/') ? { action:'allow', overrideBrowserWindowOptions:{ title:'弹幕面馆', width:1920, height:1080, useContentSize:true, autoHideMenuBar:true, backgroundColor:'#f6e5c4', webPreferences:{ contextIsolation:true, nodeIntegration:false, sandbox:true, backgroundThrottling:false } } } : { action:'deny' };
     });
     window.webContents.on('did-create-window', (child, details) => {

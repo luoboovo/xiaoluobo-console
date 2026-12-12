@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>骰子大冒险 · 小萝卜</title><link rel="stylesheet" href="/lottery/grid.css"><script src="/events.js"></script><script src="/diagnostics.js"></script><script src="/lottery/grid-sound.js" defer></script><script src="/lottery/grid-dice.js" defer></script><script src="/lottery/grid.js" defer></script></head><body>
+<main id="stage" class="wide">
+  <div id="haze" aria-hidden="true"><i></i><i></i><i></i></div>
+  <section id="board" aria-label="奖励格子，六行六列"><div id="bar-row" class="bar"></div><div id="bar-col" class="bar"></div></section>
+  <header id="head"><h1 id="title"></h1><p id="trigger"></p></header>
+  <section id="tray" aria-label="两颗骰子"><canvas id="dice"></canvas><div id="readout"><p id="read-row"><span>行</span><b></b></p><i></i><p id="read-col"><span>列</span><b></b></p></div></section>
+  <section id="player"></section>
+  <section id="queue"></section>
+  <section id="card" hidden><div id="card-body"><div class="card-who"><span class="face" id="card-face"></span><span id="card-name"></span></div><p id="card-text"></p><p id="card-foot"></p></div><div id="card-time"><i></i></div></section>
+</main>
+<div id="connection" role="status">正在连接控制台…</div><div id="announce" role="status" aria-live="polite"></div>
+</body></html>

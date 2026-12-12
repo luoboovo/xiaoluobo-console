@@ -3,7 +3,6 @@
 .draw-rules h2{font-size:15px;font-weight:600;margin:0 0 10px}.draw-rules ol{margin:0;padding-left:20px;font-size:13px;line-height:2;color:var(--muted)}.draw-rules b{color:var(--text)}
 .draw-link-box{display:flex;gap:6px;align-items:center}.lottery-card .draw-link-box input{margin:0;font-size:13px;font-family:Consolas,monospace}.draw-link-box .button{min-height:36px;padding:8px 14px;flex:0 0 auto;width:auto!important}
 .draw-qr{display:block;width:150px;height:150px;margin:12px auto 4px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:4px}
-#draw-link-note{margin:10px 0 8px;font-size:13px;line-height:1.8}#draw-link-note.warn{color:#b9853d}#draw-link-note b{color:var(--text)}
 .lottery-card .draw-check{display:flex;align-items:center;gap:8px;margin:4px 0 6px;color:var(--text)}.draw-check input{width:15px;height:15px;margin:0}
 #draw-try{padding-left:0;font-size:13px}
 #draw-players{list-style:none;margin:0;padding:0;max-height:340px;overflow-y:auto}#draw-players li:not(.lottery-empty){display:flex;align-items:center;gap:6px;min-height:42px;border:1px solid var(--line);border-radius:9px;padding:5px 6px;margin-top:5px;background:var(--surface-soft)}#draw-players li.drawing{border-color:#ffb36b;background:#fff4ea}body.dark #draw-players li.drawing{background:#4a3a2c;border-color:#a8703c}
@@ -13,3 +12,65 @@
 @media(max-width:1080px){.draw-workspace{grid-template-columns:minmax(0,1fr) 260px}}
 .draw-start-hint{font-size:13px;color:#b9853d}.draw-start-hint:empty{display:none}
 .draw-tunnel{margin:4px 0 10px}.lottery-card .draw-tunnel label{color:var(--text);font-size:13px;margin-bottom:6px}#draw-port-note{margin:6px 0 0;font-size:12px}#draw-port-note b{color:var(--text)}
+#fuweng-port-note{margin:6px 0 0;font-size:12px}
+/* 页面最上面的设置条（像素大富翁、你画我猜） */
+.game-setup{margin-bottom:20px}.game-setup [hidden]{display:none!important}
+.setup-row{display:flex;flex-wrap:wrap;gap:16px 30px}.setup-item{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lottery-card .setup-label{display:block;margin:0;line-height:20px;font-size:14px;font-weight:600;color:var(--text)}
+.setup-choice{display:flex;flex-wrap:wrap;gap:6px}
+.setup-choice button{min-height:42px;padding:8px 16px;border:2px solid var(--line);border-radius:11px;background:var(--surface-soft);color:var(--text);font-size:14px;font-weight:600;cursor:pointer}
+.setup-choice button:hover:not(:disabled){border-color:#d457a8}.setup-choice button:focus-visible{outline:2px solid #d457a8;outline-offset:2px}
+.setup-choice button.active{border-color:#d457a8;background:#d457a8;color:#fff}
+.lottery-card .setup-choice input{width:104px;min-height:42px;margin:0;font-size:14px}
+.lottery-card .setup-note{margin:14px 0 0}
+.scan-row{display:flex;gap:20px;align-items:flex-start}.lottery-card .setup-note+.scan-row{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.scan-row .draw-qr{flex:none;margin:0;width:132px;height:132px}.scan-main{flex:1;min-width:0}
+.scan-status{margin:2px 0 12px;font-size:15px;line-height:1.7;color:var(--text)}.scan-status[data-tone=warn]{color:#b9853d}.scan-status[data-tone=ok] b{color:#2c9a56}
+.scan-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.scan-actions .button{width:auto!important;min-height:38px;padding:8px 18px}.lottery-card .scan-actions .draw-check{margin:0}
+.scan-more{margin-top:12px;font-size:13px}.scan-more summary{cursor:pointer;color:var(--muted)}.scan-more[open] summary{margin-bottom:10px}.scan-more .draw-link-box{max-width:620px}.scan-more .scan-actions{margin:10px 0}
+@media(max-width:760px){.scan-row{flex-direction:column}}
+/* 出题种类、难度、范围提示 */
+.draw-topic-tools{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0 0 6px}.draw-topic-tools .text-button{padding:2px 0;color:#c2560f;font-size:12px}
+.lottery-card #draw-topics label small,.lottery-card #draw-custom-topics label small{margin-left:2px;font-size:11px;color:var(--muted)}
+#draw-custom-topics,#draw-levels{display:flex;flex-wrap:wrap;gap:6px}
+.lottery-card #draw-custom-topics label,.lottery-card #draw-levels label{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--text);padding:3px 8px;border-radius:999px;background:var(--surface-soft);line-height:1.6}#draw-custom-topics input,#draw-levels input{width:13px;height:13px;margin:0}
+.lottery-card #draw-custom-topics label{background:#fff1e4}body.dark .lottery-card #draw-custom-topics label{background:#4a3a2c}
+.lottery-card label.draw-topic-empty{opacity:.6}
+.lottery-card .draw-topic-group{margin:10px 0 6px;font-size:12px;color:var(--muted);line-height:1.4}.draw-topic-none{font-size:12px;color:var(--muted)}
+.lottery-card .button.draw-library-open{width:100%;margin-top:10px;min-height:34px;padding:8px}
+.lottery-card #draw-levels label.draw-level-easy{color:#2c9a56}.lottery-card #draw-levels label.draw-level-normal{color:#b9853d}.lottery-card #draw-levels label.draw-level-hard{color:#c8323c}
+.lottery-card .draw-range{margin:-4px 0 13px;font-size:12px;line-height:1.7;color:#2c9a56}.lottery-card .draw-range[data-tone=warn]{color:#c2560f}
+/* 词库弹窗 */
+.dialog.draw-library-dialog{width:880px;max-width:94vw;height:640px;max-height:90vh;padding:22px 24px;text-align:left;display:none;flex-direction:column}.dialog.draw-library-dialog[open]{display:flex}
+.draw-lib-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.draw-lib-head h2{margin:0}.draw-lib-head .button{min-height:34px;padding:8px 16px}
+.dialog .draw-lib-note{font-size:12px;color:var(--muted);line-height:1.7;margin:8px 0 12px}
+.draw-lib{flex:1;min-height:0;display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px}
+.draw-lib-side{overflow-y:auto;border-right:1px solid var(--line);padding-right:12px}
+.draw-lib-new{display:flex;gap:6px}.draw-lib-new input{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft);color:var(--text)}.draw-lib-new .button{min-height:34px;padding:8px 12px}
+.draw-lib-group{margin:14px 0 6px;font-size:12px;color:var(--muted)}
+.draw-lib-list{list-style:none;margin:0;padding:0}.draw-lib-list button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:6px;border:0;background:transparent;color:var(--text);font-size:13px;padding:7px 10px;border-radius:9px;text-align:left}.draw-lib-list button:hover{background:var(--surface-soft)}.draw-lib-list button.active{background:#1f2a44;color:#fff}.draw-lib-list button small{color:inherit;opacity:.6;font-size:12px}.draw-lib-list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.draw-lib-none{font-size:12px;color:var(--muted);padding:6px 10px;list-style:none}
+.draw-lib-main{overflow-y:auto;min-width:0;padding-right:4px}
+.draw-lib-empty{font-size:13px;color:var(--muted);line-height:1.8;margin:20px 0}
+.draw-lib-title{display:flex;align-items:center;gap:8px;margin-bottom:8px}.draw-lib-title h3{margin:0;font-size:18px;font-weight:600}.draw-lib-title input{flex:1;min-width:0;max-width:220px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft);color:var(--text);font-size:15px;font-weight:600}.draw-lib-title .button{min-height:34px;padding:8px 14px}
+.draw-lib-tag{font-size:12px;color:var(--muted);background:var(--surface-soft);border-radius:999px;padding:2px 9px}
+.draw-lib-danger{color:#c8323c!important;margin-left:auto}
+.dialog .draw-lib-warn{font-size:12px;color:#c2560f;margin:0 0 8px}.draw-lib-warn .text-button{color:#1f6fb8;font-size:12px;text-decoration:underline}
+.draw-lib-add{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:var(--surface-soft)}.draw-lib-add>label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;line-height:1.6}
+.draw-lib-add textarea{display:block;width:100%;min-height:96px;resize:vertical;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;line-height:1.8}
+.draw-lib-add-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}.draw-lib-add-row label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}.draw-lib-add-row select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}.draw-lib-add-row .button{min-height:34px;padding:8px 20px}
+.dialog .draw-lib-result{margin:8px 0 0;font-size:12px;line-height:1.7;color:#2c9a56}.dialog .draw-lib-result[data-tone=warn]{color:#c2560f}
+.draw-lib-filter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.draw-lib-filter button{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;font-size:12px;padding:4px 11px}.draw-lib-filter button.active{background:#1f2a44;border-color:#1f2a44;color:#fff}
+.draw-lib-words{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.draw-lib-words li[data-lib-word]{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:4px 6px;background:var(--surface)}
+.draw-lib-word{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font-size:14px;text-align:left;padding:3px 4px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.draw-lib-word:hover{background:var(--surface-soft)}
+.draw-lib-edit{flex:1;min-width:0;padding:3px 6px;border:1px solid #78a8d0;border-radius:6px;font-size:14px;background:var(--surface-soft)}
+.draw-lib-words select{border:0;border-radius:6px;font-size:12px;padding:3px 2px;background:var(--surface-soft)}
+.lv-easy{color:#2c9a56}.lv-normal{color:#b9853d}.lv-hard{color:#c8323c}
+.draw-lib-remove{border:0;background:transparent;color:var(--muted);font-size:12px;padding:3px 4px;border-radius:6px}.draw-lib-remove:hover{color:#c8323c;background:#fde8e8}
+.draw-lib-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.draw-lib-chips li{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--surface-soft);border:1px solid currentColor}
+@media(max-width:760px){.draw-lib{grid-template-columns:1fr}.draw-lib-side{border-right:0;max-height:200px}}
+/* 玩家卡片：标题别被按钮挤成竖排；「打开主播画板」做成显眼的橙色大按钮 */
+#draw-players-card .lottery-card-title{flex-wrap:wrap;row-gap:4px}#draw-players-card .lottery-card-title h2{white-space:nowrap}#draw-players-card .bomb-title-actions{display:flex;flex-wrap:wrap}
+.lottery-card .button.draw-host-board{display:flex;width:100%;justify-content:center;margin:4px 0 12px;min-height:42px;border:0;border-radius:12px;background:#ff8a3d;color:#fff;font-size:15px;font-weight:700;box-shadow:0 3px 0 #d96a20}.lottery-card .button.draw-host-board:hover{background:#f27a2b}.lottery-card .button.draw-host-board:active{transform:translateY(2px);box-shadow:0 1px 0 #d96a20}
+#draw-players .draw-unseat[data-host-board]{color:#c2560f;background:#fff1e4;font-weight:600;padding:3px 8px}body.dark #draw-players .draw-unseat[data-host-board]{background:#4a3a2c;color:#ffb36b}
